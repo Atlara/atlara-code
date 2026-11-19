@@ -1,0 +1,48 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "autoupdate": false,
+  "share": "disabled",
+  "provider": {
+    "atlara": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Atlara (this computer)",
+      "options": {
+        "baseURL": "http://127.0.0.1:27734/v1"
+      }
+    }
+  },
+  "tools": {
+    "experimental_image_generate": false,
+    "websearch": false,
+    "webfetch": false,
+    "question": false,
+    "subagent": false,
+    "execute": false,
+    "opencode_list_mcp_resources": false,
+    "opencode_models": false,
+    "opencode_read_mcp_resource": false,
+    "opencode_session_move": false,
+    "opencode_session_rename": false,
+    "opencode_worktree_create": false,
+    "opencode_worktree_list": false,
+    "opencode_worktree_remove": false,
+    "opencode_artifact_create": false,
+    "opencode_artifact_delete": false,
+    "opencode_artifact_read": false,
+    "opencode_artifact_update": false,
+    "opencode_automation_create": false,
+    "opencode_automation_delete": false,
+    "opencode_automation_list": false,
+    "opencode_automation_pause": false,
+    "opencode_automation_resume": false,
+    "opencode_list_mcp_events": false
+  },
+  "permission": {
+    "skill": "deny"
+  },
+  "agent": {
+    "title": {
+      "disable": true
+    }
+  }
+}

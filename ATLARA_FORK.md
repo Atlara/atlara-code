@@ -11,6 +11,25 @@ Atlara app, which chooses, sizes and tunes the model for that device. The same e
 will later back Atlara's code editor and Studio's code mode, so keep Atlara-specific
 behaviour in one clearly marked place rather than scattered through upstream files.
 
+## Local profile
+
+`atlara/opencode.local.json` is the configuration for running on the user's own machine
+through Atlara (`http://127.0.0.1:27734/v1`). Start OpenCode with
+`OPENCODE_CONFIG=atlara/opencode.local.json` and `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`.
+It keeps the standing prompt small and byte-stable, which is what lets a local model reuse
+it instead of re-reading it on every step:
+
+- only read, edit, write, glob, grep and shell (plus `skill` and `opencode_worktree_remove`,
+  which cannot be switched off by config: they share other tools' permissions);
+- no Code Mode, web, question, subagent or image tools;
+- no skills picked up from `~/.claude` (they were 57% of the system prompt on a test machine);
+- no separate title request at the start of every session.
+
+Code changes for local use are marked `ATLARA:`. The first one moves the date and environment
+(working directory, platform) out of the system prompt into a note before the conversation
+(`splitPerSessionInstructions` in `packages/core/src/session/model-request.ts`), so a new
+project or a new day no longer invalidates the system text and tool list.
+
 ## Working rules
 
 - `main` tracks upstream's `dev` branch plus our changes. Bring in new upstream
