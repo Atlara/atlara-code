@@ -103,6 +103,8 @@ export const Plugin = define({
         Effect.sync(() => waiting.delete(sessionID)),
       )
       if (state.status !== "answered") return
+      // Already cleared by the ensuring above; explicit so the prompts below can never cancel this fiber.
+      waiting.delete(sessionID)
       const decision = decide(state.answer["choice"])
       if (decision.kind === "keep") return
       if (decision.kind === "reply") return yield* ctx.session.prompt({ sessionID, text: decision.text })
@@ -120,7 +122,9 @@ export const Plugin = define({
         if (messageID === undefined || asked.get(event.sessionID) === messageID) return
         asked.set(event.sessionID, messageID)
         waiting.add(event.sessionID)
-        // Ask in the background: the idle hook must return while the developer decides.
+        // Ask in the background: the idle hook must return while the developer decides. FiberMap.run
+        // interrupts an earlier fiber under the same session key, so a newer plan replaces an
+        // unanswered older question (Form.ask cancels that form on interrupt).
         yield* FiberMap.run(
           pending,
           event.sessionID,

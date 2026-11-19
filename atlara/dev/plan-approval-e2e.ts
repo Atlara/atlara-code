@@ -23,7 +23,8 @@ const wait = async <T>(label: string, check: () => Promise<T | undefined>, secon
 
 const session = await client.session.create({ location: { directory } })
 console.log("session", session.id, "agent", session.agent)
-// No explicit agent means the configured default (Plan in the local profile).
+// No explicit agent means the configured default (Plan in the local profile). The real proof that
+// Plan is in effect is the approval form below: the plugin only asks under the effective Plan agent.
 if (session.agent !== undefined && session.agent !== "plan") throw new Error(`expected Plan, got ${session.agent}`)
 
 await client.session.prompt({ sessionID: session.id, text: "remaining() in todo.js returns the wrong number. Fix it." })
