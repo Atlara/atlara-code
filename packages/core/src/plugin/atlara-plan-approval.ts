@@ -27,6 +27,16 @@ export const APPLY_PROMPT =
 
 /** Plan replies shorter than this are treated as conversation, not a plan to approve. */
 export const MIN_PLAN_CHARACTERS = 80
+/** A plan is a list of steps: at least this many numbered or bulleted lines. */
+export const MIN_PLAN_STEPS = 2
+
+const STEP_LINE = /^\s*(?:\d+[.)]|[-*•]|\[[ x]\])\s+\S/u
+
+/** Whether a reply reads as a plan (a list of steps), not an explanation or a question. */
+export function looksLikePlan(text: string): boolean {
+  if (text.trim().length < MIN_PLAN_CHARACTERS) return false
+  return text.split(/\r?\n/u).filter((line) => STEP_LINE.test(line)).length >= MIN_PLAN_STEPS
+}
 
 type ContextMessage = {
   readonly id: string
@@ -41,8 +51,7 @@ export function planToApprove(messages: ReadonlyArray<ContextMessage>): string |
   const text = (last.content ?? [])
     .flatMap((part) => (part.type === "text" && typeof part.text === "string" ? [part.text] : []))
     .join("\n")
-    .trim()
-  return text.length >= MIN_PLAN_CHARACTERS ? last.id : undefined
+  return looksLikePlan(text) ? last.id : undefined
 }
 
 export type Decision = { readonly kind: "apply" } | { readonly kind: "keep" } | { readonly kind: "reply"; readonly text: string }
@@ -63,14 +72,15 @@ export const Plugin = define({
     const agents = yield* Agents.Service
     // A session without an explicit agent runs the configured default (`default_agent`).
     const effectiveAgent = (agent: Agent.ID | undefined) => agents.select(agent).pipe(Effect.map((item) => item.id))
-    const asked = new Set<string>()
+    // The last plan offered per session (bounded by live sessions; dropped on delete).
+    const asked = new Map<string, string>()
     const pending = yield* FiberMap.make<string>()
     // Sessions whose approval form is still waiting for an answer. Only those are interrupted by a
-    // new message; once answered, the plugin's own Apply prompt must not cancel itself.
+    // new message; once answered, the plugin's own Apply prompt must not cancel itself. Marked
+    // before the fiber is scheduled, so a message arriving before the form opens still cancels it.
     const waiting = new Set<string>()
 
     const approve = Effect.fn("AtlaraPlanApproval.approve")(function* (sessionID: Session.ID, messageID: string) {
-      waiting.add(sessionID)
       const state = yield* Effect.ensuring(
         forms.ask({
         sessionID,
@@ -107,8 +117,9 @@ export const Plugin = define({
         const session = yield* ctx.session.get({ sessionID: event.sessionID })
         if (session.parentID !== undefined || (yield* effectiveAgent(session.agent)) !== plan) return
         const messageID = planToApprove(yield* ctx.session.context({ sessionID: event.sessionID }))
-        if (messageID === undefined || asked.has(messageID)) return
-        asked.add(messageID)
+        if (messageID === undefined || asked.get(event.sessionID) === messageID) return
+        asked.set(event.sessionID, messageID)
+        waiting.add(event.sessionID)
         // Ask in the background: the idle hook must return while the developer decides.
         yield* FiberMap.run(
           pending,
@@ -117,6 +128,8 @@ export const Plugin = define({
             Effect.catchCause((cause) =>
               Effect.logWarning("plan approval failed", { sessionID: event.sessionID, cause }),
             ),
+            // Also covers an interrupt before the form opened.
+            Effect.ensuring(Effect.sync(() => waiting.delete(event.sessionID))),
           ),
         )
       }).pipe(
@@ -126,9 +139,13 @@ export const Plugin = define({
 
     // A new message from the developer supersedes the pending question.
     yield* ctx.event.subscribe({ types: ["session.execution.started", "session.deleted"] }).pipe(
-      Stream.runForEach((event) =>
-        waiting.has(event.data.sessionID) ? FiberMap.remove(pending, event.data.sessionID) : Effect.void,
-      ),
+      Stream.runForEach((event) => {
+        const sessionID = event.data.sessionID
+        if (event.type === "session.deleted") asked.delete(sessionID)
+        if (!waiting.has(sessionID)) return Effect.void
+        waiting.delete(sessionID)
+        return FiberMap.remove(pending, sessionID)
+      }),
       Effect.forkScoped({ startImmediately: true }),
     )
   }),
