@@ -24,6 +24,8 @@ import { ConfigCompactionPlugin } from "../config/plugin/compaction.js"
 import { ConfigFormatterPlugin } from "../config/plugin/formatter.js"
 import { ConfigImagePlugin } from "../config/plugin/image.js"
 import { ConfigInstructionPlugin } from "../config/plugin/instruction.js"
+// ATLARA: read .cursorrules and .cursor/rules.
+import { AtlaraCursorRulesPlugin } from "./atlara-cursor-rules.js"
 import { ConfigLocationWatcherPlugin } from "../config/plugin/location-watcher.js"
 import { ConfigMcpPlugin } from "../config/plugin/mcp.js"
 import { ConfigProviderPlugin } from "../config/plugin/provider.js"
@@ -299,6 +301,7 @@ const pre = [
 
 const post = [
   ConfigInstructionPlugin.Plugin,
+  AtlaraCursorRulesPlugin.Plugin,
   ConfigReferencePlugin.Plugin,
   ConfigAgentPlugin.Plugin,
   BrowserPlugin,
