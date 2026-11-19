@@ -1,0 +1,157 @@
+export * as AtlaraCursorRulesPlugin from "./atlara-cursor-rules.js"
+
+// ATLARA: read Cursor's project rules, so a developer switching from Cursor sets up nothing.
+//   - `.cursorrules` (legacy, one file at the project root): always applied, in full.
+//   - `.cursor/rules/**/*.mdc`: frontmatter decides.
+//       alwaysApply: true        -> included in full
+//       globs (auto-attached)    -> listed; the agent reads it when working on matching files
+//       description only         -> listed; the agent reads it when relevant ("agent requested")
+//       none of these (manual)   -> listed; read only when the developer names it
+// Only the always-applied rules are inlined; the rest are a short index, which keeps the
+// standing prompt small for local models. Project root only for now (Cursor also reads nested
+// `.cursor/rules` folders).
+
+import { define } from "@opencode/plugin/effect/plugin"
+import { FSUtil } from "@opencode/util/fs-util"
+import path from "path"
+import { Effect, PubSub, Stream } from "effect"
+import { Watcher } from "../filesystem/watcher.js"
+import { InstructionDiscovery } from "../instruction-discovery.js"
+import { Location } from "../location.js"
+
+export type Rule = {
+  /** Path relative to the project root, with `/` separators. */
+  readonly path: string
+  readonly description?: string
+  readonly globs: ReadonlyArray<string>
+  readonly alwaysApply: boolean
+  readonly body: string
+}
+
+const unquote = (value: string) => value.trim().replace(/^(["'])(.*)\1$/u, "$2").trim()
+
+/** Parses an `.mdc` rule: an optional `---` frontmatter block, then the rule text. */
+export function parseMdc(rulePath: string, text: string): Rule {
+  const normalized = text.replace(/^﻿/u, "").replace(/\r\n/gu, "\n")
+  // Frontmatter may be empty, and the file may end right after the closing `---`.
+  const match = /^---\n(?:([\s\S]*?)\n)?---(?:\n([\s\S]*))?$/u.exec(normalized)
+  const front = match?.[1] ?? ""
+  const body = (match ? (match[2] ?? "") : normalized).trim()
+  const fields = new Map<string, string>()
+  const lists = new Map<string, string[]>()
+  let listKey: string | undefined
+  for (const line of front.split("\n")) {
+    const item = /^\s+-\s+(.*)$/u.exec(line)
+    if (item && listKey) {
+      lists.set(listKey, [...(lists.get(listKey) ?? []), unquote(item[1])])
+      continue
+    }
+    const pair = /^([A-Za-z]+):\s*(.*)$/u.exec(line)
+    if (!pair) continue
+    listKey = pair[2].trim() === "" ? pair[1] : undefined
+    fields.set(pair[1], pair[2])
+  }
+  // A quoted whole value (`globs: "a, b"`) is one comma-separated list.
+  const rawGlobs = unquote(fields.get("globs") ?? "")
+  const inlineGlobs = rawGlobs.startsWith("[")
+    ? rawGlobs.slice(1, -1).split(",")
+    : rawGlobs === ""
+      ? []
+      : rawGlobs.split(",")
+  const globs = [...inlineGlobs.map(unquote), ...(lists.get("globs") ?? [])].filter((glob) => glob !== "")
+  const description = unquote(fields.get("description") ?? "")
+  return {
+    path: rulePath,
+    ...(description ? { description } : {}),
+    globs,
+    alwaysApply: unquote(fields.get("alwaysApply") ?? "").toLowerCase() === "true",
+    body,
+  }
+}
+
+/** The instruction text for a project's Cursor rules, or undefined when there are none. */
+export function renderRules(rules: ReadonlyArray<Rule>): string | undefined {
+  const sorted = rules.toSorted((a, b) => a.path.localeCompare(b.path))
+  const always = sorted.filter((rule) => rule.alwaysApply && rule.body !== "")
+  const indexed = sorted.filter((rule) => !rule.alwaysApply)
+  if (always.length === 0 && indexed.length === 0) return undefined
+  const sections: string[] = []
+  for (const rule of always) sections.push(`Cursor rule ${rule.path} (always applies):\n${rule.body}`)
+  if (indexed.length > 0) {
+    const lines = indexed.map((rule) => {
+      const when =
+        rule.globs.length > 0
+          ? `applies when working on files matching ${rule.globs.join(", ")}`
+          : rule.description
+            ? "read it when it is relevant to the task"
+            : "read it only when the developer mentions it"
+      return `- ${rule.path}${rule.description ? `: ${rule.description}` : ""} (${when})`
+    })
+    sections.push(
+      [
+        "More Cursor rules in this project. They are not loaded yet: use the read tool to open one when its condition applies.",
+        ...lines,
+      ].join("\n"),
+    )
+  }
+  return sections.join("\n\n")
+}
+
+export const Plugin = define({
+  id: "atlara.cursor-rules",
+  effect: Effect.fn(function* () {
+    const discovery = yield* InstructionDiscovery.Service
+    if (!discovery.project) return
+    const fs = yield* FSUtil.Service
+    const location = yield* Location.Service
+    const watcher = yield* Watcher.Service
+    const root = yield* fs.resolve(location.project.directory)
+    const legacyPath = path.join(root, ".cursorrules")
+    const rulesDirectory = path.join(root, ".cursor", "rules")
+    const loaded: { files: InstructionDiscovery.File[] } = { files: [] }
+
+    const readText = (file: string) => fs.readFileString(file).pipe(Effect.orElseSucceed(() => undefined))
+
+    const refresh = Effect.fn("AtlaraCursorRules.refresh")(function* () {
+      const files: InstructionDiscovery.File[] = []
+      const legacy = (yield* fs.isFile(legacyPath)) ? yield* readText(legacyPath) : undefined
+      if (legacy?.trim()) files.push(new InstructionDiscovery.File({ path: legacyPath, content: legacy.trim() }))
+      if (yield* fs.isDir(rulesDirectory)) {
+        const found = yield* fs
+          .scan("**/*.mdc", { cwd: rulesDirectory, absolute: true, include: "file", dot: true })
+          .pipe(Effect.orElseSucceed(() => [] as string[]))
+        const rules: Rule[] = []
+        for (const file of found.toSorted()) {
+          const text = yield* readText(file)
+          if (text === undefined) continue
+          rules.push(parseMdc(path.relative(root, file).split(path.sep).join("/"), text))
+        }
+        const content = renderRules(rules)
+        if (content) files.push(new InstructionDiscovery.File({ path: rulesDirectory, content }))
+      }
+      loaded.files = files
+    })
+
+    // Editors save in bursts; settle, then rescan once and let discovery re-render.
+    const changes = yield* PubSub.sliding<string>(1)
+    const publish = (update: Watcher.Update) => PubSub.publish(changes, update.path).pipe(Effect.asVoid)
+    for (const target of [
+      { path: legacyPath, type: "file" as const },
+      { path: rulesDirectory, type: "directory" as const },
+    ]) {
+      const updates = yield* watcher.subscribe(target).pipe(Effect.orElseSucceed(() => undefined))
+      if (updates) yield* updates.pipe(Stream.runForEach(publish), Effect.forkScoped({ startImmediately: true }))
+    }
+    const subscription = yield* PubSub.subscribe(changes)
+    yield* Stream.fromSubscription(subscription).pipe(
+      Stream.debounce("100 millis"),
+      Stream.runForEach(() => refresh().pipe(Effect.andThen(discovery.reload()))),
+      Effect.forkScoped({ startImmediately: true }),
+    )
+
+    yield* refresh()
+    yield* discovery.transform((editor) => {
+      for (const file of loaded.files) editor.add(file)
+    })
+  }),
+})

@@ -65,6 +65,14 @@ unchanged). The approval form that follows adds **Apply, and stop challenging me
 - End-to-end check (server started with `ATLARA_CHALLENGE=mentor`):
   `bun atlara/dev/challenge-e2e.ts <server-url> <project-dir> [password]`.
 
+## Cursor rules
+
+Besides OpenCode's own `AGENTS.md` / `CLAUDE.md`, the agent reads Cursor's project rules
+(`packages/core/src/plugin/atlara-cursor-rules.ts`), so nobody has to rewrite them:
+`.cursorrules` and `.cursor/rules/*.mdc` rules with `alwaysApply: true` are included in full;
+glob, description-only and manual rules are listed in a short index that tells the agent when to
+`read` each one. Project root only for now (Cursor also reads nested `.cursor/rules` folders).
+
 ## Working rules
 
 - `main` tracks upstream's `dev` branch plus our changes. Bring in new upstream
