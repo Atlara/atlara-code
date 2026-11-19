@@ -13,7 +13,7 @@ export * as AtlaraPlanApprovalPlugin from "./atlara-plan-approval.js"
 // agent for one grounded question about the plan's riskiest part; the approval form follows on the
 // next idle, with an extra "stop challenging me here" option.
 
-import { readFileSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { define } from "@opencode/plugin/effect/plugin"
 import { Agent } from "@opencode/schema/agent"
@@ -119,17 +119,14 @@ export const Plugin = define({
 
     const projectDirectory = ctx.location.project?.directory ?? ctx.location.directory
     const optOutKey = `atlara.challenge.off:${projectDirectory}`
-    const repoLevel = () => {
-      try {
-        const config = JSON.parse(readFileSync(path.join(projectDirectory, ".atlara", "config.json"), "utf8"))
-        return config?.challenge
-      } catch {
-        return undefined
-      }
-    }
+    // A missing or malformed file means "no repo setting".
+    const repoLevel = Effect.tryPromise(() => readFile(path.join(projectDirectory, ".atlara", "config.json"), "utf8")).pipe(
+      Effect.map((text): unknown => JSON.parse(text)?.challenge),
+      Effect.orElseSucceed((): unknown => undefined),
+    )
     const level = Effect.fn("AtlaraPlanApproval.level")(function* () {
       const optedOut = (yield* ctx.storage.get(optOutKey)) === true
-      return Challenge.resolveLevel({ optedOut, repo: repoLevel(), app: process.env.ATLARA_CHALLENGE })
+      return Challenge.resolveLevel({ optedOut, repo: yield* repoLevel, app: process.env.ATLARA_CHALLENGE })
     })
 
     const approve = Effect.fn("AtlaraPlanApproval.approve")(function* (

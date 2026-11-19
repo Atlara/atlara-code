@@ -34,6 +34,12 @@ test("risk words match whole words only", () => {
   expect(Challenge.isRisky("Plan:\n1. Rotate the API token.\n2. Update the docs.")).toBe(true)
 })
 
+test("multi-word risk phrases match (the word boundaries sit outside the phrase)", () => {
+  expect(Challenge.isRisky("Plan:\n1. Rename a field in the public API.\n2. Update callers.")).toBe(true)
+  expect(Challenge.isRisky("Plan:\n1. Note the breaking change.\n2. Bump the version.")).toBe(true)
+  expect(Challenge.isRisky("Plan:\n1. Keep it backward-compatible.\n2. Add a shim.")).toBe(true)
+})
+
 test("the approval after a challenge offers to stop challenging", () => {
   expect(Approval.decide(Approval.APPLY_AND_STOP)).toEqual({ kind: "apply", stopChallenging: true })
 })
