@@ -103,6 +103,20 @@ export const outputLimit = (limit: Model.Info["limit"], inputTokens?: Input["inp
   return Math.min(requested, Math.max(OUTPUT_TOKEN_MIN, room))
 }
 
+// ATLARA: instruction sources whose text varies by day or directory. They are sent as a user-role note
+// before the conversation instead of inside the system prompt. Local runtimes (llama.cpp, Ollama) reuse
+// only the prefix a new prompt shares with the previous one, and most chat templates render the tool
+// list AFTER the system text, so a new project or a new day otherwise re-read every tool definition
+// (~45% of OpenCode's standing prompt). Ollama also folds mid-conversation system messages into the
+// leading system block, so this note must be user-role, not system-role.
+const PER_SESSION_INSTRUCTION_KEYS: ReadonlySet<string> = new Set(["core/date", "core/environment"])
+
+/** Splits rendered instructions into the byte-stable standing part and the per-session note. */
+export const splitPerSessionInstructions = (initial: ReadonlyArray<Instructions.Rendered>) => ({
+  standing: initial.filter((part) => !PER_SESSION_INSTRUCTION_KEYS.has(part.key)),
+  perSession: initial.filter((part) => PER_SESSION_INSTRUCTION_KEYS.has(part.key)),
+})
+
 export const baseTranscript = (input: {
   readonly agent: Agent.Info
   readonly model: SessionRunnerModel.Resolved
@@ -111,6 +125,9 @@ export const baseTranscript = (input: {
   readonly messages: ReadonlyArray<SessionMessage.Info>
 }) => {
   const providerMetadataKey = input.model.model.route.providerMetadataKey ?? input.model.model.provider
+  const { standing, perSession } = splitPerSessionInstructions(input.initial)
+  const sessionNote: Array<SessionRequestMessage> =
+    perSession.length === 0 ? [] : [Message.user(Instructions.join(perSession))]
   return {
     providerMetadataKey,
     system: [
@@ -120,19 +137,22 @@ export const baseTranscript = (input: {
           : SessionSystemPrompt.make(input.tools.definitions.map((tool) => tool.name)),
       ),
       {
-        ...SystemPart.make(Instructions.join(input.initial)),
+        ...SystemPart.make(Instructions.join(standing)),
         metadata: { experimental: { instructions: input.initial } },
       },
     ].filter((part) => part.text.length > 0),
     // Hooks read each stored message's metadata on the messages built from it; `prepare` strips it before the request.
-    messages: input.messages.flatMap((message) =>
-      toLLMMessages([message], input.model.ref, providerMetadataKey).map(
-        (item): SessionRequestMessage =>
-          message.metadata === undefined || item.id !== message.id
-            ? item
-            : { ...item, metadata: message.metadata },
+    messages: [
+      ...sessionNote,
+      ...input.messages.flatMap((message) =>
+        toLLMMessages([message], input.model.ref, providerMetadataKey).map(
+          (item): SessionRequestMessage =>
+            message.metadata === undefined || item.id !== message.id
+              ? item
+              : { ...item, metadata: message.metadata },
+        ),
       ),
-    ),
+    ],
   }
 }
 
