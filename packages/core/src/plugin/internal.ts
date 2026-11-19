@@ -107,6 +107,8 @@ import { CommandPlugin } from "./command.js"
 import { IdentityPlugin } from "./identity.js"
 import { ForkNoticePlugin } from "./fork-notice.js"
 import { PlanPlugin } from "./plan.js"
+// ATLARA: plan -> approve -> apply.
+import { AtlaraPlanApprovalPlugin } from "./atlara-plan-approval.js"
 import { GoalPlugin } from "./goal.js"
 import { ModelsDevPlugin } from "./models-dev.js"
 import { McpCodeModeDefaultsPlugin } from "./mcp-codemode-defaults.js"
@@ -261,6 +263,7 @@ const pre = [
   AgentPlugin.Plugin,
   ForkNoticePlugin.Plugin,
   PlanPlugin.Plugin,
+  AtlaraPlanApprovalPlugin.Plugin,
   CommandPlugin.Plugin,
   GoalPlugin.Plugin,
   SkillPlugin.Plugin,

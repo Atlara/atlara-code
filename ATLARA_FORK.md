@@ -34,6 +34,18 @@ Code changes for local use are marked `ATLARA:`. The first one moves the date an
 (`splitPerSessionInstructions` in `packages/core/src/session/model-request.ts`), so a new
 project or a new day no longer invalidates the system text and tool list.
 
+## Plan first, then apply
+
+The local profile starts every session in the read-only Plan agent (`default_agent: "plan"`;
+Tab still switches to Build for a quick edit). When Plan finishes a reply that contains a plan,
+`packages/core/src/plugin/atlara-plan-approval.ts` asks the developer directly, not through
+the model (small models forget to ask): **Apply the plan**, **Keep planning**, or type a change.
+Apply switches to Build and sends an ordinary "plan approved, implement it" message, so one
+`/undo` (`<leader>u`) rolls back everything it changed; the form says so. A new message from
+the developer cancels a pending question. Plan and Build send the same tool list, so the switch
+costs no prompt re-read. End-to-end check against a running server:
+`bun atlara/dev/plan-approval-e2e.ts <server-url> <project-dir> [password]`.
+
 ## Working rules
 
 - `main` tracks upstream's `dev` branch plus our changes. Bring in new upstream
