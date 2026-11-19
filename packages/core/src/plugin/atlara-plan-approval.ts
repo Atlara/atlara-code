@@ -231,6 +231,9 @@ export const Plugin = define({
           asked.delete(sessionID)
           challenging.delete(sessionID)
           challenges.delete(sessionID)
+          waiting.delete(sessionID)
+          // Whatever this session's approval fiber is doing, it has nothing left to act on.
+          return FiberMap.remove(pending, sessionID)
         }
         if (!waiting.has(sessionID)) return Effect.void
         waiting.delete(sessionID)
