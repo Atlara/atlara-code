@@ -46,6 +46,25 @@ the developer cancels a pending question. Plan and Build send the same tool list
 costs no prompt re-read. End-to-end check against a running server:
 `bun atlara/dev/plan-approval-e2e.ts <server-url> <project-dir> [password]`.
 
+## Challenge mode
+
+Before a plan is applied, the agent sometimes asks the developer one question about its riskiest
+part, grounded in code it read (file and line), with three options and no hint which is right;
+after the answer it says in a sentence or two whether they were right and why. The app decides
+when (`packages/core/src/plugin/atlara-challenge.ts`, pure rules); the model only writes the
+question, through the `question` tool, prompted by a per-turn note (the standing prompt is
+unchanged). The approval form that follows adds **Apply, and stop challenging me here**.
+
+- Levels: `off`, `sometimes` (default: at most once per session, only for plans touching
+  migrations, deletions, auth/secrets, concurrency, public APIs or payments, or with 4+ steps),
+  `mentor` (every plan). Never when the request says hotfix, urgent or "just do it".
+- Where the level comes from: the developer's own "stop challenging me here" (kept in local
+  storage for that project), then the repo's `.atlara/config.json` (`{"challenge": "mentor"}`,
+  so a company can set it for new joiners), then `ATLARA_CHALLENGE`, then `sometimes`.
+- Answers and scores are never stored or sent anywhere.
+- End-to-end check (server started with `ATLARA_CHALLENGE=mentor`):
+  `bun atlara/dev/challenge-e2e.ts <server-url> <project-dir> [password]`.
+
 ## Working rules
 
 - `main` tracks upstream's `dev` branch plus our changes. Bring in new upstream
