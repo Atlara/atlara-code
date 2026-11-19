@@ -14,14 +14,18 @@ behaviour in one clearly marked place rather than scattered through upstream fil
 ## Local profile
 
 `atlara/opencode.local.json` is the configuration for running on the user's own machine
-through Atlara (`http://127.0.0.1:27734/v1`). Start OpenCode with
-`OPENCODE_CONFIG=atlara/opencode.local.json` and `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1`.
-It keeps the standing prompt small and byte-stable, which is what lets a local model reuse
-it instead of re-reading it on every step:
+through Atlara (`http://127.0.0.1:27734/v1`). Start it with `atlara/run-local.ps1`
+(Windows) or `atlara/run-local.sh`, which set the profile and the offline switches
+(`OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `_MODELS_FETCH`, `_AUTOUPDATE`, `_FREE_MODELS`).
+With those switches nothing leaves the machine: checked through a logging proxy, the only
+outside call without them was the model list from `models.opencode.ai`.
+The profile keeps the standing prompt small and byte-stable, which is what lets a local model
+reuse it instead of re-reading it on every step:
 
-- only read, edit, write, glob, grep and shell (plus `skill` and `opencode_worktree_remove`,
-  which cannot be switched off by config: they share other tools' permissions);
-- no Code Mode, web, question, subagent or image tools;
+- only read, edit, write, glob, grep, shell and question (plus `skill` and
+  `opencode_worktree_remove`, which cannot be switched off by config: they share other tools'
+  permissions); `question` stays because plan mode and challenge mode ask through it;
+- no Code Mode, web, subagent or image tools;
 - no skills picked up from `~/.claude` (they were 57% of the system prompt on a test machine);
 - no separate title request at the start of every session.
 

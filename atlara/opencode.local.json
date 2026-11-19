@@ -15,7 +15,6 @@
     "experimental_image_generate": false,
     "websearch": false,
     "webfetch": false,
-    "question": false,
     "subagent": false,
     "execute": false,
     "opencode_list_mcp_resources": false,
