@@ -8,13 +8,13 @@ const part = (key: string, text: string): Instructions.Rendered => ({ key: Instr
 
 test("date and environment move to the per-session note, everything else stays standing", () => {
   const initial = [
-    part("skills", "skills text"),
+    part("skill/catalog", "skills text"),
     part("core/date", "Today's date: Thu Nov 19 2026"),
     part("core/environment", "<env>Working directory: /a</env>"),
-    part("project/AGENTS.md", "project rules"),
+    part("project/agents.md", "project rules"),
   ]
   const { standing, perSession } = SessionModelRequest.splitPerSessionInstructions(initial)
-  expect(standing.map((item): string => item.key)).toEqual(["skills", "project/AGENTS.md"])
+  expect(standing.map((item): string => item.key)).toEqual(["skill/catalog", "project/agents.md"])
   expect(perSession.map((item): string => item.key)).toEqual(["core/date", "core/environment"])
 })
 
@@ -22,7 +22,7 @@ test("standing text is identical for two projects on different days", () => {
   const forProject = (dir: string, day: string) =>
     Instructions.join(
       SessionModelRequest.splitPerSessionInstructions([
-        part("project/AGENTS.md", "project rules"),
+        part("project/agents.md", "project rules"),
         part("core/date", `Today's date: ${day}`),
         part("core/environment", `<env>Working directory: ${dir}</env>`),
       ]).standing,
