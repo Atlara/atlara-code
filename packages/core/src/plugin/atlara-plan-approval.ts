@@ -8,19 +8,28 @@ export * as AtlaraPlanApprovalPlugin from "./atlara-plan-approval.js"
 //   - "Keep planning", or dismissing the form: nothing happens; the developer keeps talking.
 //   - A typed answer: sent to the Plan agent as the developer's next message.
 // A new message from the developer interrupts the pending question (Form.ask cancels it).
+//
+// Challenge mode (atlara-challenge.ts) runs first when its rules say so: a per-turn note asks the
+// agent for one grounded question about the plan's riskiest part; the approval form follows on the
+// next idle, with an extra "stop challenging me here" option.
 
+import { readFileSync } from "node:fs"
+import path from "node:path"
 import { define } from "@opencode/plugin/effect/plugin"
 import { Agent } from "@opencode/schema/agent"
 import type { Session } from "@opencode/schema/session"
 import { Effect, FiberMap, Stream } from "effect"
 import { Agent as Agents } from "../agent.js"
 import { Form } from "../form.js"
+import { AtlaraChallenge as Challenge } from "./atlara-challenge.js"
 
 const plan = Agent.ID.make("plan")
 const build = Agent.ID.make("build")
 
 export const APPLY = "Apply the plan"
 export const KEEP = "Keep planning"
+export const APPLY_AND_STOP = "Apply, and stop challenging me here"
+export const CHALLENGE_SOURCE = "atlara.challenge"
 export const APPLY_PROMPT =
   "The plan above is approved. Implement it now, step by step, and keep to the plan. " +
   "When you finish, list the files you changed."
@@ -41,25 +50,50 @@ export function looksLikePlan(text: string): boolean {
 type ContextMessage = {
   readonly id: string
   readonly type: string
+  readonly text?: string
+  readonly metadata?: { readonly [key: string]: unknown }
   readonly content?: ReadonlyArray<{ readonly type: string; readonly text?: string }>
 }
+
+const assistantText = (message: ContextMessage | undefined) =>
+  (message?.content ?? [])
+    .flatMap((part) => (part.type === "text" && typeof part.text === "string" ? [part.text] : []))
+    .join("\n")
 
 /** The id of the Plan reply worth approving, or undefined when there is nothing to ask about. */
 export function planToApprove(messages: ReadonlyArray<ContextMessage>): string | undefined {
   const last = messages.at(-1)
   if (last?.type !== "assistant") return undefined
-  const text = (last.content ?? [])
-    .flatMap((part) => (part.type === "text" && typeof part.text === "string" ? [part.text] : []))
-    .join("\n")
-  return looksLikePlan(text) ? last.id : undefined
+  return looksLikePlan(assistantText(last)) ? last.id : undefined
 }
 
-export type Decision = { readonly kind: "apply" } | { readonly kind: "keep" } | { readonly kind: "reply"; readonly text: string }
+/** The plan's text and the developer request that led to it. */
+export function planAndRequest(messages: ReadonlyArray<ContextMessage>, planID: string) {
+  const index = messages.findIndex((message) => message.id === planID)
+  const request = messages
+    .slice(0, index === -1 ? messages.length : index)
+    .findLast((message) => message.type === "user")
+  return { plan: assistantText(messages[index]), request: request?.text ?? "" }
+}
+
+/** Whether the developer wrote anything after the challenge note for this plan. */
+export function developerSpokeAfterChallenge(messages: ReadonlyArray<ContextMessage>, planID: string): boolean {
+  const note = messages.findLastIndex(
+    (message) => message.metadata?.source === CHALLENGE_SOURCE && message.metadata?.planID === planID,
+  )
+  return note !== -1 && messages.slice(note + 1).some((message) => message.type === "user")
+}
+
+export type Decision =
+  | { readonly kind: "apply"; readonly stopChallenging?: boolean }
+  | { readonly kind: "keep" }
+  | { readonly kind: "reply"; readonly text: string }
 
 /** Maps the form's answer to what happens next. */
 export function decide(answer: unknown): Decision {
   const value = Array.isArray(answer) ? answer[0] : answer
   const text = typeof value === "string" ? value.trim() : ""
+  if (text === APPLY_AND_STOP) return { kind: "apply", stopChallenging: true }
   if (text === APPLY) return { kind: "apply" }
   if (text === "" || text === KEEP) return { kind: "keep" }
   return { kind: "reply", text }
@@ -79,8 +113,37 @@ export const Plugin = define({
     // new message; once answered, the plugin's own Apply prompt must not cancel itself. Marked
     // before the fiber is scheduled, so a message arriving before the form opens still cancels it.
     const waiting = new Set<string>()
+    // Challenge mode: the plan a challenge is running for, and how many were asked, per session.
+    const challenging = new Map<string, string>()
+    const challenges = new Map<string, number>()
 
-    const approve = Effect.fn("AtlaraPlanApproval.approve")(function* (sessionID: Session.ID, messageID: string) {
+    const projectDirectory = ctx.location.project?.directory ?? ctx.location.directory
+    const optOutKey = `atlara.challenge.off:${projectDirectory}`
+    const repoLevel = () => {
+      try {
+        const config = JSON.parse(readFileSync(path.join(projectDirectory, ".atlara", "config.json"), "utf8"))
+        return config?.challenge
+      } catch {
+        return undefined
+      }
+    }
+    const level = Effect.fn("AtlaraPlanApproval.level")(function* () {
+      const optedOut = (yield* ctx.storage.get(optOutKey)) === true
+      return Challenge.resolveLevel({ optedOut, repo: repoLevel(), app: process.env.ATLARA_CHALLENGE })
+    })
+
+    const approve = Effect.fn("AtlaraPlanApproval.approve")(function* (
+      sessionID: Session.ID,
+      messageID: string,
+      afterChallenge: boolean,
+    ) {
+      const options = [
+        { value: APPLY, label: APPLY, description: "Switch to Build and implement the plan" },
+        ...(afterChallenge
+          ? [{ value: APPLY_AND_STOP, label: APPLY_AND_STOP, description: "Apply, and no more checks in this project" }]
+          : []),
+        { value: KEEP, label: KEEP, description: "Stay in Plan mode; type what to change" },
+      ]
       const state = yield* Effect.ensuring(
         forms.ask({
         sessionID,
@@ -92,10 +155,7 @@ export const Plugin = define({
             title: "Apply this plan?",
             description: "Applying lets the agent edit files. You can roll back everything it changes with /undo.",
             type: "string",
-            options: [
-              { value: APPLY, label: APPLY, description: "Switch to Build and implement the plan" },
-              { value: KEEP, label: KEEP, description: "Stay in Plan mode; type what to change" },
-            ],
+            options,
             custom: true,
           },
         ],
@@ -108,6 +168,8 @@ export const Plugin = define({
       const decision = decide(state.answer["choice"])
       if (decision.kind === "keep") return
       if (decision.kind === "reply") return yield* ctx.session.prompt({ sessionID, text: decision.text })
+      // Stays on this device: only the developer's own choice, never an answer or a score.
+      if (decision.stopChallenging) yield* ctx.storage.set(optOutKey, true)
       const session = yield* ctx.session.get({ sessionID })
       if ((yield* effectiveAgent(session.agent)) !== build) yield* ctx.session.switchAgent({ sessionID, agent: build })
       yield* ctx.session.prompt({ sessionID, text: APPLY_PROMPT })
@@ -118,9 +180,32 @@ export const Plugin = define({
         if (event.background.length > 0) return
         const session = yield* ctx.session.get({ sessionID: event.sessionID })
         if (session.parentID !== undefined || (yield* effectiveAgent(session.agent)) !== plan) return
-        const messageID = planToApprove(yield* ctx.session.context({ sessionID: event.sessionID }))
-        if (messageID === undefined || asked.get(event.sessionID) === messageID) return
-        asked.set(event.sessionID, messageID)
+        const messages = yield* ctx.session.context({ sessionID: event.sessionID })
+
+        // A challenge just finished: offer the plan it was about, unless the developer took over.
+        const challenged = challenging.get(event.sessionID)
+        challenging.delete(event.sessionID)
+        const afterChallenge = challenged !== undefined && !developerSpokeAfterChallenge(messages, challenged)
+        const messageID = afterChallenge ? challenged : planToApprove(messages)
+        if (messageID === undefined) return
+        if (!afterChallenge) {
+          if (asked.get(event.sessionID) === messageID) return
+          asked.set(event.sessionID, messageID)
+          const { plan: planText, request } = planAndRequest(messages, messageID)
+          const askedInSession = challenges.get(event.sessionID) ?? 0
+          if (Challenge.shouldChallenge({ level: yield* level(), plan: planText, request, askedInSession })) {
+            challenges.set(event.sessionID, askedInSession + 1)
+            challenging.set(event.sessionID, messageID)
+            // A per-turn note after the standing prompt; the agent asks through the question tool.
+            yield* ctx.session.synthetic({
+              sessionID: event.sessionID,
+              text: Challenge.NOTE,
+              description: Challenge.NOTE_DESCRIPTION,
+              metadata: { source: CHALLENGE_SOURCE, planID: messageID },
+            })
+            return
+          }
+        }
         waiting.add(event.sessionID)
         // Ask in the background: the idle hook must return while the developer decides. FiberMap.run
         // interrupts an earlier fiber under the same session key, so a newer plan replaces an
@@ -128,7 +213,7 @@ export const Plugin = define({
         yield* FiberMap.run(
           pending,
           event.sessionID,
-          approve(event.sessionID, messageID).pipe(
+          approve(event.sessionID, messageID, afterChallenge).pipe(
             Effect.catchCause((cause) =>
               Effect.logWarning("plan approval failed", { sessionID: event.sessionID, cause }),
             ),
@@ -145,7 +230,11 @@ export const Plugin = define({
     yield* ctx.event.subscribe({ types: ["session.execution.started", "session.deleted"] }).pipe(
       Stream.runForEach((event) => {
         const sessionID = event.data.sessionID
-        if (event.type === "session.deleted") asked.delete(sessionID)
+        if (event.type === "session.deleted") {
+          asked.delete(sessionID)
+          challenging.delete(sessionID)
+          challenges.delete(sessionID)
+        }
         if (!waiting.has(sessionID)) return Effect.void
         waiting.delete(sessionID)
         return FiberMap.remove(pending, sessionID)
