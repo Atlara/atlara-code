@@ -43,5 +43,6 @@
     "title": {
       "disable": true
     }
-  }
+  },
+  "default_agent": "plan"
 }

@@ -1,0 +1,37 @@
+// ATLARA: plan -> approve -> apply decisions.
+import { expect, test } from "bun:test"
+import { AtlaraPlanApprovalPlugin as Approval } from "@opencode/core/plugin/atlara-plan-approval"
+
+const assistant = (id: string, text: string) => ({ id, type: "assistant", content: [{ type: "text", text }] })
+const plan = "Plan:\n1. Change remaining() to count items that are not done.\n2. Add a test for an empty list and a mixed list."
+const explanation =
+  "remaining() filters the list with t.done, so it returns how many items are finished rather than how many are left. " +
+  "That is why the counter goes up when you tick an item."
+
+test("only a list of steps counts as a plan", () => {
+  expect(Approval.looksLikePlan(plan)).toBe(true)
+  expect(Approval.looksLikePlan("- update the filter in remaining() to use !t.done\n- add a test that covers a mixed list")).toBe(true)
+  expect(Approval.looksLikePlan(explanation)).toBe(false)
+  expect(Approval.looksLikePlan("1. short\n2. list")).toBe(false)
+})
+
+test("a Plan reply long enough to be a plan is offered for approval", () => {
+  expect(Approval.planToApprove([{ id: "u1", type: "user" }, assistant("a1", plan)])).toBe("a1")
+})
+
+test("short replies, tool-only replies and a trailing user message are not", () => {
+  expect(Approval.planToApprove([assistant("a1", "Which file do you mean?")])).toBeUndefined()
+  expect(Approval.planToApprove([assistant("a1", explanation)])).toBeUndefined()
+  expect(Approval.planToApprove([{ id: "a1", type: "assistant", content: [{ type: "tool" }] }])).toBeUndefined()
+  expect(Approval.planToApprove([assistant("a1", plan), { id: "u2", type: "user" }])).toBeUndefined()
+  expect(Approval.planToApprove([])).toBeUndefined()
+})
+
+test("answers map to apply, keep planning, or a typed change", () => {
+  expect(Approval.decide(Approval.APPLY)).toEqual({ kind: "apply" })
+  expect(Approval.decide([Approval.APPLY])).toEqual({ kind: "apply" })
+  expect(Approval.decide(Approval.KEEP)).toEqual({ kind: "keep" })
+  expect(Approval.decide("")).toEqual({ kind: "keep" })
+  expect(Approval.decide(undefined)).toEqual({ kind: "keep" })
+  expect(Approval.decide("  also handle null titles ")).toEqual({ kind: "reply", text: "also handle null titles" })
+})
