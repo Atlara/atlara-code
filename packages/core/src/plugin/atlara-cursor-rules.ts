@@ -33,9 +33,10 @@ const unquote = (value: string) => value.trim().replace(/^(["'])(.*)\1$/u, "$2")
 /** Parses an `.mdc` rule: an optional `---` frontmatter block, then the rule text. */
 export function parseMdc(rulePath: string, text: string): Rule {
   const normalized = text.replace(/^﻿/u, "").replace(/\r\n/gu, "\n")
-  const match = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/u.exec(normalized)
+  // Frontmatter may be empty, and the file may end right after the closing `---`.
+  const match = /^---\n(?:([\s\S]*?)\n)?---(?:\n([\s\S]*))?$/u.exec(normalized)
   const front = match?.[1] ?? ""
-  const body = (match ? match[2] : normalized).trim()
+  const body = (match ? (match[2] ?? "") : normalized).trim()
   const fields = new Map<string, string>()
   const lists = new Map<string, string[]>()
   let listKey: string | undefined

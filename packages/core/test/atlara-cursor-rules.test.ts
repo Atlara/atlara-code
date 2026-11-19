@@ -24,6 +24,18 @@ test("handles Windows line endings, a BOM and bracketed glob lists", () => {
   expect(rule.body).toBe("Keep it small.")
 })
 
+test("frontmatter edges: no trailing newline, empty block, dash lines under another key", () => {
+  expect(Rules.parseMdc("f.mdc", "---\nalwaysApply: true\n---").alwaysApply).toBe(true)
+  expect(Rules.parseMdc("g.mdc", "---\n---\nBody only.")).toEqual({
+    path: "g.mdc",
+    globs: [],
+    alwaysApply: false,
+    body: "Body only.",
+  })
+  const rule = Rules.parseMdc("h.mdc", "---\nglobs:\n  - '*.sql'\ndescription:\n  - not a glob\n---\nText.")
+  expect(rule.globs).toEqual(["*.sql"])
+})
+
 test("always rules are inlined; the rest become a short index", () => {
   const text = Rules.renderRules([
     Rules.parseMdc(".cursor/rules/style.mdc", "---\nalwaysApply: true\n---\nUse tabs."),
