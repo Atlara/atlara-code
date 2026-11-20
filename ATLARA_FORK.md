@@ -14,9 +14,31 @@ behaviour in one clearly marked place rather than scattered through upstream fil
 ## Local profile
 
 `atlara/opencode.local.json` is the configuration for running on the user's own machine
-through Atlara (`http://127.0.0.1:27734/v1`). Start it with `atlara/run-local.ps1`
-(Windows) or `atlara/run-local.sh`, which set the profile and the offline switches
-(`OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `_MODELS_FETCH`, `_AUTOUPDATE`, `_FREE_MODELS`).
+through Atlara (`http://127.0.0.1:27734/v1`). To try the agent, run the launcher from the
+project folder you want to work in:
+
+```powershell
+powershell -File <repo>\atlara\run-local.ps1            # Windows
+sh <repo>/atlara/run-local.sh                           # macOS / Linux
+```
+
+The launcher:
+
+- builds this checkout into one program (`packages/cli/dist/cli-<os>-<arch>/bin/opencode`,
+  a few minutes, needs Bun) on first use, and again only when a newer commit changes
+  `packages/` (`-Rebuild` / `--rebuild` for uncommitted edits);
+- picks the model: `-Model` / `--model` or `ATLARA_CODE_MODEL`, else the first model Atlara
+  lists, else (a stopgap until Atlara chooses the coding model) the smallest installed model
+  that can use tools;
+- passes the model and address in `OPENCODE_CONFIG_CONTENT`, over the profile;
+- sets the offline switches (`OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `_MODELS_FETCH`,
+  `_AUTOUPDATE`, `_FREE_MODELS`);
+- runs with `--standalone`, a private server, because the shared background service may have
+  been started with other settings and would ignore these.
+
+`-StandIn` / `--stand-in` swaps Atlara for `atlara/dev/stand-in-model.mjs`, which answers every
+request with the same four-step plan and never edits anything. It lets you click through Plan,
+the challenge question and the approval form on a machine with no model.
 With those switches nothing leaves the machine: checked through a logging proxy, the only
 outside call without them was the model list from `models.opencode.ai`.
 The profile keeps the standing prompt small and byte-stable, which is what lets a local model
