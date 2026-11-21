@@ -4,8 +4,9 @@
 # Usage, from the project folder you want to work in:
 #   sh <repo>/atlara/run-local.sh [--model <name>] [--stand-in] [--rebuild] [opencode arguments]
 #
-#   --model     the local model to use (default: the first model Atlara lists, else the smallest
-#               installed model that can use tools; or set ATLARA_CODE_MODEL)
+#   --model     the local model to use (default: the coding model Atlara chose for this machine;
+#               with an older Atlara, the smallest installed model that can use tools; or set
+#               ATLARA_CODE_MODEL)
 #   --stand-in  use a stand-in model instead of Atlara, to try the flow (plan, challenge, apply)
 #               on a machine without a model; it never edits anything
 #   --rebuild   rebuild the agent even if the build looks current
@@ -85,21 +86,26 @@ if [ "$stand_in" = 1 ]; then
   [ "$ready" = 1 ] || fail "The stand-in model did not start (is port $port in use?)."
 else
   base_url="http://127.0.0.1:27734/v1"
-  listed=$(curl -fsS -m 3 "$base_url/models" 2>/dev/null) ||
+  curl -fsS -m 3 "$base_url/models" >/dev/null 2>&1 ||
     fail "Atlara is not running on this computer. Open the Atlara app, then run this again (or use --stand-in to try the flow)."
+  chosen_by=you
   if [ -z "$model" ] && [ -n "$js" ]; then
-    model=$(printf '%s' "$listed" | "$js" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).data?.[0]?.id??"")}catch{}})')
+    # The model Atlara chose for coding on this machine (tool-capable, sized for it).
+    roles=$(curl -fsS -m 3 "http://127.0.0.1:27734/api/model-roles" 2>/dev/null || true)
+    model=$(printf '%s' "$roles" | "$js" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).coding??"")}catch{}})')
+    [ -z "$model" ] || chosen_by=Atlara
   fi
   if [ -z "$model" ] && [ -n "$js" ]; then
-    # Stopgap until Atlara chooses the coding model itself: the smallest installed model that can
-    # use tools (the agent cannot work without them; small keeps it usable on a laptop).
+    # An Atlara version that does not publish a coding model yet: the smallest installed model
+    # that can use tools (the agent cannot work without them; small keeps it usable on a laptop).
+    chosen_by="the launcher"
     tags=$(curl -fsS -m 3 "http://127.0.0.1:11434/api/tags" 2>/dev/null || true)
     model=$(printf '%s' "$tags" | "$js" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const m=(JSON.parse(s).models??[]).filter(x=>(x.capabilities??[]).includes("tools")).sort((a,b)=>a.size-b.size);process.stdout.write(m[0]?.name??"")}catch{}})')
   fi
   [ -n "$model" ] ||
     fail "No local model that can use tools is installed. Download one in the Atlara app, or pass --model <name>."
 fi
-echo "Model: $model ($base_url)"
+echo "Model: $model, chosen by ${chosen_by:-you} ($base_url)"
 
 # --- Run ----------------------------------------------------------------------------------------
 export OPENCODE_CONFIG="$here/opencode.local.json"
