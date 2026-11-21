@@ -10,6 +10,9 @@ import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
 import { FIRST_TIP_DELAY_MS, selectTip, TIP_INTERVAL_MS, type Tip } from "./queue"
 
+// ATLARA: tips for OpenCode/Anomaly products that Atlara Code does not offer.
+const HIDDEN_TIPS: ReadonlySet<string> = new Set(["browse", "hex"])
+
 const STARTUP_DELAY = 2 * 60 * 1000
 
 const History = Persistence.struct({
@@ -56,35 +59,38 @@ export function createTipToasts() {
       .catch(() => undefined)
   })
 
-  const tips: Tip[] = [
-    {
-      id: "browse",
-      title: "tips.browse.title",
-      description: "tips.browse.description",
-      when: () =>
-        !location()
-          ?.mcp.server.list()
-          ?.some((item) => item.name === "browse"),
-      action: {
-        label: "tips.browse.install",
-        run: () => platform.openExternal(
-            "https://chromewebstore.google.com/detail/mfnicocicmmlkpjnaffgihfjhdgjkdjg?utm_source=opencode-desktop&utm_campaign=tip-browse",
-          ),
+  // ATLARA: both tips advertise OpenCode/Anomaly products (the OpenCode browser extension, Hex); none are shown.
+  const tips: Tip[] = (
+    [
+      {
+        id: "browse",
+        title: "tips.browse.title",
+        description: "tips.browse.description",
+        when: () =>
+          !location()
+            ?.mcp.server.list()
+            ?.some((item) => item.name === "browse"),
+        action: {
+          label: "tips.browse.install",
+          run: () =>
+            platform.openExternal(
+              "https://chromewebstore.google.com/detail/mfnicocicmmlkpjnaffgihfjhdgjkdjg?utm_source=opencode-desktop&utm_campaign=tip-browse",
+            ),
+        },
       },
-    },
-    {
-      id: "hex",
-      title: "tips.hex.title",
-      description: "tips.hex.description",
-      when: () => !touch() && hexInstalled() === false,
-      action: {
-        label: "tips.hex.install",
-        // anoma.ly/hex 404s with a query string; the trailing slash is required.
-        run: () =>
-          platform.openExternal("https://anoma.ly/hex/?utm_source=opencode-desktop&utm_campaign=tip-hex"),
+      {
+        id: "hex",
+        title: "tips.hex.title",
+        description: "tips.hex.description",
+        when: () => !touch() && hexInstalled() === false,
+        action: {
+          label: "tips.hex.install",
+          // anoma.ly/hex 404s with a query string; the trailing slash is required.
+          run: () => platform.openExternal("https://anoma.ly/hex/?utm_source=opencode-desktop&utm_campaign=tip-hex"),
+        },
       },
-    },
-  ]
+    ] satisfies Tip[]
+  ).filter((tip) => !HIDDEN_TIPS.has(tip.id))
 
   const [history, setHistory, , loaded] = persisted({ ...Persist.global("tips.queue"), sync: true }, History, {
     current: "",
