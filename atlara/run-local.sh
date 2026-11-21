@@ -43,7 +43,7 @@ case "$(uname -m)" in
   arm64 | aarch64) arch=arm64 ;;
   *) arch=x64 ;;
 esac
-exe="$cli/dist/cli-$os-$arch/bin/opencode"
+exe="$cli/dist/cli-$os-$arch/bin/atlara-code"
 stamp="$exe.commit"
 
 # --- Build, when missing or older than the last commit that changed packages/ -------------------
@@ -54,7 +54,11 @@ if [ "$rebuild" = 1 ] || [ ! -x "$exe" ] || { [ -n "$commit" ] && [ "$built" != 
     fail "Building the agent needs Bun 1.4.4 or later on PATH. Install it from https://bun.sh, then run this again."
   echo "Building the agent from this checkout (takes a few minutes the first time)..."
   [ -d "$repo/node_modules" ] || (cd "$repo" && bun install) || fail "bun install failed."
-  (cd "$cli" && bun run script/build.ts --single --skip-install --skip-web-ui) ||
+  # Version from atlara/VERSION plus the commit; the "atlara" channel keeps sessions in their own
+  # database (opencode-atlara.db), apart from any OpenCode install on the same machine.
+  base=$(tr -d ' \r\n' <"$here/VERSION")
+  if [ -n "$commit" ]; then version="$base-beta.g$(printf '%s' "$commit" | cut -c1-7)"; else version="$base-beta"; fi
+  (cd "$cli" && OPENCODE_VERSION="$version" OPENCODE_CHANNEL=atlara bun run script/build.ts --single --skip-install --skip-web-ui) ||
     fail "The build failed (see the output above)."
   [ -x "$exe" ] || fail "The build finished but $exe is missing."
   [ -z "$commit" ] || printf '%s\n' "$commit" >"$stamp"

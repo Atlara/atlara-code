@@ -47,7 +47,7 @@ const PermissionParams = {
 }
 
 const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME : "opencode", {
-  description: "OpenCode command line interface",
+  description: "Atlara Code command line interface",
   params: {
     ...ServerParams,
     ...PermissionParams,

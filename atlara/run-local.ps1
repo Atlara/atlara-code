@@ -25,7 +25,7 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repo = Split-Path -Parent $here
 $cli = Join-Path $repo "packages\cli"
 $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "x64" }
-$exe = Join-Path $cli "dist\cli-windows-$arch\bin\opencode.exe"
+$exe = Join-Path $cli "dist\cli-windows-$arch\bin\atlara-code.exe"
 $stamp = "$exe.commit"
 
 function Stop-Launcher([string]$message) {
@@ -52,6 +52,11 @@ if ($Rebuild -or -not (Test-Path $exe) -or ($commit -and $built -ne $commit)) {
     }
     Push-Location $cli
     try {
+      # Version from atlara\VERSION plus the commit; the "atlara" channel keeps sessions in their
+      # own database (opencode-atlara.db), apart from any OpenCode install on the same machine.
+      $base = (Get-Content (Join-Path $here "VERSION") -Raw).Trim()
+      $env:OPENCODE_VERSION = if ($commit) { "$base-beta.g$($commit.Substring(0, 7))" } else { "$base-beta" }
+      $env:OPENCODE_CHANNEL = "atlara"
       & bun run script/build.ts --single --skip-install --skip-web-ui
       if ($LASTEXITCODE -ne 0) { Stop-Launcher "The build failed (see the output above)." }
     } finally { Pop-Location }

@@ -95,6 +95,16 @@ Besides OpenCode's own `AGENTS.md` / `CLAUDE.md`, the agent reads Cursor's proje
 glob, description-only and manual rules are listed in a short index that tells the agent when to
 `read` each one. Project root only for now (Cursor also reads nested `.cursor/rules` folders).
 
+## Name
+
+The product is **Atlara Code**: the start-screen logo (`packages/tui/src/logo.ts`), window titles
+("Atlara Code", "AC | <session>"), the name in the model's instructions, the ACP agent name and the
+command (`atlara-code`, set in `packages/cli/script/build.ts`). The launcher builds it as
+`<atlara/VERSION>-beta.g<commit>` on the `atlara` channel, so its sessions live in their own
+`opencode-atlara.db`. Internal names (`OPENCODE_*` variables, `~/.opencode`, package names,
+upgrade and OpenCode-service messages) stay as upstream has them, which keeps upstream merges
+small; nobody sees them in normal use.
+
 ## Working rules
 
 - `main` tracks upstream's `dev` branch plus our changes. Bring in new upstream
