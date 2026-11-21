@@ -27,9 +27,10 @@ The launcher:
 - builds this checkout into one program (`packages/cli/dist/cli-<os>-<arch>/bin/opencode`,
   a few minutes, needs Bun) on first use, and again only when a newer commit changes
   `packages/` (`-Rebuild` / `--rebuild` for uncommitted edits);
-- picks the model: `-Model` / `--model` or `ATLARA_CODE_MODEL`, else the first model Atlara
-  lists, else (a stopgap until Atlara chooses the coding model) the smallest installed model
-  that can use tools;
+- picks the model: `-Model` / `--model` or `ATLARA_CODE_MODEL`, else the coding model the Atlara
+  app chose for this machine (`GET 127.0.0.1:27734/api/model-roles`: tool-capable, the most
+  capable one that runs comfortably here), else, with an Atlara version that does not publish
+  one yet, the smallest installed model that can use tools. It prints who chose;
 - passes the model and address in `OPENCODE_CONFIG_CONTENT`, over the profile;
 - sets the offline switches (`OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `_MODELS_FETCH`,
   `_AUTOUPDATE`, `_FREE_MODELS`);

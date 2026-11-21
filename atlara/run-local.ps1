@@ -3,8 +3,9 @@
 # Usage, from the project folder you want to work in:
 #   powershell -File <repo>\atlara\run-local.ps1 [-Model <name>] [-StandIn] [-Rebuild] [opencode arguments]
 #
-#   -Model    the local model to use (default: the first model Atlara lists, else the smallest
-#             installed model that can use tools; or set ATLARA_CODE_MODEL)
+#   -Model    the local model to use (default: the coding model Atlara chose for this machine;
+#             with an older Atlara, the smallest installed model that can use tools; or set
+#             ATLARA_CODE_MODEL)
 #   -StandIn  use a stand-in model instead of Atlara, to try the flow (plan, challenge, apply)
 #             on a machine without a model; it never edits anything
 #   -Rebuild  rebuild the agent even if the build looks current
@@ -93,12 +94,20 @@ if ($StandIn) {
   }
 } else {
   $baseURL = "http://127.0.0.1:27734/v1"
-  try { $listed = Invoke-RestMethod -Uri "$baseURL/models" -TimeoutSec 3 }
+  try { Invoke-RestMethod -Uri "$baseURL/models" -TimeoutSec 3 | Out-Null }
   catch { Stop-Launcher "Atlara is not running on this computer. Open the Atlara app, then run this again (or use -StandIn to try the flow)." }
-  if (-not $Model) { $Model = @($listed.data | ForEach-Object { $_.id }) | Select-Object -First 1 }
+  $chosenBy = "you"
   if (-not $Model) {
-    # Stopgap until Atlara chooses the coding model itself: the smallest installed model that can
-    # use tools (the agent cannot work without them; small keeps it usable on a laptop).
+    # The model Atlara chose for coding on this machine (tool-capable, sized for it).
+    try {
+      $Model = (Invoke-RestMethod -Uri "http://127.0.0.1:27734/api/model-roles" -TimeoutSec 3).coding
+      if ($Model) { $chosenBy = "Atlara" }
+    } catch { }
+  }
+  if (-not $Model) {
+    # An Atlara version that does not publish a coding model yet: the smallest installed model
+    # that can use tools (the agent cannot work without them; small keeps it usable on a laptop).
+    $chosenBy = "the launcher"
     try {
       $tags = Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/tags" -TimeoutSec 3
       $Model = @($tags.models | Where-Object { $_.capabilities -contains "tools" } | Sort-Object size |
@@ -109,7 +118,7 @@ if ($StandIn) {
     Stop-Launcher "No local model that can use tools is installed. Download one in the Atlara app, or pass -Model <name>."
   }
 }
-Write-Host "Model: $Model ($baseURL)"
+Write-Host "Model: $Model, chosen by $chosenBy ($baseURL)"
 
 # --- Run ----------------------------------------------------------------------------------------
 $env:OPENCODE_CONFIG = Join-Path $here "opencode.local.json"
