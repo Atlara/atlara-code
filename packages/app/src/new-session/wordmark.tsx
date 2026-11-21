@@ -16,8 +16,8 @@ import {
 } from "./wordmark-machine"
 import "./wordmark.css"
 
-// Each letter in the 294×42 logo viewBox, with its counter shadow, stem, and bottom-centre pivot.
-// ATLARA: "atlara code" (was "opencode"); positions below moved 60 units right with the last "e".
+// Each letter in the 270×42 logo viewBox, with its counter shadow, stem, and bottom-centre pivot.
+// ATLARA: "atlara code" (was "opencode"); positions below moved 36 units right with the last "e" (t, l and r are narrower).
 const LETTERS = [
   {
     cx: 12,
@@ -26,75 +26,75 @@ const LETTERS = [
     stem: "M0 6H24V36H0V18H18V12H0V6ZM18 24H6V30H18V24Z",
   },
   {
-    cx: 42,
+    cx: 39,
     weak: "M48 30H42V12H48V30Z",
     fill: "var(--icon-base)",
-    stem: "M36 0H42V6H48V12H42V30H54V36H36V12H30V6H36V0Z",
+    stem: "M36 0H42V6H48V12H42V30H48V36H36V12H30V6H36V0Z",
   },
   {
-    cx: 72,
-    weak: "M78 30H72V6H78V30Z",
+    cx: 60,
+    weak: "M66 30H60V6H66V30Z",
     fill: "var(--icon-base)",
-    stem: "M66 0H72V30H78V36H66V0Z",
+    stem: "M54 0H60V30H66V36H54V0Z",
   },
   {
-    cx: 102,
-    weak: "M108 30H96V24H108V30Z",
+    cx: 84,
+    weak: "M90 30H78V24H90V30Z",
     fill: "var(--icon-base)",
-    stem: "M90 6H114V36H90V18H108V12H90V6ZM108 24H96V30H108V24Z",
+    stem: "M72 6H96V36H72V18H90V12H72V6ZM90 24H78V30H90V24Z",
   },
   {
-    cx: 132,
-    weak: "M144 18H126V12H144V18Z",
+    cx: 111,
+    weak: "M120 18H108V12H120V18Z",
     fill: "var(--icon-base)",
-    stem: "M120 6H144V12H126V36H120V6Z",
+    stem: "M102 6H120V12H108V36H102V6Z",
   },
   {
-    cx: 162,
-    weak: "M168 30H156V24H168V30Z",
+    cx: 138,
+    weak: "M144 30H132V24H144V30Z",
     fill: "var(--icon-base)",
-    stem: "M150 6H174V36H150V18H168V12H150V6ZM168 24H156V30H168V24Z",
+    stem: "M126 6H150V36H126V18H144V12H126V6ZM144 24H132V30H144V24Z",
   },
   {
-    cx: 192,
-    weak: "M204 30H186V18H204V30Z",
+    cx: 168,
+    weak: "M180 30H162V18H180V30Z",
     fill: "var(--icon-strong-base)",
-    stem: "M204 12H186V30H204V36H180V6H204V12Z",
+    stem: "M180 12H162V30H180V36H156V6H180V12Z",
   },
   {
-    cx: 222,
-    weak: "M228 30H216V18H228V30Z",
+    cx: 198,
+    weak: "M204 30H192V18H204V30Z",
     fill: "var(--icon-strong-base)",
-    stem: "M228 12H216V30H228V12ZM234 36H210V6H234V36Z",
+    stem: "M204 12H192V30H204V12ZM210 36H186V6H210V36Z",
   },
   {
-    cx: 252,
-    weak: "M258 30H246V18H258V30Z",
+    cx: 228,
+    weak: "M234 30H222V18H234V30Z",
     fill: "var(--icon-strong-base)",
-    stem: "M258 12H246V30H258V12ZM264 36H240V6H258V0H264V36Z",
+    stem: "M234 12H222V30H234V12ZM240 36H216V6H234V0H240V36Z",
   },
   {
-    cx: 282,
-    weak: "M294 24V30H276V24H294Z",
+    cx: 258,
+    weak: "M270 24V30H252V24H270Z",
     fill: "var(--icon-strong-base)",
-    stem: "M294 24H276V30H294V36H270V6H294V24ZM276 18H288V12H276V18Z",
+    stem: "M270 24H252V30H270V36H246V6H270V24ZM252 18H264V12H252V18Z",
   },
 ] as const
 
-// Lodger geometry, in the logo's 294×42 viewBox units. The lodger is drawn from its bottom centre.
-const W = 294
+// Lodger geometry, in the logo's 270×42 viewBox units. The lodger is drawn from its bottom centre.
+const W = 270
 
 const H = 42
 
-const HOLE = { x: 282, y: 15 }
+const HOLE = { x: 258, y: 15 }
 
-const REST = { x: 282, y: 21 }
+const REST = { x: 258, y: 21 }
 
-const PIN_SLOT = { x: 286.5, y: 10.5 }
+const PIN_SLOT = { x: 262.5, y: 10.5 }
 
 const GROUND = 36
 
-const HOME = 306
+const HOME = 282
 
 const SLIP = 60
 
@@ -188,7 +188,7 @@ export function NewSessionWordmark(props: {
           props.ref(el)
         }}
         data-slot="wordmark-box"
-        class="relative mx-auto aspect-[294/42] w-4/5"
+        class="relative mx-auto aspect-[270/42] w-4/5"
       >
         <Show when={lodger}>
           <WordmarkLodger
@@ -246,7 +246,7 @@ function WordmarkLodger(props: {
   return (
     <div ref={stage} class="absolute">
       <div ref={flat} data-slot="wordmark-flat" class="absolute inset-0">
-        <svg viewBox="0 0 294 42" fill="none" class="block size-full overflow-visible">
+        <svg viewBox="0 0 270 42" fill="none" class="block size-full overflow-visible">
           <For each={LETTERS}>
             {(item, i) => (
               <g ref={(el) => (letters[i()] = el)}>
@@ -257,7 +257,7 @@ function WordmarkLodger(props: {
                 <Show when={i() === LETTERS.length - 1}>
                   <rect
                     ref={notch}
-                    x="284.6"
+                    x="260.6"
                     y="8.6"
                     width="3.8"
                     height="3.8"
@@ -274,7 +274,7 @@ function WordmarkLodger(props: {
       <svg
         ref={svg}
         data-slot="wordmark-lodger"
-        viewBox="0 0 294 42"
+        viewBox="0 0 270 42"
         class="absolute inset-0 size-full overflow-visible"
       >
         <line ref={neck} stroke="var(--lodger-body)" stroke-linecap="round" style={{ opacity: 0 }} />
@@ -451,7 +451,7 @@ function mountLodger(
     }
 
     parts.grip.style.display = ""
-    const box = where === "hidden" ? { x: 273, y: 8, w: 18, h: 14 } : { x: 294, y: 18, w: 24, h: 24 }
+    const box = where === "hidden" ? { x: 249, y: 8, w: 18, h: 14 } : { x: 270, y: 18, w: 24, h: 24 }
     parts.grip.style.left = `${(box.x / W) * 100}%`
     parts.grip.style.top = `${(box.y / H) * 100}%`
     parts.grip.style.width = `${(box.w / W) * 100}%`
@@ -666,7 +666,7 @@ function mountLodger(
 
     if (t < 1.35) {
       const u = seg(t, 1.05, 1.35)
-      c.x = lerp(HOME, 293, easeInOut(u))
+      c.x = lerp(HOME, 269, easeInOut(u))
       c.y = lerp(GROUND, 18, easeOut(u)) - Math.sin(Math.PI * u) * 7
       c.pinX = lerp(HOME, PIN_SLOT.x, easeInOut(u))
       c.pinY = lerp(GROUND - 12.5, PIN_SLOT.y, easeInOut(u))
@@ -677,7 +677,7 @@ function mountLodger(
     }
 
     const u = seg(t, 1.35, 1.72)
-    c.x = lerp(293, HOME, easeInOut(u))
+    c.x = lerp(269, HOME, easeInOut(u))
     c.y = lerp(18, GROUND, u) - Math.sin(Math.PI * u) * 10
     c.squint = t > 1.72 ? 0.35 : 1
   }

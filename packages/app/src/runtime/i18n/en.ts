@@ -55,7 +55,7 @@ export const dict = {
   "command.project.open": "Open project",
   "command.project.copyID": "Copy Project ID",
   "command.provider.connect": "Connect an integration",
-  "command.provider.connect.description": "Sign in to OpenCode Go, OpenCode Console, or another model provider",
+  "command.provider.connect.description": "Connect another model provider, such as Anthropic, OpenAI or OpenRouter",
   "command.settings.open": "Open settings",
   "command.config.reload": "Reload configuration",
   "command.config.reload.description": "Reload agents, commands, skills, MCP servers and plugins from your config",
