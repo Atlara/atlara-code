@@ -11,7 +11,7 @@ import { keptStages, serviceVersion, shouldRetryEnsure } from "./cli-version"
 import { DesktopCli } from "./desktop-cli"
 import { SidecarCredentials } from "./sidecar-credentials"
 import { takeSidecarProbe } from "./sidecar-probe"
-import { atlaraServiceFile } from "../lifecycle/atlara-local"
+import { atlaraServiceFile, atlaraServiceSettings, atlaraServiceSettingsFile } from "../lifecycle/atlara-local"
 
 export * as BackgroundService from "./background-service"
 
@@ -51,6 +51,8 @@ const probe = Effect.fn("BackgroundService.probe")(function* () {
 
   if (!service) return undefined
   const setup = yield* prepare("initial")
+  // ATLARA: a service started with other settings was just stopped; let ensure() start a fresh one.
+  if (setup.restarted) return undefined
 
   return (yield* adopt(setup, service, true)).credentials
 })
@@ -122,7 +124,11 @@ const prepare = Effect.fn("BackgroundService.prepare")(function* (mode: Backgrou
         )
       : atlaraServiceFile() // ATLARA: the bundled CLI's channel is "atlara"
 
-  return { cli, client, file, isolated, version }
+  // ATLARA: the service outlives the app and is adopted on the next launch, keeping the settings it was
+  // started with. When the profile, offline switches or Atlara's model changed since, stop it first.
+  const restarted = reuse || isolated ? false : yield* restartIfSettingsChanged(client, file, cli.version)
+
+  return { cli, client, file, isolated, version, restarted }
 })
 
 const adopt = Effect.fn("BackgroundService.adopt")(function* (
@@ -164,3 +170,32 @@ function endpoint(url: string | undefined) {
 
   return { url, hostname: parsed.hostname, port: parsed.port }
 }
+
+// ATLARA: see prepare(). Returns whether a service was stopped.
+const restartIfSettingsChanged = Effect.fn("BackgroundService.restartIfSettingsChanged")(function* (
+  client: typeof import("@opencode/client/service"),
+  file: string | undefined,
+  cliVersion: string,
+) {
+  const fs = yield* FileSystem.FileSystem
+  const stamp = atlaraServiceSettingsFile()
+  const current = atlaraServiceSettings(cliVersion)
+  const previous = yield* fs.readFileString(stamp).pipe(Effect.orElseSucceed(() => ""))
+  if (previous.trim() === current) return false
+  const running = yield* Effect.promise(() => client.Service.discover({ file }).catch(() => undefined))
+  if (running) {
+    yield* Effect.logInfo("Atlara settings changed; restarting the background service")
+    const stopped = yield* Effect.tryPromise(() => client.Service.stop({ file })).pipe(
+      Effect.as(true),
+      Effect.catch((error) =>
+        Effect.logWarning("failed to stop the background service", { error }).pipe(Effect.as(false)),
+      ),
+    )
+    // Not saved after a failed stop: the next launch tries again instead of adopting the stale service.
+    if (!stopped) return false
+  }
+  yield* fs
+    .writeFileString(stamp, current)
+    .pipe(Effect.catch((error) => Effect.logWarning("failed to save the service settings", { error })))
+  return running !== undefined
+})
