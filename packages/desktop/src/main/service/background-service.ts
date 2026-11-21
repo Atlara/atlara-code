@@ -185,9 +185,14 @@ const restartIfSettingsChanged = Effect.fn("BackgroundService.restartIfSettingsC
   const running = yield* Effect.promise(() => client.Service.discover({ file }).catch(() => undefined))
   if (running) {
     yield* Effect.logInfo("Atlara settings changed; restarting the background service")
-    yield* Effect.tryPromise(() => client.Service.stop({ file })).pipe(
-      Effect.catch((error) => Effect.logWarning("failed to stop the background service", { error })),
+    const stopped = yield* Effect.tryPromise(() => client.Service.stop({ file })).pipe(
+      Effect.as(true),
+      Effect.catch((error) =>
+        Effect.logWarning("failed to stop the background service", { error }).pipe(Effect.as(false)),
+      ),
     )
+    // Not saved after a failed stop: the next launch tries again instead of adopting the stale service.
+    if (!stopped) return false
   }
   yield* fs
     .writeFileString(stamp, current)
