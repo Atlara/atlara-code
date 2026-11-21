@@ -60,6 +60,9 @@ test("a change word used as a noun does not make a question a change request", (
   expect(Approval.isQuestion("what does the build do?")).toBe(true)
   expect(Approval.isQuestion("explain this change")).toBe(true)
   expect(Approval.isQuestion("build the release and tell me the size")).toBe(false)
+  expect(Approval.isQuestion("what does the fix do?")).toBe(true)
+  expect(Approval.isQuestion("review the proposed fix and tell me if it works")).toBe(true)
+  expect(Approval.isQuestion("tell the team to fix it")).toBe(false)
 })
 
 test("finds the plan even when the model replied once more to an app note", () => {

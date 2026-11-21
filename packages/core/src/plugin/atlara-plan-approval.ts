@@ -48,9 +48,10 @@ export function looksLikePlan(text: string): boolean {
 }
 
 // Words that ask for a change. A request containing one is a change request even when phrased as a
-// question ("can you fix the counter?"). After an article or possessive it is a noun ("the build").
+// question ("can you fix the counter?"). After an article or possessive, with at most one word
+// between, it is a noun ("the build", "the proposed fix").
 const CHANGE =
-  /(?<!\b(?:the|a|an|this|that|these|those|our|my|your|its|their)\s+)\b(add|fix|change|implement|refactor|update|remove|delete|rename|create|write|build|make|migrate|move|replace|convert|upgrade|install|introduce|optimi[sz]e|improve|rewrite|edit|modify|port|patch|bump|wire|clean ?up|set ?up|apply|do it|go ahead)\b/iu
+  /(?<!\b(?:the|a|an|this|that|these|those|our|my|your|its|their)\s+(?:[a-z-]+\s+)?)\b(add|fix|change|implement|refactor|update|remove|delete|rename|create|write|build|make|migrate|move|replace|convert|upgrade|install|introduce|optimi[sz]e|improve|rewrite|edit|modify|port|patch|bump|wire|clean ?up|set ?up|apply|do it|go ahead)\b/iu
 // Openings and phrases that ask for an answer, not a change.
 const ASKING =
   /^(what|why|how|where|when|which|who|whose|is|are|was|were|does|do|did|can|could|should|would|will|explain|describe|summari[sz]e|tell me|show me|walk me through|help me understand|list|read|review|check|compare)\b|\b(tell me|explain|your understanding|what do you think|walk me through|help me understand)\b/iu
