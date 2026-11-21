@@ -2,9 +2,10 @@ import { createEffect, For, on, onCleanup } from "solid-js"
 import { createStore } from "solid-js/store"
 import { prefersReducedMotion } from "@opencode/ui/motion"
 
-const target = ["o", "p", "e", "n", "c", "o", "d", "e"] as const
+// ATLARA: "atlara code"
+const target = ["a", "t", "l", "a", "r", "a", "c", "o", "d", "e"] as const
 
-const choices = ["o", "p", "e", "n", "c", "d"] as const
+const choices = ["a", "t", "l", "r", "c", "o", "d", "e"] as const
 
 export function AnimatedWordmark(props: { active: boolean }) {
   const [state, setState] = createStore({ letters: [...target] })
@@ -48,7 +49,7 @@ export function AnimatedWordmark(props: { active: boolean }) {
   onCleanup(() => timers.forEach(clearTimeout))
 
   return (
-    <svg class="settings-about-wordmark" viewBox="0 0 234 42" aria-hidden="true">
+    <svg class="settings-about-wordmark" viewBox="0 0 294 42" aria-hidden="true">
       <defs>
         <symbol id="settings-about-letter-o" viewBox="0 0 24 42">
           <path class="settings-about-letter-shadow" d="M18 30H6V18H18V30Z" />
@@ -74,11 +75,25 @@ export function AnimatedWordmark(props: { active: boolean }) {
           <path class="settings-about-letter-shadow" d="M18 30H6V18H18V30Z" />
           <path d="M18 12H6V30H18V12ZM24 36H0V6H18V0H24V36Z" />
         </symbol>
+        <symbol id="settings-about-letter-a" viewBox="0 0 24 42">
+          <path class="settings-about-letter-shadow" d="M18 30H6V24H18V30Z" />
+          <path d="M0 6H24V36H0V18H18V12H0V6ZM18 24H6V30H18V24Z" />
+        </symbol>
+        <symbol id="settings-about-letter-t" viewBox="0 0 24 42">
+          <path class="settings-about-letter-shadow" d="M18 30H12V12H18V30Z" />
+          <path d="M6 0H12V6H18V12H12V30H24V36H6V12H0V6H6V0Z" />
+        </symbol>
+        <symbol id="settings-about-letter-l" viewBox="0 0 24 42">
+          <path class="settings-about-letter-shadow" d="M18 30H12V6H18V30Z" />
+          <path d="M6 0H12V30H18V36H6V0Z" />
+        </symbol>
+        <symbol id="settings-about-letter-r" viewBox="0 0 24 42">
+          <path class="settings-about-letter-shadow" d="M24 18H6V12H24V18Z" />
+          <path d="M0 6H24V12H6V36H0V6Z" />
+        </symbol>
       </defs>
       <For each={state.letters}>
-        {(letter, index) => (
-          <use href={`#settings-about-letter-${letter}`} x={index() * 30} width="24" height="42" />
-        )}
+        {(letter, index) => <use href={`#settings-about-letter-${letter}`} x={index() * 30} width="24" height="42" />}
       </For>
     </svg>
   )

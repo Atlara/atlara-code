@@ -11,6 +11,7 @@ import { keptStages, serviceVersion, shouldRetryEnsure } from "./cli-version"
 import { DesktopCli } from "./desktop-cli"
 import { SidecarCredentials } from "./sidecar-credentials"
 import { takeSidecarProbe } from "./sidecar-probe"
+import { atlaraServiceFile } from "../lifecycle/atlara-local"
 
 export * as BackgroundService from "./background-service"
 
@@ -119,7 +120,7 @@ const prepare = Effect.fn("BackgroundService.prepare")(function* (mode: Backgrou
           "opencode",
           "service-local.json",
         )
-      : undefined
+      : atlaraServiceFile() // ATLARA: the bundled CLI's channel is "atlara"
 
   return { cli, client, file, isolated, version }
 })

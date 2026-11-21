@@ -27,6 +27,10 @@ import {
   type ErrorPageEvent,
 } from "./machine"
 
+// ATLARA: Atlara Code updates with the Atlara app and has no OpenCode Discord, so the error page offers
+// neither "Check for updates" nor "report on Discord" ("Export logs" stays).
+const OPENCODE_UPDATES_AND_SUPPORT = false
+
 type InitError = {
   name: unknown
   data: object
@@ -448,7 +452,7 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
               {language.t(selectReported(pageState()) ? "error.page.action.reported" : "error.page.action.report")}
             </Button>
           </Show>
-          <Show when={updater()}>
+          <Show when={OPENCODE_UPDATES_AND_SUPPORT && updater()}>
             <Show
               when={selectUpdateVersion(updater()?.state())}
               fallback={
@@ -492,17 +496,19 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
           {(message) => <p class="text-xs text-text-danger-base text-center max-w-2xl">{message()}</p>}
         </Show>
         <div class="flex flex-col items-center gap-2 text-xs text-center">
-          <div class="flex flex-wrap items-center justify-center gap-1">
-            {language.t("error.page.report.prefix")}
-            <button
-              type="button"
-              class="flex items-center text-text-interactive-base gap-1"
-              onClick={() => platform.openExternal("https://opencode.ai/desktop-feedback")}
-            >
-              <div>{language.t("error.page.report.discord")}</div>
-              <Icon name="discord" class="text-text-interactive-base" />
-            </button>
-          </div>
+          <Show when={OPENCODE_UPDATES_AND_SUPPORT}>
+            <div class="flex flex-wrap items-center justify-center gap-1">
+              {language.t("error.page.report.prefix")}
+              <button
+                type="button"
+                class="flex items-center text-text-interactive-base gap-1"
+                onClick={() => platform.openExternal("https://opencode.ai/desktop-feedback")}
+              >
+                <div>{language.t("error.page.report.discord")}</div>
+                <Icon name="discord" class="text-text-interactive-base" />
+              </button>
+            </div>
+          </Show>
           <Show when={platform.version}>
             {(version) => (
               <p class="text-xs text-text-weak">{language.t("error.page.version", { version: version() })}</p>

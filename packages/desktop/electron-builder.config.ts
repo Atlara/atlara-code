@@ -43,7 +43,7 @@ function resolveChannel() {
 const APP_IDS = {
   dev: "ai.opencode.desktop.dev",
   beta: "ai.opencode.desktop.beta",
-  prod: "ai.opencode.desktop",
+  prod: "ai.atlara.code", // ATLARA
 } as const
 
 // libappimage (used by AppImageLauncher) resolves the .desktop entry inside an
@@ -252,23 +252,24 @@ export function getConfig() {
     }
 
     case "prod": {
+      // ATLARA: the prod channel is Atlara Code. No `publish`: without an update feed electron-builder
+      // writes no app-update.yml, so the updater stays off (updates come with the Atlara app instead).
+      // The local profile (../../atlara/opencode.local.json) ships as resources/atlara/.
       return {
         ...base,
         appId,
-        productName: "OpenCode",
-        protocols: { name: "OpenCode", schemes: ["opencode"] },
-        // An Icon Composer package compiles to Assets.car, which macOS 26 and later draw the app icon from
-        // (Dock, Finder, system dialogs and the system icon styles). Older macOS keeps using the ICNS.
-        mac: { ...base.mac, icon: "resources/icons/icon.icon" },
-        // The DMG volume icon would otherwise use the same actool-generated ICNS.
+        productName: "Atlara Code",
+        artifactName: "atlara-code-desktop-${os}-${arch}.${ext}",
+        protocols: { name: "Atlara Code", schemes: ["atlara-code"] },
+        extraResources: [
+          ...(base.extraResources as Array<{ from: string; to: string; filter?: string[] }>),
+          { from: path.join(packageDir, "..", "..", "atlara"), to: "atlara", filter: ["opencode.local.json"] },
+        ],
+        mac: { ...base.mac, icon: "resources/icons/icon.icns" },
         dmg: { icon: "resources/icons/icon.icns" },
-        publish: {
-          provider: "generic",
-          url: "https://opencode.ai/update/api/latest/desktop/opencode/",
-          channel: "latest",
-        },
-        deb: { fpm: [metainfoFpm(appId), legacyDesktopEntryFpm] },
-        rpm: { packageName: "opencode", fpm: [rpmNoBuildIdLinksFpm, metainfoFpm(appId), legacyDesktopEntryFpm] },
+        nsis: { ...base.nsis, shortcutName: "Atlara Code", uninstallDisplayName: "Atlara Code" },
+        deb: { fpm: [metainfoFpm(appId)] },
+        rpm: { packageName: "atlara-code", fpm: [rpmNoBuildIdLinksFpm, metainfoFpm(appId)] },
       }
     }
   }

@@ -7,6 +7,7 @@ import { getUserShell, loadShellEnv } from "../service/shell-env"
 import { registerRendererProtocol, setDockIcon, setProtocolReporter } from "../windows"
 import { scoped } from "../native/logging"
 import { applySpellcheck, spellcheckMenuItems } from "../native/spellcheck"
+import { applyAtlaraLocalEnvironment } from "./atlara-local"
 import { nativeT } from "../native/translations"
 
 // electron-context-menu attaches to every existing and future window, so it can load once the first
@@ -53,6 +54,8 @@ export const preferApplicationEnvironment = Effect.gen(function* () {
       OPENCODE_CLIENT: "desktop",
     })
   })
+  // ATLARA: local profile, offline switches and Atlara's coding model (atlara-local.ts).
+  yield* applyAtlaraLocalEnvironment
 })
 
 export const prepareDesktop = Effect.gen(function* () {
@@ -60,7 +63,7 @@ export const prepareDesktop = Effect.gen(function* () {
   const paths = yield* DesktopPaths.resolve
 
   if (app.isPackaged || process.env.OPENCODE_DESKTOP_DISABLE_PROTOCOL_REGISTRATION !== "1")
-    app.setAsDefaultProtocolClient("opencode")
+    app.setAsDefaultProtocolClient("atlara-code") // ATLARA: own link scheme
   const runFork = Effect.runForkWith(yield* Effect.context())
   setProtocolReporter((level, message, data) =>
     runFork(scoped("protocol", level === "error" ? Effect.logError(message, data) : Effect.logWarning(message, data))),
