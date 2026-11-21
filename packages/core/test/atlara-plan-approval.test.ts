@@ -35,3 +35,40 @@ test("answers map to apply, keep planning, or a typed change", () => {
   expect(Approval.decide(undefined)).toEqual({ kind: "keep" })
   expect(Approval.decide("  also handle null titles ")).toEqual({ kind: "reply", text: "also handle null titles" })
 })
+
+test("questions get an answer, not a plan to apply", () => {
+  for (const request of [
+    "read claude.md and tell me your understanding",
+    "why is the remaining count wrong?",
+    "what does remaining() return",
+    "Explain how the router picks a provider",
+    "walk me through the build",
+  ])
+    expect([request, Approval.isQuestion(request)]).toEqual([request, true])
+  for (const request of [
+    "can you fix the remaining count?",
+    "remaining() in todo.js returns the wrong number. Fix it.",
+    "read the spec and implement the export button",
+    "add a dark mode toggle",
+    "the counter is wrong",
+    "",
+  ])
+    expect([request, Approval.isQuestion(request)]).toEqual([request, false])
+})
+
+test("a change word used as a noun does not make a question a change request", () => {
+  expect(Approval.isQuestion("what does the build do?")).toBe(true)
+  expect(Approval.isQuestion("explain this change")).toBe(true)
+  expect(Approval.isQuestion("build the release and tell me the size")).toBe(false)
+})
+
+test("finds the plan even when the model replied once more to an app note", () => {
+  const messages = [
+    { id: "u1", type: "user" },
+    assistant("a1", plan),
+    { id: "s1", type: "synthetic" },
+    assistant("a2", "Noted."),
+  ]
+  expect(Approval.planToApprove(messages)).toBe("a1")
+  expect(Approval.planToApprove([...messages, { id: "u2", type: "user" }, assistant("a3", "Sure.")])).toBeUndefined()
+})

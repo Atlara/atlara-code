@@ -47,6 +47,25 @@ export function looksLikePlan(text: string): boolean {
   return text.split(/\r?\n/u).filter((line) => STEP_LINE.test(line)).length >= MIN_PLAN_STEPS
 }
 
+// Words that ask for a change. A request containing one is a change request even when phrased as a
+// question ("can you fix the counter?"). After an article or possessive it is a noun ("the build").
+const CHANGE =
+  /(?<!\b(?:the|a|an|this|that|these|those|our|my|your|its|their)\s+)\b(add|fix|change|implement|refactor|update|remove|delete|rename|create|write|build|make|migrate|move|replace|convert|upgrade|install|introduce|optimi[sz]e|improve|rewrite|edit|modify|port|patch|bump|wire|clean ?up|set ?up|apply|do it|go ahead)\b/iu
+// Openings and phrases that ask for an answer, not a change.
+const ASKING =
+  /^(what|why|how|where|when|which|who|whose|is|are|was|were|does|do|did|can|could|should|would|will|explain|describe|summari[sz]e|tell me|show me|walk me through|help me understand|list|read|review|check|compare)\b|\b(tell me|explain|your understanding|what do you think|walk me through|help me understand)\b/iu
+
+/**
+ * Whether the developer asked a question rather than for a change ("read CLAUDE.md and tell me your
+ * understanding", "why is the count wrong?"). Its answer is never offered as a plan to apply, even
+ * when written as a list. Anything with a change word stays a change request.
+ */
+export function isQuestion(request: string): boolean {
+  const text = request.trim()
+  if (text === "" || CHANGE.test(text)) return false
+  return text.endsWith("?") || ASKING.test(text)
+}
+
 type ContextMessage = {
   readonly id: string
   readonly type: string
@@ -62,9 +81,15 @@ const assistantText = (message: ContextMessage | undefined) =>
 
 /** The id of the Plan reply worth approving, or undefined when there is nothing to ask about. */
 export function planToApprove(messages: ReadonlyArray<ContextMessage>): string | undefined {
-  const last = messages.at(-1)
-  if (last?.type !== "assistant") return undefined
-  return looksLikePlan(assistantText(last)) ? last.id : undefined
+  if (messages.at(-1)?.type === "user") return undefined
+  // The latest plan since the developer last spoke, not only the very last reply: OpenCode can add
+  // its Plan mode note just after the first request, and the model then replies to that note too.
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index]
+    if (message.type === "user") return undefined
+    if (message.type === "assistant" && looksLikePlan(assistantText(message))) return message.id
+  }
+  return undefined
 }
 
 /** The plan's text and the developer request that led to it. */
@@ -120,7 +145,9 @@ export const Plugin = define({
     const projectDirectory = ctx.location.project?.directory ?? ctx.location.directory
     const optOutKey = `atlara.challenge.off:${projectDirectory}`
     // A missing or malformed file means "no repo setting".
-    const repoLevel = Effect.tryPromise(() => readFile(path.join(projectDirectory, ".atlara", "config.json"), "utf8")).pipe(
+    const repoLevel = Effect.tryPromise(() =>
+      readFile(path.join(projectDirectory, ".atlara", "config.json"), "utf8"),
+    ).pipe(
       Effect.map((text): unknown => JSON.parse(text)?.challenge),
       Effect.orElseSucceed((): unknown => undefined),
     )
@@ -143,19 +170,19 @@ export const Plugin = define({
       ]
       const state = yield* Effect.ensuring(
         forms.ask({
-        sessionID,
-        title: "Plan ready",
-        metadata: { kind: "atlara.plan-approval", messageID },
-        fields: [
-          {
-            key: "choice",
-            title: "Apply this plan?",
-            description: "Applying lets the agent edit files. You can roll back everything it changes with /undo.",
-            type: "string",
-            options,
-            custom: true,
-          },
-        ],
+          sessionID,
+          title: "Plan ready",
+          metadata: { kind: "atlara.plan-approval", messageID },
+          fields: [
+            {
+              key: "choice",
+              title: "Apply this plan?",
+              description: "Applying lets the agent edit files. You can roll back everything it changes with /undo.",
+              type: "string",
+              options,
+              custom: true,
+            },
+          ],
         }),
         Effect.sync(() => waiting.delete(sessionID)),
       )
@@ -171,6 +198,22 @@ export const Plugin = define({
       if ((yield* effectiveAgent(session.agent)) !== build) yield* ctx.session.switchAgent({ sessionID, agent: build })
       yield* ctx.session.prompt({ sessionID, text: APPLY_PROMPT })
     })
+
+    const offer = (sessionID: Session.ID, messageID: string, afterChallenge: boolean) => {
+      waiting.add(sessionID)
+      // Ask in the background: the caller must return while the developer decides. FiberMap.run
+      // interrupts an earlier fiber under the same session key, so a newer plan replaces an
+      // unanswered older question (Form.ask cancels that form on interrupt).
+      return FiberMap.run(
+        pending,
+        sessionID,
+        approve(sessionID, messageID, afterChallenge).pipe(
+          Effect.catchCause((cause) => Effect.logWarning("plan approval failed", { sessionID, cause })),
+          // Also covers an interrupt before the form opened.
+          Effect.ensuring(Effect.sync(() => waiting.delete(sessionID))),
+        ),
+      ).pipe(Effect.asVoid)
+    }
 
     yield* ctx.session.hook("experimental.idle", (event) =>
       Effect.gen(function* () {
@@ -189,6 +232,8 @@ export const Plugin = define({
           if (asked.get(event.sessionID) === messageID) return
           asked.set(event.sessionID, messageID)
           const { plan: planText, request } = planAndRequest(messages, messageID)
+          // An answer to a question is not a plan to apply, however it is laid out.
+          if (isQuestion(request)) return
           const askedInSession = challenges.get(event.sessionID) ?? 0
           if (Challenge.shouldChallenge({ level: yield* level(), plan: planText, request, askedInSession })) {
             challenges.set(event.sessionID, askedInSession + 1)
@@ -203,43 +248,60 @@ export const Plugin = define({
             return
           }
         }
-        waiting.add(event.sessionID)
-        // Ask in the background: the idle hook must return while the developer decides. FiberMap.run
-        // interrupts an earlier fiber under the same session key, so a newer plan replaces an
-        // unanswered older question (Form.ask cancels that form on interrupt).
-        yield* FiberMap.run(
-          pending,
-          event.sessionID,
-          approve(event.sessionID, messageID, afterChallenge).pipe(
-            Effect.catchCause((cause) =>
-              Effect.logWarning("plan approval failed", { sessionID: event.sessionID, cause }),
-            ),
-            // Also covers an interrupt before the form opened.
-            Effect.ensuring(Effect.sync(() => waiting.delete(event.sessionID))),
-          ),
-        )
+        yield* offer(event.sessionID, messageID, afterChallenge)
       }).pipe(
-        Effect.catchCause((cause) => Effect.logWarning("plan approval check failed", { sessionID: event.sessionID, cause })),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("plan approval check failed", { sessionID: event.sessionID, cause }),
+        ),
       ),
     )
 
     // A new message from the developer supersedes the pending question.
-    yield* ctx.event.subscribe({ types: ["session.execution.started", "session.deleted"] }).pipe(
-      Stream.runForEach((event) => {
-        const sessionID = event.data.sessionID
-        if (event.type === "session.deleted") {
-          asked.delete(sessionID)
-          challenging.delete(sessionID)
-          challenges.delete(sessionID)
+    yield* ctx.event
+      .subscribe({
+        types: [
+          "session.execution.started",
+          "session.execution.succeeded",
+          "session.execution.failed",
+          "session.execution.interrupted",
+          "session.deleted",
+        ],
+      })
+      .pipe(
+        Stream.runForEach((event) => {
+          const sessionID = event.data.sessionID
+          if (
+            event.type === "session.execution.succeeded" ||
+            event.type === "session.execution.failed" ||
+            event.type === "session.execution.interrupted"
+          ) {
+            // A challenge still open when the turn ends was cut short: dismissing its question stops
+            // the turn without the idle check (so does Esc, or a failed model call). Still offer the
+            // plan it was about, with "stop challenging me here". A finished challenge was already
+            // taken by the idle check. Not after an interrupt by a new message or a shutdown.
+            const challenged = challenging.get(sessionID)
+            if (challenged === undefined) return Effect.void
+            if (event.type === "session.execution.interrupted" && event.data.reason !== "user") return Effect.void
+            challenging.delete(sessionID)
+            return offer(sessionID, challenged, true).pipe(
+              Effect.catchCause((cause) =>
+                Effect.logWarning("plan approval after a cut-short challenge failed", { sessionID, cause }),
+              ),
+            )
+          }
+          if (event.type === "session.deleted") {
+            asked.delete(sessionID)
+            challenging.delete(sessionID)
+            challenges.delete(sessionID)
+            waiting.delete(sessionID)
+            // Whatever this session's approval fiber is doing, it has nothing left to act on.
+            return FiberMap.remove(pending, sessionID)
+          }
+          if (!waiting.has(sessionID)) return Effect.void
           waiting.delete(sessionID)
-          // Whatever this session's approval fiber is doing, it has nothing left to act on.
           return FiberMap.remove(pending, sessionID)
-        }
-        if (!waiting.has(sessionID)) return Effect.void
-        waiting.delete(sessionID)
-        return FiberMap.remove(pending, sessionID)
-      }),
-      Effect.forkScoped({ startImmediately: true }),
-    )
+        }),
+        Effect.forkScoped({ startImmediately: true }),
+      )
   }),
 })

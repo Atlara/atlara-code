@@ -65,8 +65,20 @@ the model (small models forget to ask): **Apply the plan**, **Keep planning**, o
 Apply switches to Build and sends an ordinary "plan approved, implement it" message, so one
 `/undo` (`<leader>u`) rolls back everything it changed; the form says so. A new message from
 the developer cancels a pending question. Plan and Build send the same tool list, so the switch
-costs no prompt re-read. End-to-end check against a running server:
-`bun atlara/dev/plan-approval-e2e.ts <server-url> <project-dir> [password]`.
+costs no prompt re-read.
+
+Questions are not plans: when the developer's message asks for an answer ("read CLAUDE.md and tell
+me your understanding", "why is the count wrong?") and names no change (add, fix, change, …), the
+reply is never offered for approval or challenged, even when it is laid out as a list
+(`isQuestion`). The plan offered is the latest one since the developer last spoke, not only the
+last reply: OpenCode sometimes adds its Plan mode note just after the first message, and the model
+answers that note too.
+
+End-to-end checks against a running server (`atlara/dev/`, each
+`bun <script> <server-url> <project-dir> [password]`, fresh project directory each time):
+`plan-approval-e2e.ts` (with challenges off), `challenge-e2e.ts`, and `questions-e2e.ts`
+(question gets no form; dismissed challenge still offers the plan). `stand-in-model.mjs` works as
+the model for all three.
 
 ## Challenge mode
 
@@ -84,8 +96,9 @@ unchanged). The approval form that follows adds **Apply, and stop challenging me
   storage for that project), then the repo's `.atlara/config.json` (`{"challenge": "mentor"}`,
   so a company can set it for new joiners), then `ATLARA_CHALLENGE`, then `sometimes`.
 - Answers and scores are never stored or sent anywhere.
-- End-to-end check (server started with `ATLARA_CHALLENGE=mentor`):
-  `bun atlara/dev/challenge-e2e.ts <server-url> <project-dir> [password]`.
+- Dismissing the question (or stopping the turn) still brings up the approval form with
+  **Apply, and stop challenging me here**: the turn ends without the usual idle check, so the plugin
+  also watches for the end of a turn while a challenge is open.
 
 ## Cursor rules
 
