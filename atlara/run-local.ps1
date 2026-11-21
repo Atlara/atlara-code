@@ -43,6 +43,12 @@ if ($Rebuild -or -not (Test-Path $exe) -or ($commit -and $built -ne $commit)) {
   if (-not (Get-Command bun -ErrorAction SilentlyContinue)) {
     Stop-Launcher "Building the agent needs Bun 1.4.4 or later on PATH. Install it from https://bun.sh, then run this again."
   }
+  # Windows cannot replace a program that is running, and the build clears the whole dist folder.
+  $dist = Join-Path $cli "dist"
+  $running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($dist, [StringComparison]::OrdinalIgnoreCase) }
+  if ($running) {
+    Stop-Launcher "Atlara Code needs rebuilding, but an older copy is still open. Close the other Atlara Code windows, then run this again."
+  }
   Write-Host "Building the agent from this checkout (takes a few minutes the first time)..."
   Push-Location $repo
   try {
