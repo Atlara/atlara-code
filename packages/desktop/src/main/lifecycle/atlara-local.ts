@@ -7,7 +7,8 @@
 //     agent), passed with Atlara's address in OPENCODE_CONFIG_CONTENT.
 // Set before the background service starts; the service keeps them until it restarts.
 
-import { existsSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { app } from "electron"
 import { Effect } from "effect"
@@ -89,4 +90,32 @@ export const applyAtlaraLocalEnvironment = Effect.gen(function* () {
  */
 export function atlaraServiceFile(home = app.getPath("home")): string {
   return path.join(process.env.XDG_STATE_HOME ?? path.join(home, ".local", "state"), "opencode", "service-atlara.json")
+}
+
+const SETTINGS_KEYS = [
+  "OPENCODE_CONFIG",
+  "OPENCODE_CONFIG_CONTENT",
+  "OPENCODE_DISABLE_CLAUDE_CODE_SKILLS",
+  "OPENCODE_DISABLE_MODELS_FETCH",
+  "OPENCODE_DISABLE_AUTOUPDATE",
+  "OPENCODE_DISABLE_FREE_MODELS",
+] as const
+
+/**
+ * A fingerprint of what the background service is started with: the local profile's contents, the
+ * offline switches and Atlara's model. The service outlives the app and is adopted on the next launch,
+ * so without this a changed profile or a newly chosen model never reached it.
+ */
+export function atlaraServiceSettings(cliVersion: string): string {
+  const hash = createHash("sha256")
+  hash.update(cliVersion)
+  for (const key of SETTINGS_KEYS) hash.update(`\0${key}=${process.env[key] ?? ""}`)
+  const profile = process.env.OPENCODE_CONFIG
+  if (profile && existsSync(profile)) hash.update(readFileSync(profile))
+  return hash.digest("hex")
+}
+
+/** Where the fingerprint of the running service's settings is kept between launches. */
+export function atlaraServiceSettingsFile(): string {
+  return path.join(app.getPath("userData"), "atlara-service-settings")
 }

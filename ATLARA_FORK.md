@@ -144,7 +144,14 @@ several sessions side by side. It bundles the CLI and runs it as a background se
 - product-name text says Atlara Code in every language; OpenCode's own services (Go, Console,
   Zen, free models), its documentation and the trademark notice keep their names.
 
-Build on Windows: build the baseline CLI
+The background service outlives the app and the next launch adopts it, keeping the settings it was
+started with. So the app saves a fingerprint of those settings (profile contents, offline switches,
+Atlara's model, CLI version) in its user-data folder and, when they differ at launch, stops the
+running service so a fresh one starts with the current settings
+(`restartIfSettingsChanged` in `src/main/service/background-service.ts`).
+
+Build on Windows, with the same `<v>` for the CLI and the app (a new version also replaces an older
+running service): build the baseline CLI
 (`OPENCODE_VERSION=<v> OPENCODE_CHANNEL=atlara bun run script/build.ts --single --baseline
 --skip-install --skip-web-ui` in `packages/cli`), then in `packages/desktop`
 `OPENCODE_CHANNEL=prod OPENCODE_VERSION=<v> bun run build` and `bun run pack`.
