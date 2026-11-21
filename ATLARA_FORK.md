@@ -119,6 +119,28 @@ command (`atlara-code`, set in `packages/cli/script/build.ts`). The launcher bui
 upgrade and OpenCode-service messages) stay as upstream has them, which keeps upstream merges
 small; nobody sees them in normal use.
 
+## Desktop app
+
+`packages/desktop` (Electron) is the same agent in a window: chat, plans, diffs to review,
+several sessions side by side. It bundles the CLI and runs it as a background service. Its
+`prod` channel is Atlara Code:
+
+- identity: `ai.atlara.code`, "Atlara Code", the Atlara icon set in `icons/prod`, link scheme
+  `atlara-code://` (it never claims OpenCode's `opencode://`);
+- no update feed (`publish` left out), so electron-builder writes no `app-update.yml` and the
+  updater stays off: updates come with the Atlara app;
+- on start (`src/main/lifecycle/atlara-local.ts`) it applies the same local profile, offline
+  switches and Atlara-chosen coding model as the launcher, before the background service starts;
+- the wordmark ("atlara code" on OpenCode's 6px grid) is generated for the shared logo, the
+  new-session wordmark and its pin board, and the About page;
+- product-name text says Atlara Code in every language; OpenCode's own services (Go, Console,
+  Zen, free models), its documentation and the trademark notice keep their names.
+
+Build on Windows: build the baseline CLI
+(`OPENCODE_VERSION=<v> OPENCODE_CHANNEL=atlara bun run script/build.ts --single --baseline
+--skip-install --skip-web-ui` in `packages/cli`), then in `packages/desktop`
+`OPENCODE_CHANNEL=prod OPENCODE_VERSION=<v> bun run build` and `bun run pack`.
+
 ## Working rules
 
 - `main` tracks upstream's `dev` branch plus our changes. Bring in new upstream

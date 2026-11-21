@@ -109,7 +109,8 @@ export async function copyBuiltCliToResources(root: string, dest = windowsify("r
 // 200 MB binary on first launch.
 async function copyCliToResources(pkg: string, dest: string) {
   const cli = getCurrentCli()
-  await copyFile(join(pkg, "bin", cli.os === "win32" ? "opencode.exe" : "opencode"), dest)
+  // ATLARA: the CLI is built as atlara-code (packages/cli/script/build.ts).
+  await copyFile(join(pkg, "bin", cli.os === "win32" ? "atlara-code.exe" : "atlara-code"), dest)
   await prepareCli(dest)
 
   const manifest = Option.getOrUndefined(
