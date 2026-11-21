@@ -21,7 +21,7 @@ const wait = async <T>(label: string, check: () => Promise<T | undefined>, secon
   throw new Error(`timed out waiting for ${label}`)
 }
 
-const session = await client.session.create({ location: { directory } })
+const session = await client.session.create({ location: { directory }, agent: "plan" as never })
 console.log("session", session.id, "agent", session.agent)
 // No explicit agent means the configured default (Plan in the local profile). The real proof that
 // Plan is in effect is the approval form below: the plugin only asks under the effective Plan agent.

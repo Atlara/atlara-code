@@ -27,7 +27,7 @@ const formOf = (sessionID: string, kind: string) =>
 const task = "remaining() in todo.js returns the wrong number. Fix it."
 
 // Session 1: challenged (mentor level).
-const first = await client.session.create({ location: { directory } })
+const first = await client.session.create({ location: { directory }, agent: "plan" as never })
 await client.session.prompt({ sessionID: first.id, text: task })
 const question = await formOf(first.id, "question")
 console.log("challenge:", question.fields[0]?.description, "->", question.fields[0]?.options?.map((o) => o.label).join(" / "))
@@ -48,7 +48,7 @@ await wait("the switch to Build", async () =>
 console.log("session 1 applied in Build")
 
 // Session 2, same project: the developer opted out, so no challenge.
-const second = await client.session.create({ location: { directory } })
+const second = await client.session.create({ location: { directory }, agent: "plan" as never })
 await client.session.prompt({ sessionID: second.id, text: task })
 const direct = await wait("the next form in session 2", async () =>
   (await client.session.form.list({ sessionID: second.id }))[0],
