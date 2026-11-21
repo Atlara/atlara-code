@@ -126,7 +126,7 @@ several sessions side by side. It bundles the CLI and runs it as a background se
 `prod` channel is Atlara Code:
 
 - identity: `ai.atlara.code`, "Atlara Code", its own icon in `icons/prod` (the Atlara mark with a
-  dark `< | >` code mark in place of the inner dot), link scheme `atlara-code://` (it never claims
+  dark `< >` code mark in place of the inner dot), link scheme `atlara-code://` (it never claims
   OpenCode's `opencode://`);
 - no update feed (`publish` left out), so electron-builder writes no `app-update.yml` and the
   updater stays off: updates come with the Atlara app;
