@@ -125,14 +125,22 @@ small; nobody sees them in normal use.
 several sessions side by side. It bundles the CLI and runs it as a background service. Its
 `prod` channel is Atlara Code:
 
-- identity: `ai.atlara.code`, "Atlara Code", the Atlara icon set in `icons/prod`, link scheme
-  `atlara-code://` (it never claims OpenCode's `opencode://`);
+- identity: `ai.atlara.code`, "Atlara Code", its own icon in `icons/prod` (the Atlara mark with a
+  dark `< | >` code mark in place of the inner dot), link scheme `atlara-code://` (it never claims
+  OpenCode's `opencode://`);
 - no update feed (`publish` left out), so electron-builder writes no `app-update.yml` and the
   updater stays off: updates come with the Atlara app;
 - on start (`src/main/lifecycle/atlara-local.ts`) it applies the same local profile, offline
   switches and Atlara-chosen coding model as the launcher, before the background service starts;
-- the wordmark ("atlara code" on OpenCode's 6px grid) is generated for the shared logo, the
+- the wordmark ("atlara code" on OpenCode's 6px grid, with narrower t, l and r so the spacing is
+  even; 270 units wide) is generated for the shared logo, the large outline wordmark, the
   new-session wordmark and its pin board, and the About page;
+- providers: Atlara on this computer is the default model; any other provider (Anthropic, OpenAI,
+  OpenRouter, ...) can be connected when needed, with model lists from the bundled catalogue.
+  OpenCode's own paid services (Console/Zen, Go) are not offered: refused by the profile
+  (`disabled_providers`) and hidden in the app (`packages/app/src/providers/catalog/hidden.ts`),
+  including the Usage command. `ollama` is disabled too: Atlara's Ollama is reached through Atlara,
+  not directly, so local models are not listed twice and keep Atlara's tuning;
 - product-name text says Atlara Code in every language; OpenCode's own services (Go, Console,
   Zen, free models), its documentation and the trademark notice keep their names.
 

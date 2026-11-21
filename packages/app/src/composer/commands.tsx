@@ -1,4 +1,5 @@
 import { useCommand, type CommandOption } from "@/shell/commands/command"
+import { HIDDEN_PROVIDERS } from "@/providers/catalog/hidden"
 import { useLanguage } from "@/runtime/i18n/language"
 import { DialogSelectModel } from "@/providers/models/select-dialog"
 import { useLocal, type ModelSelection } from "@/providers/models/selection"
@@ -122,12 +123,17 @@ export const useComposerCommands = (input: { model?: ModelSelection } = {}) => {
       keybind: "shift+mod+d",
       onSelect: () => model.variant.cycle(),
     }),
-    viewCommand({
-      id: "usage.view",
-      title: language.t("command.usage.view"),
-      description: language.t("command.usage.view.description"),
-      onSelect: () => void viewUsage(),
-    }),
+    // ATLARA: "Usage" shows OpenCode Go allowance and Console budgets, which Atlara Code does not offer.
+    ...(HIDDEN_PROVIDERS.has("opencode-go")
+      ? []
+      : [
+          viewCommand({
+            id: "usage.view",
+            title: language.t("command.usage.view"),
+            description: language.t("command.usage.view.description"),
+            onSelect: () => void viewUsage(),
+          }),
+        ]),
     providerCommand({
       id: "provider.connect",
       title: language.t("command.provider.connect"),

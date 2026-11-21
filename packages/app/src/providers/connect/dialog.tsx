@@ -1,5 +1,6 @@
 import { Button } from "@opencode/ui/button"
 import { Badge } from "@opencode/ui/badge"
+import { offered } from "@/providers/catalog/hidden"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { Icon } from "@opencode/ui/icon"
 import { RadioGroup, RadioItem } from "@opencode/ui/radio"
@@ -294,7 +295,7 @@ const METHOD_ICON = {
 } as const satisfies Record<ProviderConnectMethod["type"], string>
 
 // The TUI's integration groups and order, with connected integrations pulled up into their own group first.
-const POPULAR = ["opencode", "opencode-go", "openai", "github-copilot", "anthropic", "google"]
+const POPULAR = offered(["opencode", "opencode-go", "openai", "github-copilot", "anthropic", "google"]) // ATLARA
 
 function ProviderPicker(props: { directory?: string; onSelect: (provider: string) => void; onPrepare?: () => void }) {
   const integrations = useIntegrations(() => props.directory)

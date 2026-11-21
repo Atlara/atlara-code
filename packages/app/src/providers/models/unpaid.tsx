@@ -1,5 +1,6 @@
 import { DialogBody, DialogHeader, DialogTitle, Dialog } from "@opencode/ui/dialog"
 import { Badge } from "@opencode/ui/badge"
+import { offered } from "@/providers/catalog/hidden"
 import { Icon } from "@opencode/ui/icon"
 import { MenuScroll } from "@opencode/ui/menu-scroll"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
@@ -16,7 +17,7 @@ import { ModelTooltip } from "./tooltip"
 
 type ModelState = ModelSelection
 
-const featuredProviders = ["opencode-go", "opencode", "openai", "anthropic", "google", "github-copilot"]
+const featuredProviders = offered(["opencode-go", "opencode", "openai", "anthropic", "google", "github-copilot"]) // ATLARA
 
 const displayModelName = (name: string) => name.replace(/\s+(?:\(free\)|free)$/i, "")
 
