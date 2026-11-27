@@ -1,0 +1,156 @@
+export * as AtlaraCloudPlugin from "./atlara-cloud.js"
+
+// ATLARA: "Atlara Cloud", the online half of Atlara in Atlara Code. Offline, models come from the Atlara
+// app on this computer ("Atlara (this computer)", the local profile). Online, a developer connects an
+// Atlara API key here, like any key-based provider, and picks any model in Atlara's catalogue, or "auto"
+// (Atlara picks per request). The address is fixed to Atlara's API: the key cannot be pointed anywhere
+// else. Nothing is fetched until a key is connected, so an offline developer makes no network calls.
+
+import { define } from "@opencode/plugin/effect/plugin"
+import { Integration } from "@opencode/schema/integration"
+import { Effect, Stream } from "effect"
+import { ModelsDev } from "../models-dev.js"
+
+export const PROVIDER_ID = "atlara-cloud"
+export const BASE_URL = "https://api.atlara.ai/v1"
+export const ENV_KEY = "ATLARA_API_KEY"
+const CATALOGUE_URL = `${BASE_URL}/model-catalogue`
+const SDK = { aisdk: "@ai-sdk/openai-compatible", opencodeai: "@opencode/ai/providers/openai-compatible" }
+
+/** An entry of Atlara's public model catalogue (GET /v1/model-catalogue), the fields used here. */
+export type CatalogueModel = {
+  readonly model_id?: string
+  readonly capabilities?: ReadonlyArray<string>
+  readonly context_window?: number
+  readonly deprecated?: boolean
+  readonly price_in?: number
+  readonly price_out?: number
+  readonly price_in_hosted?: number
+  readonly price_out_hosted?: number
+}
+
+const api = { "chat-completions": { base_url: BASE_URL, sdk: SDK } }
+// The catalogue format requires a release date; Atlara's catalogue has none, and nothing here sorts by it.
+const RELEASE_DATE = "2026-01-01"
+
+const AUTO = {
+  id: "auto",
+  type: "chat",
+  release_date: RELEASE_DATE,
+  name: "Atlara Auto (picks the model per request)",
+  modalities: { input: ["text"], output: ["text"] },
+  capabilities: { tools: { supported: true }, reasoning: { supported: false }, temperature: true },
+  limit: { context: 200_000, output: 32_000 },
+  api,
+}
+
+/** The catalogue models a coding agent can use (chat with tools, not deprecated), in models.dev's raw shape. */
+export function catalogueModels(entries: ReadonlyArray<CatalogueModel>) {
+  return entries.flatMap((entry) => {
+    const id = entry.model_id?.trim()
+    const capabilities = entry.capabilities ?? []
+    if (!id || entry.deprecated || !capabilities.includes("chat") || !capabilities.includes("tool_use")) return []
+    const context = entry.context_window && entry.context_window > 0 ? entry.context_window : 128_000
+    const input = entry.price_in_hosted ?? entry.price_in
+    const output = entry.price_out_hosted ?? entry.price_out
+    return [
+      {
+        id,
+        type: "chat",
+        release_date: RELEASE_DATE,
+        name: id,
+        modalities: {
+          input: ["text", ...(capabilities.includes("vision") ? ["image/png", "image/jpeg", "image/webp"] : [])],
+          output: ["text"],
+        },
+        capabilities: {
+          tools: { supported: true },
+          reasoning: { supported: capabilities.includes("reasoning") },
+          temperature: true,
+        },
+        limit: { context, output: Math.min(32_000, context) },
+        ...(input !== undefined && output !== undefined
+          ? { cost: { text: { input: { price: input }, output: { price: output } } } }
+          : {}),
+        api,
+      },
+    ]
+  })
+}
+
+/** The provider in models.dev's raw catalogue shape, decoded by the same code as every other provider. */
+export function rawProvider(models: ReadonlyArray<object>) {
+  return {
+    [PROVIDER_ID]: {
+      id: PROVIDER_ID,
+      name: "Atlara Cloud",
+      doc: "https://atlara.ai",
+      env: [ENV_KEY],
+      models: Object.fromEntries([AUTO, ...models].map((model) => [(model as { id: string }).id, model])),
+    },
+  }
+}
+
+const fetchCatalogue = Effect.tryPromise(async () => {
+  const response = await fetch(CATALOGUE_URL, { signal: AbortSignal.timeout(8_000) })
+  if (!response.ok) throw new Error(`Atlara catalogue answered ${response.status}`)
+  const body = (await response.json()) as { data?: CatalogueModel[] }
+  return catalogueModels(body.data ?? [])
+})
+
+export const Plugin = define({
+  id: "atlara.cloud",
+  effect: Effect.fn(function* (ctx) {
+    const integrationID = Integration.ID.make(PROVIDER_ID)
+    const state: { snapshot: ModelsDev.Snapshot | undefined; loaded: boolean } = { snapshot: undefined, loaded: false }
+
+    const connected = Effect.gen(function* () {
+      if (process.env[ENV_KEY]?.trim()) return true
+      return (yield* ctx.integration.connection.active(PROVIDER_ID)) !== undefined
+    })
+
+    // Builds the provider: "auto" always (so Connect lists Atlara Cloud), the catalogue once a key is connected.
+    const build = Effect.fn("AtlaraCloud.build")(function* () {
+      const models = (yield* connected)
+        ? yield* fetchCatalogue.pipe(
+            Effect.tap(() => Effect.sync(() => (state.loaded = true))),
+            Effect.catch((error) =>
+              Effect.logWarning("Atlara Cloud catalogue unavailable; offering auto only", {
+                error: String(error),
+              }).pipe(Effect.as([] as object[])),
+            ),
+          )
+        : []
+      const [snapshot] = yield* ModelsDev.decodeSnapshot(JSON.stringify(rawProvider(models))).pipe(
+        Effect.orElseSucceed(() => [] as ModelsDev.Snapshot[]),
+      )
+      state.snapshot = snapshot
+    })
+
+    yield* build()
+    yield* ctx.integration.transform((integrations) => {
+      integrations.update(integrationID, (integration) => (integration.name = "Atlara Cloud"))
+      integrations.method.update({ integrationID, method: { type: "key" } })
+      integrations.method.update({ integrationID, method: { type: "env", names: [ENV_KEY] } })
+    })
+    yield* ctx.provider.transform((providers) => {
+      if (!state.snapshot) return
+      providers.add({ info: { ...state.snapshot.info, integrationID }, models: state.snapshot.models })
+    })
+
+    // The lists may have been built before these transforms registered (build() waits on the network).
+    yield* ctx.integration.reload().pipe(Effect.andThen(ctx.provider.reload()))
+
+    // A key connected (or removed) while running: load the catalogue then, without a restart.
+    yield* ctx.event.subscribe({ types: ["integration.updated"] }).pipe(
+      Stream.runForEach(() =>
+        Effect.gen(function* () {
+          if ((yield* connected) === state.loaded) return
+          yield* build()
+          yield* ctx.integration.reload().pipe(Effect.andThen(ctx.provider.reload()))
+        }).pipe(Effect.catchCause((cause) => Effect.logWarning("Atlara Cloud refresh failed", { cause }))),
+      ),
+      Effect.forkScoped({ startImmediately: true }),
+    )
+  }),
+})

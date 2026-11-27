@@ -27,6 +27,7 @@ import { ConfigInstructionPlugin } from "../config/plugin/instruction.js"
 // ATLARA: read .cursorrules and .cursor/rules.
 import { AtlaraCursorRulesPlugin } from "./atlara-cursor-rules.js"
 import { AtlaraModelGuardPlugin } from "./atlara-model-guard.js" // ATLARA
+import { AtlaraCloudPlugin } from "./atlara-cloud.js" // ATLARA
 import { ConfigLocationWatcherPlugin } from "../config/plugin/location-watcher.js"
 import { ConfigMcpPlugin } from "../config/plugin/mcp.js"
 import { ConfigProviderPlugin } from "../config/plugin/provider.js"
@@ -304,6 +305,7 @@ const post = [
   ConfigInstructionPlugin.Plugin,
   AtlaraCursorRulesPlugin.Plugin,
   AtlaraModelGuardPlugin.Plugin, // ATLARA: clear message when a model was removed in Atlara
+  AtlaraCloudPlugin.Plugin, // ATLARA: Atlara Cloud, connected with an Atlara API key
   ConfigReferencePlugin.Plugin,
   ConfigAgentPlugin.Plugin,
   BrowserPlugin,
