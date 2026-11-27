@@ -160,6 +160,12 @@ At start the app checks that Atlara is answering (`src/main/lifecycle/atlara-nee
 offers **Open Atlara** (installed) or **Download Atlara** (not installed), or **Continue without
 Atlara** (other providers still work). `atlara-code upgrade` only says that Atlara updates it.
 
+Models: at start the app reads what Atlara has installed now (its `/v1/models` plus its Ollama's list) and
+offers every installed model that can use tools, Atlara's choice first; a choice that is no longer
+installed is skipped, and with none installed it says so and offers to open Atlara. If a model is
+removed while Atlara Code runs, the runtime's "model not found" is replaced with what to do
+(`packages/core/src/plugin/atlara-model-guard.ts`).
+
 Windows installer: after `bun run pack`, copy `dist/desktop/app` elsewhere and run `bun run pack`
 again with `OPENCODE_DESKTOP_APP=<that copy>`; the result is `dist/desktop/atlara-code-desktop-win-x64.exe`
 (unsigned until we have a code-signing certificate). On a Mac: `sh atlara/build-mac.sh` builds

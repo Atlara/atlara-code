@@ -93,6 +93,12 @@ else
     # The model Atlara chose for coding on this machine (tool-capable, sized for it).
     roles=$(curl -fsS -m 3 "http://127.0.0.1:27734/api/model-roles" 2>/dev/null || true)
     model=$(printf '%s' "$roles" | "$js" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).coding??"")}catch{}})')
+    if [ -n "$model" ]; then
+      # An older Atlara may still name a model that was deleted since: keep it only if installed.
+      served=$(curl -fsS -m 3 "http://127.0.0.1:27734/v1/models" 2>/dev/null || true)
+      tags=$(curl -fsS -m 3 "http://127.0.0.1:11434/api/tags" 2>/dev/null || true)
+      model=$(printf '%s\n%s' "$served" "$tags" | MODEL="$model" "$js" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const n=(x)=>String(x).toLowerCase().replace(/:latest$/,"");const ids=[];for(const part of s.split("\n")){try{const j=JSON.parse(part);for(const m of j.data??[])ids.push(m.id);for(const m of j.models??[])ids.push(m.name)}catch{}}const want=process.env.MODEL;process.stdout.write(ids.length===0||ids.some((id)=>n(id)===n(want))?want:"")})')
+    fi
     [ -z "$model" ] || chosen_by=Atlara
   fi
   if [ -z "$model" ] && [ -n "$js" ]; then
