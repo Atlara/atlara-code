@@ -3,14 +3,17 @@ import { expect, test } from "bun:test"
 import { AtlaraPlanApprovalPlugin as Approval } from "@opencode/core/plugin/atlara-plan-approval"
 
 const assistant = (id: string, text: string) => ({ id, type: "assistant", content: [{ type: "text", text }] })
-const plan = "Plan:\n1. Change remaining() to count items that are not done.\n2. Add a test for an empty list and a mixed list."
+const plan =
+  "Plan:\n1. Change remaining() to count items that are not done.\n2. Add a test for an empty list and a mixed list."
 const explanation =
   "remaining() filters the list with t.done, so it returns how many items are finished rather than how many are left. " +
   "That is why the counter goes up when you tick an item."
 
 test("only a list of steps counts as a plan", () => {
   expect(Approval.looksLikePlan(plan)).toBe(true)
-  expect(Approval.looksLikePlan("- update the filter in remaining() to use !t.done\n- add a test that covers a mixed list")).toBe(true)
+  expect(
+    Approval.looksLikePlan("- update the filter in remaining() to use !t.done\n- add a test that covers a mixed list"),
+  ).toBe(true)
   expect(Approval.looksLikePlan(explanation)).toBe(false)
   expect(Approval.looksLikePlan("1. short\n2. list")).toBe(false)
 })
@@ -74,4 +77,33 @@ test("finds the plan even when the model replied once more to an app note", () =
   ]
   expect(Approval.planToApprove(messages)).toBe("a1")
   expect(Approval.planToApprove([...messages, { id: "u2", type: "user" }, assistant("a3", "Sure.")])).toBeUndefined()
+})
+
+test("the Apply prompt says what the plan touches", () => {
+  const text =
+    "Plan:\n1. Add a migration in db/migrations/0042_drop_legacy.sql that drops the legacy column.\n" +
+    "2. Update src/store/users.ts to stop reading it.\n3. Adjust test/users.test.ts, e.g. the fixtures."
+  const summary = Approval.summarizePlan(text)
+  expect(summary.steps).toBe(3)
+  expect(summary.files).toEqual(["db/migrations/0042_drop_legacy.sql", "src/store/users.ts", "test/users.test.ts"])
+  expect(summary.risks).toEqual(["data migration", "dropping data"])
+  expect(summary.riskiestStep).toStartWith("Add a migration")
+  const description = Approval.describePlan(text)
+  expect(description).toContain(
+    "3 steps · changes db/migrations/0042_drop_legacy.sql, src/store/users.ts, test/users.test.ts",
+  )
+  expect(description).toContain('Read this step carefully: "Add a migration')
+  expect(description).toEndWith("/undo.")
+})
+
+test("a plan with no files or risks still explains undo", () => {
+  expect(Approval.describePlan("Plan:\n1. Tidy the wording.\n2. Re-read it.")).toBe(
+    "2 steps.\nApplying lets the agent edit files. You can roll back everything it changes with /undo.",
+  )
+})
+
+test("library names and versions are not listed as files", () => {
+  expect(
+    Approval.summarizePlan("Plan:\n1. Upgrade Node.js and Vue.js to v1.0 in package.json.\n2. Run it.").files,
+  ).toEqual(["package.json"])
 })
