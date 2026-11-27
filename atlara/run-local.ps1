@@ -101,6 +101,14 @@ if ($StandIn) {
     # The model Atlara chose for coding on this machine (tool-capable, sized for it).
     try {
       $Model = (Invoke-RestMethod -Uri "http://127.0.0.1:27734/api/model-roles" -TimeoutSec 3).coding
+      # An older Atlara may still name a model that was deleted since: keep it only if installed.
+      if ($Model) {
+        $installed = @()
+        try { $installed += @((Invoke-RestMethod -Uri "http://127.0.0.1:27734/v1/models" -TimeoutSec 3).data | ForEach-Object { $_.id }) } catch { }
+        try { $installed += @((Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/tags" -TimeoutSec 3).models | ForEach-Object { $_.name }) } catch { }
+        $norm = { param($id) $id.ToLower() -replace ':latest$', '' }
+        if ($installed.Count -gt 0 -and -not ($installed | Where-Object { (& $norm $_) -eq (& $norm $Model) })) { $Model = $null }
+      }
       if ($Model) { $chosenBy = "Atlara" }
     } catch { }
   }

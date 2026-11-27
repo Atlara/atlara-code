@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { app } from "electron"
 import { Effect } from "effect"
-import { ensureAtlaraRunning } from "./atlara-needed"
+import { ensureAtlaraRunning, explainNoModel } from "./atlara-needed"
 
 const ATLARA_API = "http://127.0.0.1:27734"
 const OLLAMA_API = "http://127.0.0.1:11434"
@@ -32,26 +32,70 @@ const getJSON = (url: string) =>
     return (await response.json()) as unknown
   })
 
-/** The coding model Atlara chose, else (an Atlara that does not publish one) the smallest installed model that can use tools. */
-export const chooseModel = Effect.gen(function* () {
-  const fromEnv = process.env.ATLARA_CODE_MODEL?.trim()
-  if (fromEnv) return { model: fromEnv, chosenBy: "you" as const }
+type InstalledModel = { readonly id: string; readonly tools: boolean | undefined; readonly size: number }
+
+const comparable = (id: string) =>
+  id
+    .trim()
+    .toLowerCase()
+    .replace(/:latest$/u, "")
+
+/**
+ * The models installed in Atlara right now: what its runtimes serve (GET /v1/models) and the files its
+ * Ollama holds (with tool support and size). Undefined when neither answers, so callers can tell
+ * "nothing installed" from "could not ask".
+ */
+export const installedModels = Effect.gen(function* () {
   const quiet = (what: string) => (error: unknown) =>
-    Effect.logWarning(`Atlara model choice: ${what} unavailable`, { error: String(error) }).pipe(Effect.as(undefined))
-  const roles = yield* getJSON(`${ATLARA_API}/api/model-roles`).pipe(Effect.catch(quiet("model roles")))
-  const coding = (roles as { coding?: unknown } | undefined)?.coding
-  if (typeof coding === "string" && coding) return { model: coding, chosenBy: "Atlara" as const }
+    Effect.logWarning(`Atlara model list: ${what} unavailable`, { error: String(error) }).pipe(Effect.as(undefined))
+  const served = yield* getJSON(`${ATLARA_API}/v1/models`).pipe(Effect.catch(quiet("served models")))
   const tags = yield* getJSON(`${OLLAMA_API}/api/tags`).pipe(Effect.catch(quiet("installed models")))
-  const models = ((tags as { models?: unknown } | undefined)?.models ?? []) as Array<{
+  if (served === undefined && tags === undefined) return undefined
+  const byId = new Map<string, InstalledModel>()
+  for (const model of ((tags as { models?: unknown } | undefined)?.models ?? []) as Array<{
     name?: string
     size?: number
     capabilities?: string[]
-  }>
-  const smallest = models
-    .filter((model) => typeof model.name === "string" && (model.capabilities ?? []).includes("tools"))
-    .sort((a, b) => (a.size ?? 0) - (b.size ?? 0))[0]
-  return smallest?.name ? { model: smallest.name, chosenBy: "fallback" as const } : undefined
+  }>) {
+    if (typeof model.name !== "string") continue
+    byId.set(comparable(model.name), {
+      id: model.name,
+      tools: Array.isArray(model.capabilities) ? model.capabilities.includes("tools") : undefined,
+      size: model.size ?? 0,
+    })
+  }
+  for (const model of ((served as { data?: unknown } | undefined)?.data ?? []) as Array<{ id?: string }>) {
+    if (typeof model.id !== "string" || byId.has(comparable(model.id))) continue
+    byId.set(comparable(model.id), { id: model.id, tools: undefined, size: 0 })
+  }
+  return [...byId.values()]
 })
+
+/**
+ * The model to start with: yours (ATLARA_CODE_MODEL), else the coding model Atlara chose, else the smallest
+ * installed model that can use tools. A choice that is not installed any more is skipped (a model deleted in
+ * Atlara stayed offered until this check).
+ */
+export const chooseModel = (installed: ReadonlyArray<InstalledModel> | undefined) =>
+  Effect.gen(function* () {
+    const fromEnv = process.env.ATLARA_CODE_MODEL?.trim()
+    if (fromEnv) return { model: fromEnv, chosenBy: "you" as const }
+    const isInstalled = (id: string) =>
+      installed === undefined || installed.some((model) => comparable(model.id) === comparable(id))
+    const roles = yield* getJSON(`${ATLARA_API}/api/model-roles`).pipe(Effect.orElseSucceed(() => undefined))
+    const coding = (roles as { coding?: unknown } | undefined)?.coding
+    if (typeof coding === "string" && coding && isInstalled(coding))
+      return { model: coding, chosenBy: "Atlara" as const }
+    const smallest = (installed ?? []).filter((model) => model.tools === true).sort((a, b) => a.size - b.size)[0]
+    return smallest ? { model: smallest.id, chosenBy: "fallback" as const } : undefined
+  })
+
+/** The models offered in the model picker: every installed model that can (or may) use tools, the choice first. */
+export function offeredModels(installed: ReadonlyArray<InstalledModel> | undefined, choice: string | undefined) {
+  const ids = (installed ?? []).filter((model) => model.tools !== false).map((model) => model.id)
+  const all = choice ? [choice, ...ids.filter((id) => comparable(id) !== comparable(choice))] : ids
+  return Object.fromEntries(all.map((id) => [id, { name: id, tool_call: true }]))
+}
 
 export const applyAtlaraLocalEnvironment = Effect.gen(function* () {
   const profile = localProfilePath()
@@ -61,29 +105,28 @@ export const applyAtlaraLocalEnvironment = Effect.gen(function* () {
   }
   // Atlara first: the model choice below asks it which model to use.
   yield* ensureAtlaraRunning
-  const choice = yield* chooseModel
+  const installed = yield* installedModels
+  if (installed !== undefined && installed.length === 0) yield* explainNoModel
+  const choice = yield* chooseModel(installed)
   const baseURL = `${ATLARA_API}/v1`
+  const models = offeredModels(installed, choice?.model)
   Object.assign(process.env, {
     OPENCODE_CONFIG: profile,
     OPENCODE_DISABLE_CLAUDE_CODE_SKILLS: "1",
     OPENCODE_DISABLE_MODELS_FETCH: "1",
     OPENCODE_DISABLE_AUTOUPDATE: "1",
     OPENCODE_DISABLE_FREE_MODELS: "1",
-    OPENCODE_CONFIG_CONTENT: JSON.stringify(
-      choice
-        ? {
-            provider: {
-              atlara: {
-                options: { baseURL },
-                models: { [choice.model]: { name: choice.model, tool_call: true } },
-              },
-            },
-            model: `atlara/${choice.model}`,
-          }
-        : { provider: { atlara: { options: { baseURL } } } },
-    ),
+    OPENCODE_CONFIG_CONTENT: JSON.stringify({
+      provider: { atlara: { options: { baseURL }, models } },
+      ...(choice ? { model: `atlara/${choice.model}` } : {}),
+    }),
   })
-  yield* Effect.logInfo("Atlara local environment", { profile, model: choice?.model, chosenBy: choice?.chosenBy })
+  yield* Effect.logInfo("Atlara local environment", {
+    profile,
+    model: choice?.model,
+    chosenBy: choice?.chosenBy,
+    offered: Object.keys(models),
+  })
 })
 
 /**

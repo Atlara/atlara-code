@@ -78,3 +78,22 @@ export const ensureAtlaraRunning = Effect.gen(function* () {
   if (yield* waitForAtlara) return
   yield* Effect.logWarning("Atlara did not answer after starting it; continuing without it")
 })
+
+/** Atlara is running but has no model installed: say so, and offer to open Atlara to download one. */
+export const explainNoModel = Effect.gen(function* () {
+  const app = installedAtlara()
+  const choice = yield* Effect.promise(() =>
+    dialog.showMessageBox({
+      type: "info",
+      title: "Atlara Code",
+      message: "No model is installed in Atlara",
+      detail:
+        "Atlara Code needs a model on this computer. Open Atlara, go to Models and download one (Atlara recommends one for your computer), then restart Atlara Code. You can also connect another model provider instead.",
+      buttons: app ? ["Open Atlara", "Continue"] : ["Continue"],
+      defaultId: 0,
+      cancelId: app ? 1 : 0,
+      noLink: true,
+    }),
+  )
+  if (app && choice.response === 0) yield* startAtlara(app)
+})
