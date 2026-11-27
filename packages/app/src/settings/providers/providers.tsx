@@ -638,7 +638,7 @@ export const SettingsProviders: Component<{
                     <div class="settings-provider-copy">
                       <div class="settings-provider-main">
                         <span class="settings-provider-name">{item.name}</span>
-                        <Show when={item.id === "atlara-cloud" /* ATLARA: OpenCode's own services are hidden */}>
+                        <Show when={item.id === "atlara-cloud" /* ATLARA: Atlara Cloud is recommended (OpenCode's own services, recommended upstream, are hidden) */}>
                           <Badge>{language.t("dialog.provider.tag.recommended")}</Badge>
                         </Show>
                       </div>
