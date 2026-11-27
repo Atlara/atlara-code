@@ -96,6 +96,12 @@ unchanged). The approval form that follows adds **Apply, and stop challenging me
 - Where the level comes from: the developer's own "stop challenging me here" (kept in local
   storage for that project), then the repo's `.atlara/config.json` (`{"challenge": "mentor"}`,
   so a company can set it for new joiners), then `ATLARA_CHALLENGE`, then `sometimes`.
+- Rubber-stamping: approving a plan faster than a quick skim (8 words a second, at least 4 seconds;
+  `Challenge.rubberStamped`) counts; two in a row in a project make `sometimes` check small plans
+  too (up to two checks a session). A typed change, an answered check or taking time to read resets
+  it. The count is kept on the device per project, like the opt-out.
+- The Apply prompt says what the plan touches, worked out from its text without a model call
+  (`summarizePlan` / `describePlan`): steps, files, risk areas, and the riskiest step to read.
 - Answers and scores are never stored or sent anywhere.
 - Dismissing the question (or stopping the turn) still brings up the approval form with
   **Apply, and stop challenging me here**: the turn ends without the usual idle check, so the plugin

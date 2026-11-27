@@ -67,6 +67,49 @@ export function isQuestion(request: string): boolean {
   return text.endsWith("?") || ASKING.test(text)
 }
 
+// A file path as plans write them: a name with an extension, optionally inside folders ("src/a.ts").
+const FILE = /(?<![\w/.-])(?:[\w@.-]+\/)*[\w@-][\w@.-]*\.[a-z][a-z0-9]{1,5}\b/giu
+const STEP = /^\s*(?:\d+[.)]|[-*•]|\[[ x]\])\s+(.*\S)/u
+
+/** What a plan touches, worked out from its own text (no model call): shown in the Apply prompt. */
+export function summarizePlan(plan: string) {
+  const lines = plan.split(/\r?\n/u)
+  const steps = lines.flatMap((line) => {
+    const match = STEP.exec(line)
+    return match ? [match[1]] : []
+  })
+  const files = [...new Set(plan.match(FILE) ?? [])].filter((file) => !/^\d/u.test(file) && !/^https?:/iu.test(file))
+  const risks = Challenge.riskAreas(plan)
+  const riskiestStep = steps.find((step) => Challenge.riskAreas(step).length > 0)
+  return { steps: steps.length, files, risks, riskiestStep }
+}
+
+const MAX_FILES_SHOWN = 3
+const MAX_STEP_CHARS = 90
+
+/** The Apply prompt's description: steps, files, risk areas, the riskiest step, and how to undo. */
+export function describePlan(plan: string): string {
+  const summary = summarizePlan(plan)
+  const parts: string[] = []
+  if (summary.steps > 0) parts.push(`${summary.steps} step${summary.steps === 1 ? "" : "s"}`)
+  if (summary.files.length > 0) {
+    const shown = summary.files.slice(0, MAX_FILES_SHOWN).join(", ")
+    const more = summary.files.length - MAX_FILES_SHOWN
+    parts.push(`changes ${shown}${more > 0 ? ` and ${more} more` : ""}`)
+  }
+  if (summary.risks.length > 0) parts.push(`touches ${summary.risks.join(", ")}`)
+  const lines = parts.length > 0 ? [`${parts.join(" · ")}.`] : []
+  if (summary.riskiestStep) {
+    const step =
+      summary.riskiestStep.length > MAX_STEP_CHARS
+        ? `${summary.riskiestStep.slice(0, MAX_STEP_CHARS - 1).trimEnd()}…`
+        : summary.riskiestStep
+    lines.push(`Read this step carefully: "${step}"`)
+  }
+  lines.push("Applying lets the agent edit files. You can roll back everything it changes with /undo.")
+  return lines.join("\n")
+}
+
 type ContextMessage = {
   readonly id: string
   readonly type: string
@@ -145,6 +188,14 @@ export const Plugin = define({
 
     const projectDirectory = ctx.location.project?.directory ?? ctx.location.directory
     const optOutKey = `atlara.challenge.off:${projectDirectory}`
+    // Plans approved in a row without reading them (Challenge.rubberStamped), per project, on this device only.
+    const streakKey = `atlara.challenge.rubber-stamps:${projectDirectory}`
+    const rubberStamps = ctx.storage.get(streakKey).pipe(
+      Effect.map((value) => (typeof value === "number" && value > 0 ? value : 0)),
+      Effect.orElseSucceed(() => 0),
+    )
+    const setRubberStamps = (value: number) =>
+      ctx.storage.set(streakKey, value).pipe(Effect.catchCause(() => Effect.void))
     // A missing or malformed file means "no repo setting".
     const repoLevel = Effect.tryPromise(() =>
       readFile(path.join(projectDirectory, ".atlara", "config.json"), "utf8"),
@@ -169,6 +220,8 @@ export const Plugin = define({
           : []),
         { value: KEEP, label: KEEP, description: "Stay in Plan mode; type what to change" },
       ]
+      const planText = planAndRequest(yield* ctx.session.context({ sessionID }), messageID).plan
+      const shownAt = Date.now()
       const state = yield* Effect.ensuring(
         forms.ask({
           sessionID,
@@ -178,7 +231,7 @@ export const Plugin = define({
             {
               key: "choice",
               title: "Apply this plan?",
-              description: "Applying lets the agent edit files. You can roll back everything it changes with /undo.",
+              description: describePlan(planText),
               type: "string",
               options,
               custom: true,
@@ -192,7 +245,14 @@ export const Plugin = define({
       waiting.delete(sessionID)
       const decision = decide(state.answer["choice"])
       if (decision.kind === "keep") return
-      if (decision.kind === "reply") return yield* ctx.session.prompt({ sessionID, text: decision.text })
+      // Engaging with the plan (a typed change, a challenge answered, time taken to read) ends a streak of
+      // approvals made without reading; approving faster than a skim adds to it.
+      if (decision.kind === "reply") {
+        yield* setRubberStamps(0)
+        return yield* ctx.session.prompt({ sessionID, text: decision.text })
+      }
+      const unread = !afterChallenge && Challenge.rubberStamped(planText, (Date.now() - shownAt) / 1000)
+      yield* setRubberStamps(unread ? (yield* rubberStamps) + 1 : 0)
       // Stays on this device: only the developer's own choice, never an answer or a score.
       if (decision.stopChallenging) yield* ctx.storage.set(optOutKey, true)
       const session = yield* ctx.session.get({ sessionID })
@@ -236,7 +296,15 @@ export const Plugin = define({
           // An answer to a question is not a plan to apply, however it is laid out.
           if (isQuestion(request)) return
           const askedInSession = challenges.get(event.sessionID) ?? 0
-          if (Challenge.shouldChallenge({ level: yield* level(), plan: planText, request, askedInSession })) {
+          if (
+            Challenge.shouldChallenge({
+              level: yield* level(),
+              plan: planText,
+              request,
+              askedInSession,
+              rubberStamps: yield* rubberStamps,
+            })
+          ) {
             challenges.set(event.sessionID, askedInSession + 1)
             challenging.set(event.sessionID, messageID)
             // A per-turn note after the standing prompt; the agent asks through the question tool.
