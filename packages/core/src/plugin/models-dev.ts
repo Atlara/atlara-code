@@ -5,6 +5,7 @@ import { Effect, Stream } from "effect"
 import { Bus } from "../bus.js"
 import { Model } from "../model.js"
 import { ModelsDev } from "../models-dev.js"
+import { PROVIDER_ID as ATLARA_CLOUD } from "./atlara-cloud.js" // ATLARA
 
 // These catalog entries require inference profiles on Bedrock Runtime.
 // Opus/Sonnet 4.6 and Opus 5.5 support in-region calls in eu-west-2 and must remain available.
@@ -89,7 +90,13 @@ function snapshots(data: readonly ModelsDev.Snapshot[]) {
   const result = data
     .filter(
       // These deprecated aliases are replaced by the canonical Azure and Google Vertex providers.
-      (provider) => provider.info.id !== "azure-cognitive-services" && provider.info.id !== "google-vertex-anthropic",
+      // ATLARA: Atlara Cloud is defined by its own plugin (atlara-cloud.ts) from Atlara's live
+      // catalogue: every chat model with tools plus auto. models.dev's entry (coding models only,
+      // synced every 6 hours) would otherwise replace it whenever this plugin's transform runs last.
+      (provider) =>
+        provider.info.id !== "azure-cognitive-services" &&
+        provider.info.id !== "google-vertex-anthropic" &&
+        provider.info.id !== ATLARA_CLOUD,
     )
     .map((provider) => ({
       ...provider,
