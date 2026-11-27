@@ -177,6 +177,17 @@ running service): build the baseline CLI
 --skip-install --skip-web-ui` in `packages/cli`), then in `packages/desktop`
 `OPENCODE_CHANNEL=prod OPENCODE_VERSION=<v> bun run build` and `bun run pack`.
 
+## Atlara Cloud
+
+Atlara has two halves in Atlara Code. **Offline:** install the Atlara app; its models appear as
+"Atlara (this computer)" (local profile). **Online:** connect an Atlara API key to **Atlara Cloud**
+(`packages/core/src/plugin/atlara-cloud.ts`), in Settings → Providers, by pasting the key or setting
+`ATLARA_API_KEY`. It offers every current chat model in Atlara's public catalogue that can use
+tools (`GET https://api.atlara.ai/v1/model-catalogue`), plus `auto` (Atlara picks per request); calls are
+billed to the key's workspace. The address is fixed to `https://api.atlara.ai/v1`, so the key cannot be
+pointed elsewhere. Nothing is fetched until a key is connected, so offline use makes no network calls.
+Other providers (OpenRouter, Anthropic, ...) can still be connected.
+
 ## Working rules
 
 - `main` tracks upstream's `dev` branch plus our changes. Bring in new upstream
