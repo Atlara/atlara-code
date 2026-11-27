@@ -1,6 +1,7 @@
 import { offered } from "./hidden"
 
 export const popularProviders = offered([
+  "atlara-cloud", // ATLARA: first
   "opencode-go",
   "opencode",
   "anthropic",
