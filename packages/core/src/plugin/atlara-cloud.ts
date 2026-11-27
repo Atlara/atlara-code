@@ -111,6 +111,8 @@ export const Plugin = define({
 
     // Builds the provider: "auto" always (so Connect lists Atlara Cloud), the catalogue once a key is connected.
     const build = Effect.fn("AtlaraCloud.build")(function* () {
+      // loaded = the catalogue is in this build; compared with `connected` to decide when to rebuild.
+      state.loaded = false
       const models = (yield* connected)
         ? yield* fetchCatalogue.pipe(
             Effect.tap(() => Effect.sync(() => (state.loaded = true))),
@@ -138,11 +140,11 @@ export const Plugin = define({
       providers.add({ info: { ...state.snapshot.info, integrationID }, models: state.snapshot.models })
     })
 
-    // The lists may have been built before these transforms registered (build() waits on the network).
-    yield* ctx.integration.reload().pipe(Effect.andThen(ctx.provider.reload()))
-
-    // A key connected (or removed) while running: load the catalogue then, without a restart.
-    yield* ctx.event.subscribe({ types: ["integration.updated"] }).pipe(
+    // A key connected (or removed) while running: load the catalogue then, without a restart. Adding or
+    // switching a key publishes credential events, not integration.updated (which fires only when the
+    // list of integrations changes), so all three are watched. Subscribed before the reload below, so a
+    // change landing during start-up is not missed.
+    yield* ctx.event.subscribe({ types: ["integration.updated", "credential.updated", "credential.switched"] }).pipe(
       Stream.runForEach(() =>
         Effect.gen(function* () {
           if ((yield* connected) === state.loaded) return
@@ -152,5 +154,13 @@ export const Plugin = define({
       ),
       Effect.forkScoped({ startImmediately: true }),
     )
+
+    // The lists may have been built before these transforms registered (build() waits on the network).
+    yield* ctx.integration.reload().pipe(Effect.andThen(ctx.provider.reload()))
+    // A key saved while build() ran was not seen by it, and its event may have come before the subscription.
+    if ((yield* connected) !== state.loaded) {
+      yield* build()
+      yield* ctx.integration.reload().pipe(Effect.andThen(ctx.provider.reload()))
+    }
   }),
 })
