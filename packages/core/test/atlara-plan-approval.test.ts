@@ -101,3 +101,9 @@ test("a plan with no files or risks still explains undo", () => {
     "2 steps.\nApplying lets the agent edit files. You can roll back everything it changes with /undo.",
   )
 })
+
+test("library names and versions are not listed as files", () => {
+  expect(
+    Approval.summarizePlan("Plan:\n1. Upgrade Node.js and Vue.js to v1.0 in package.json.\n2. Run it.").files,
+  ).toEqual(["package.json"])
+})

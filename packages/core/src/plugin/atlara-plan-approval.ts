@@ -78,7 +78,13 @@ export function summarizePlan(plan: string) {
     const match = STEP.exec(line)
     return match ? [match[1]] : []
   })
-  const files = [...new Set(plan.match(FILE) ?? [])].filter((file) => !/^\d/u.test(file) && !/^https?:/iu.test(file))
+  const files = [...new Set(plan.match(FILE) ?? [])].filter(
+    (file) =>
+      !/^\d/u.test(file) &&
+      !/^https?:/iu.test(file) &&
+      // Library names written like files ("Node.js", "Vue.js") are not paths.
+      !/^[A-Z][\w-]*\.js$/u.test(file),
+  )
   const risks = Challenge.riskAreas(plan)
   const riskiestStep = steps.find((step) => Challenge.riskAreas(step).length > 0)
   return { steps: steps.length, files, risks, riskiestStep }
