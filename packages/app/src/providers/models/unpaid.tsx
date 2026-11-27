@@ -17,7 +17,15 @@ import { ModelTooltip } from "./tooltip"
 
 type ModelState = ModelSelection
 
-const featuredProviders = offered(["opencode-go", "opencode", "openai", "anthropic", "google", "github-copilot"]) // ATLARA
+const featuredProviders = offered([
+  "atlara-cloud",
+  "opencode-go",
+  "opencode",
+  "openai",
+  "anthropic",
+  "google",
+  "github-copilot",
+]) // ATLARA
 
 const displayModelName = (name: string) => name.replace(/\s+(?:\(free\)|free)$/i, "")
 

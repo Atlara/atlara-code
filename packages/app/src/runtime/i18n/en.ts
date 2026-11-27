@@ -146,6 +146,7 @@ export const dict = {
   "dialog.provider.connections.count.one": "{{count}} connection",
   "dialog.provider.connections.count.other": "{{count}} connections",
   "dialog.provider.tag.recommended": "Recommended",
+  "dialog.provider.atlaraCloud.note": "Any Atlara model, or Auto, with one Atlara API key",
   "dialog.provider.opencode.note": "Curated models including Claude, GPT, Gemini and more",
   "dialog.provider.opencode.tagline": "Reliable optimized models",
   "dialog.provider.opencodeGo.tagline": "Low cost subscription for everyone",
