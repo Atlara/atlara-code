@@ -80,7 +80,9 @@ export function SettingsAbout(props: { active: boolean }) {
     const attempt = effect.attempt
     // Plain-HTTP LAN origins have no `navigator.clipboard`; `writeClipboard` falls back to a selected textarea there.
     void Promise.try(() =>
-      platform.writeClipboardText ? platform.writeClipboardText(effect.text).then(() => true) : writeClipboard(effect.text),
+      platform.writeClipboardText
+        ? platform.writeClipboardText(effect.text).then(() => true)
+        : writeClipboard(effect.text),
     ).then(
       (written) => dispatchCopy({ type: written ? "copy.succeeded" : "copy.failed", attempt }),
       () => dispatchCopy({ type: "copy.failed", attempt }),
@@ -164,7 +166,7 @@ export function SettingsAbout(props: { active: boolean }) {
       </div>
 
       <p class="settings-about-faint">
-        <ExternalLink href="https://opencode.ai">
+        <ExternalLink href="https://atlara.ai">
           <bdi dir="ltr">{language.t("settings.about.website")}</bdi>
         </ExternalLink>
       </p>

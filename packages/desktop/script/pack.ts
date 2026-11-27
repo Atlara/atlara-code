@@ -36,7 +36,8 @@ if (app) {
   // The installer uses the channel's icons; the rest of the app is already built and signed.
   await $`bun ./script/copy-icons.ts ${resolveChannel()}`
   await $`bunx electron-builder ${flags} --prepackaged ${app}`
-  await cp(`dist/opencode-desktop-win-${cli.cpu}.exe`, path.join(out, `opencode-desktop-win-${cli.cpu}.exe`))
+  // ATLARA: the installer is named by electron-builder.config.ts (artifactName).
+  await cp(`dist/atlara-code-desktop-win-${cli.cpu}.exe`, path.join(out, `atlara-code-desktop-win-${cli.cpu}.exe`))
 }
 
 if (!app && os === "linux") {
@@ -52,7 +53,7 @@ if (!app && os === "mac") {
 
   if (bundles.length !== 1) throw new Error(`Expected one .app bundle in ${parent}, found ${bundles.join(", ")}`)
   await writeUpdateConfig(path.join(parent, bundles[0], "Contents", "Resources"))
-  await $`tar -cf ${path.join(out, `opencode-desktop-mac-${cli.cpu}.app.tar`)} -C ${parent} ${bundles[0]}`
+  await $`tar -cf ${path.join(out, `atlara-code-desktop-mac-${cli.cpu}.app.tar`)} -C ${parent} ${bundles[0]}` // ATLARA: name
 }
 
 if (!app && os === "win") {

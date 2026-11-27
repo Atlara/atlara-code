@@ -7,11 +7,21 @@ import { handlePromptErrors } from "../../ui/prompt"
 import { OPENCODE_VERSION } from "../../version"
 import { stripVTControlCharacters } from "node:util"
 
+// ATLARA: see the handler.
+const ATLARA_MANAGED_UPDATES = true
+
 export default Runtime.handler(
   Commands.commands.upgrade,
   Effect.fn("cli.upgrade")(
     function* (input) {
       intro("Upgrade")
+      // ATLARA: Atlara Code is installed and updated by the Atlara app; OpenCode's updater would replace
+      // it with OpenCode from npm or GitHub.
+      if (ATLARA_MANAGED_UPDATES) {
+        log.info("Atlara Code is updated by the Atlara app. Open Atlara to check for updates.")
+        outro("Done")
+        return
+      }
       const updater = yield* Updater.Service
       const method = Option.getOrUndefined(input.method) ?? (yield* updater.method())
       if (!method)

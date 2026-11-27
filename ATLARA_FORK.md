@@ -150,6 +150,15 @@ Atlara's model, CLI version) in its user-data folder and, when they differ at la
 running service so a fresh one starts with the current settings
 (`restartIfSettingsChanged` in `src/main/service/background-service.ts`).
 
+At start the app checks that Atlara is answering (`src/main/lifecycle/atlara-needed.ts`). If not, it
+offers **Open Atlara** (installed) or **Download Atlara** (not installed), or **Continue without
+Atlara** (other providers still work). `atlara-code upgrade` only says that Atlara updates it.
+
+Windows installer: after `bun run pack`, copy `dist/desktop/app` elsewhere and run `bun run pack`
+again with `OPENCODE_DESKTOP_APP=<that copy>`; the result is `dist/desktop/atlara-code-desktop-win-x64.exe`
+(unsigned until we have a code-signing certificate). On a Mac: `sh atlara/build-mac.sh` builds
+`dist/desktop/Atlara Code.app`, signed ad hoc for that Mac (not notarised).
+
 Build on Windows, with the same `<v>` for the CLI and the app (a new version also replaces an older
 running service): build the baseline CLI
 (`OPENCODE_VERSION=<v> OPENCODE_CHANNEL=atlara bun run script/build.ts --single --baseline

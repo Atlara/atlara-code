@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { app } from "electron"
 import { Effect } from "effect"
+import { ensureAtlaraRunning } from "./atlara-needed"
 
 const ATLARA_API = "http://127.0.0.1:27734"
 const OLLAMA_API = "http://127.0.0.1:11434"
@@ -58,6 +59,8 @@ export const applyAtlaraLocalEnvironment = Effect.gen(function* () {
     yield* Effect.logWarning("Atlara local profile not found; starting with OpenCode defaults")
     return
   }
+  // Atlara first: the model choice below asks it which model to use.
+  yield* ensureAtlaraRunning
   const choice = yield* chooseModel
   const baseURL = `${ATLARA_API}/v1`
   Object.assign(process.env, {
