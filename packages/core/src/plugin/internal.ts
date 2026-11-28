@@ -113,6 +113,7 @@ import { ForkNoticePlugin } from "./fork-notice.js"
 import { PlanPlugin } from "./plan.js"
 // ATLARA: plan -> approve -> apply.
 import { AtlaraPlanApprovalPlugin } from "./atlara-plan-approval.js"
+import { AtlaraCheckAfterApplyPlugin } from "./atlara-check-after-apply.js" // ATLARA
 import { GoalPlugin } from "./goal.js"
 import { ModelsDevPlugin } from "./models-dev.js"
 import { McpCodeModeDefaultsPlugin } from "./mcp-codemode-defaults.js"
@@ -268,6 +269,7 @@ const pre = [
   ForkNoticePlugin.Plugin,
   PlanPlugin.Plugin,
   AtlaraPlanApprovalPlugin.Plugin,
+  AtlaraCheckAfterApplyPlugin.Plugin, // ATLARA: check the work after an applied plan
   CommandPlugin.Plugin,
   GoalPlugin.Plugin,
   SkillPlugin.Plugin,

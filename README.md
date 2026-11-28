@@ -19,6 +19,10 @@ agent, desktop app and terminal interface, and adds:
   providers (OpenRouter, Anthropic, OpenAI and the rest) work as in OpenCode.
 - **Plan first.** A change starts as a plan you can read, edit and approve before any file is
   touched. The approval prompt says what will change.
+- **Checks its own work.** After applying a plan it runs your project's own type check, lint and tests
+  (found from your project files) and tells you in plain words what changed, file by file, and what the
+  checks showed. It does not fix failures unless you ask. Turn it off per project with
+  `.atlara/config.json` `{"checkAfterApply": false}`.
 - **Understand what it does.** When you approve plans faster than you could read them, or a plan
   touches risky areas (data, security, deletes), Atlara Code asks a quick question about the plan
   first. You can skip it.
