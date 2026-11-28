@@ -183,6 +183,12 @@ again with `OPENCODE_DESKTOP_APP=<that copy>`; the result is `dist/desktop/atlar
 (unsigned until we have a code-signing certificate). On a Mac: `sh atlara/build-mac.sh` builds
 `dist/desktop/Atlara Code.app`, signed ad hoc for that Mac (not notarised).
 
+**Signed Mac release:** Actions -> "Release Mac" (`.github/workflows/release-mac.yml`, run by hand with a
+version and, optionally, the release tag to attach to). It builds on GitHub's Mac runner, signs with Atlara's
+Developer ID and notarises (`atlara/release/import-mac-cert.sh`, `sign-mac.sh`, entitlements from OpenCode),
+using the same `APPLE_*` secrets as the Atlara app's Mac build. It never runs for pull requests, so fork code
+cannot reach the secrets.
+
 Build on Windows, with the same `<v>` for the CLI and the app (a new version also replaces an older
 running service): build the baseline CLI
 (`OPENCODE_VERSION=<v> OPENCODE_CHANNEL=atlara bun run script/build.ts --single --baseline

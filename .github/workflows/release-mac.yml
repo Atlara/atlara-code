@@ -1,0 +1,95 @@
+# Signed, notarised Mac build of the Atlara Code desktop app, attached to a GitHub release.
+#
+# Started by hand only (Actions -> "Release Mac" -> Run workflow), by someone with write access. It never
+# runs for pull requests, so code from a fork can never reach the signing secrets. Secrets used (the same
+# ones the Atlara app's Mac build uses; add them to this repository or as organisation secrets):
+#   APPLE_CERTIFICATE           base64 .p12 holding "Developer ID Application"
+#   APPLE_CERTIFICATE_PASSWORD  its password
+#   APPLE_API_KEY               App Store Connect API key ID     } notarisation
+#   APPLE_API_ISSUER            App Store Connect issuer ID      }
+#   APPLE_API_KEY_P8            the .p8 key's contents           }
+# GitHub masks secret values in logs, and only the signing step sees them.
+name: Release Mac
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, e.g. 0.1.0-beta.10"
+        required: true
+      tag:
+        description: "Existing GitHub release tag to attach the dmg and zip to (empty: keep them as a workflow artifact only)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write # attach files to the release; nothing else
+
+concurrency:
+  group: release-mac
+  cancel-in-progress: false
+
+jobs:
+  mac:
+    name: Build, sign and notarise (Apple silicon)
+    runs-on: macos-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Build the agent (CLI)
+        working-directory: packages/cli
+        env:
+          OPENCODE_VERSION: ${{ inputs.version }}
+          OPENCODE_CHANNEL: atlara
+        run: bun run script/build.ts --single --skip-install --skip-web-ui
+
+      - name: Build and pack the desktop app (unsigned)
+        working-directory: packages/desktop
+        env:
+          OPENCODE_VERSION: ${{ inputs.version }}
+          OPENCODE_CHANNEL: prod
+        run: |
+          bun run build
+          bun run pack
+
+      - name: Import the signing certificate
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: bash atlara/release/import-mac-cert.sh >> "$GITHUB_ENV"
+
+      - name: Sign, notarise and staple
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          tarball=$(ls dist/desktop/atlara-code-desktop-mac-*.app.tar | head -n 1)
+          bash atlara/release/sign-mac.sh "$RUNNER_TEMP/mac-release" "$tarball"
+
+      - name: Remove the signing keychain
+        if: always()
+        run: |
+          if [ -n "${SIGNING_KEYCHAIN:-}" ]; then security delete-keychain "$SIGNING_KEYCHAIN" || true; fi
+
+      - name: Keep the build as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlara-code-mac-${{ inputs.version }}
+          path: ${{ runner.temp }}/mac-release/*
+          retention-days: 14
+
+      - name: Attach to the release
+        if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP"/mac-release/atlara-code-desktop-mac-*.{dmg,zip} --clobber
