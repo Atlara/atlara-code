@@ -127,6 +127,19 @@ Besides OpenCode's own `AGENTS.md` / `CLAUDE.md`, the agent reads Cursor's proje
 glob, description-only and manual rules are listed in a short index that tells the agent when to
 `read` each one. Project root only for now (Cursor also reads nested `.cursor/rules` folders).
 
+## Local model guard
+
+`packages/core/src/plugin/atlara-context-guard.ts`. Two parts. (1) Real windows: OpenCode assumes 200K
+tokens for a model without a limit, so it never compacted a long local conversation and Ollama silently
+truncated the start of the prompt. The plugin reads each installed local model's window from the Atlara
+agent's `/v1/models` (`context_window`, Atlara/atlara-product#1906) or, for an older agent, from the `num_ctx`
+Atlara bakes into each Ollama model (`/api/show`), and sets `limit.context` (and a matching output limit,
+at most 8192) through a provider transform, so OpenCode's own automatic compaction works. Unknown windows are
+left alone. (2) A heads-up: when a local conversation passes 70% of its window (again at 90%; re-armed below
+50% after compaction) a form says how full it is and that Atlara compresses automatically, and offers keep
+going / compress now / switch to the largest installed model with a clearly bigger window / Atlara Cloud
+(auto) when a key is connected. Owner request 2026-11-28: "assurance that Atlara is taking care".
+
 ## Check the work after applying
 
 `packages/core/src/plugin/atlara-check-after-apply.ts`. When the Build agent finishes the turn that
