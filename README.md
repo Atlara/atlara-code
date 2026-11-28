@@ -1,114 +1,58 @@
-<p align="center">
-  <a href="https://opencode.ai">
-    <picture>
-      <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset=".github/assets/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src=".github/assets/logo-ornate-light.svg" alt="OpenCode logo">
-    </picture>
-  </a>
-</p>
-<p align="center">The open source AI coding agent.</p>
-<p align="center">
-  <a href="https://opencode.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
-  <a href="https://www.npmjs.com/package/@opencode/cli"><img alt="npm" src="https://img.shields.io/npm/v/@opencode/cli?style=flat-square" /></a>
-  <a href="https://github.com/anomalyco/opencode/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/anomalyco/opencode/release.yml?style=flat-square&branch=dev" /></a>
-</p>
+# Atlara Code
 
-<p align="center">
-  <a href="README.md">English</a> |
-  <a href="README.zh.md">简体中文</a> |
-  <a href="README.zht.md">繁體中文</a> |
-  <a href="README.ko.md">한국어</a> |
-  <a href="README.de.md">Deutsch</a> |
-  <a href="README.es.md">Español</a> |
-  <a href="README.fr.md">Français</a> |
-  <a href="README.it.md">Italiano</a> |
-  <a href="README.da.md">Dansk</a> |
-  <a href="README.ja.md">日本語</a> |
-  <a href="README.pl.md">Polski</a> |
-  <a href="README.ru.md">Русский</a> |
-  <a href="README.bs.md">Bosanski</a> |
-  <a href="README.ar.md">العربية</a> |
-  <a href="README.no.md">Norsk</a> |
-  <a href="README.br.md">Português (Brasil)</a> |
-  <a href="README.th.md">ไทย</a> |
-  <a href="README.tr.md">Türkçe</a> |
-  <a href="README.uk.md">Українська</a> |
-  <a href="README.bn.md">বাংলা</a> |
-  <a href="README.gr.md">Ελληνικά</a> |
-  <a href="README.vi.md">Tiếng Việt</a>
-</p>
+A local-first AI coding agent. It reads your project, plans a change, and makes it once you
+approve, using a model that runs on your own computer through the
+[Atlara app](https://atlara.ai), or any model in Atlara's cloud when you want one.
 
-[![OpenCode Terminal UI](services/site/public/v1/docs/assets/lander/screenshot.png)](https://opencode.ai)
+Atlara Code is based on [OpenCode](https://github.com/anomalyco/opencode). It keeps OpenCode's
+agent, desktop app and terminal interface, and adds:
 
----
+- **Offline by default.** With the Atlara app installed, models run on your machine. Atlara picks
+  the coding model that suits your computer and keeps it tuned for it; nothing leaves the machine.
+- **Atlara Cloud when you need it.** Paste an Atlara API key in Settings → Providers → Atlara Cloud
+  to use any model in Atlara's catalogue, or `auto` to let Atlara pick one per request. Other
+  providers (OpenRouter, Anthropic, OpenAI and the rest) work as in OpenCode.
+- **Plan first.** A change starts as a plan you can read, edit and approve before any file is
+  touched. The approval prompt says what will change.
+- **Understand what it does.** When you approve plans faster than you could read them, or a plan
+  touches risky areas (data, security, deletes), Atlara Code asks a quick question about the plan
+  first. You can skip it.
+- **Your project's rules.** Cursor rules (`.cursor/rules/`, `.cursorrules`) are followed as well
+  as `AGENTS.md`.
 
-### Installation
+## Install
 
-```bash
-# YOLO
-curl -fsSL https://opencode.ai/v2/install | bash
+**Windows:** download `atlara-code-desktop-win-x64.exe` from the
+[latest release](https://github.com/Atlara/atlara-code/releases) and run it. The installer is not
+signed yet, so Windows shows "Windows protected your PC": click **More info**, then **Run anyway**.
 
-# Package managers
-npm i -g @opencode/cli@latest      # or bun/pnpm/yarn
-brew install anomalyco/tap/opencode-v2 # macOS and Linux (recommended, always up to date)
-brew install opencode              # macOS and Linux (official brew formula, updated less)
-sudo pacman -S opencode            # Arch Linux (Stable)
-paru -S opencode-beta              # Arch Linux (Latest from AUR)
-mise use -g opencode               # Any OS
-nix run github:anomalyco/opencode  # Nix
+**macOS:** build it on your Mac (needs [Bun](https://bun.sh) and the Xcode command line tools):
+
+```sh
+git clone https://github.com/Atlara/atlara-code.git
+cd atlara-code
+bun install
+sh atlara/build-mac.sh
 ```
 
-> [!TIP]
-> Remove versions older than 0.1.x before installing.
+The app is written to `dist/desktop/Atlara Code.app`.
 
-### Desktop App (BETA)
+**For local models**, install the [Atlara app](https://atlara.ai/download) and download a model in
+it. Atlara Code asks you to start Atlara if it is not running, or carries on without it with
+other providers.
 
-OpenCode is also available as a desktop application. Download it from [opencode.ai/download](https://opencode.ai/download).
+## Build from source
 
-| Platform              | Download                           |
-| --------------------- | ---------------------------------- |
-| macOS (Apple Silicon) | `opencode-desktop-mac-arm64.dmg`   |
-| macOS (Intel)         | `opencode-desktop-mac-x64.dmg`     |
-| Windows               | `opencode-desktop-win-x64.exe`     |
-| Linux                 | `.deb`, `.rpm`, or `.AppImage`     |
+See [ATLARA_FORK.md](ATLARA_FORK.md) for how the fork is organised, the terminal launcher, and the
+Windows build steps.
 
-```bash
-# macOS (Homebrew)
-brew install --cask opencode-desktop
-```
+## Contributing
 
-#### Installation Directory
+Bug reports and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Report security
+issues privately as described in [SECURITY.md](SECURITY.md).
 
-The install script installs OpenCode to `$HOME/.opencode/bin`.
+## License
 
-### Agents
-
-OpenCode includes two built-in agents you can switch between with the `Tab` key.
-
-- **build** - Default, full-access agent for development work
-- **plan** - Read-only agent for analysis and code exploration
-  - Denies file edits by default
-  - Asks permission before running bash commands
-  - Ideal for exploring unfamiliar codebases or planning changes
-
-Also included is a **general** subagent for complex searches and multistep tasks.
-This is used internally and can be invoked using `@general` in messages.
-
-Learn more about [agents](https://opencode.ai/docs/agents).
-
-### Documentation
-
-For more info on how to configure OpenCode, [**head over to our docs**](https://opencode.ai/docs).
-
-### Contributing
-
-If you're interested in contributing to OpenCode, please read our [contributing docs](./CONTRIBUTING.md) before submitting a pull request.
-
-### Building on OpenCode
-
-If you are working on a project that's related to OpenCode and is using "opencode" as part of its name, for example "opencode-dashboard" or "opencode-mobile", please add a note to your README to clarify that it is not built by the OpenCode team and is not affiliated with us in any way.
-
----
-
-**Join our community** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+Atlara Code is released under the [Apache License 2.0](LICENSE). The OpenCode code it is built on
+is under the MIT License: its copyright notice and licence text are kept in
+[LICENSE-OPENCODE](LICENSE-OPENCODE). See [NOTICE](NOTICE).

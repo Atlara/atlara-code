@@ -1,8 +1,8 @@
 # Atlara fork of OpenCode
 
 This repository is Atlara's fork of [OpenCode](https://github.com/anomalyco/opencode)
-(MIT, see `LICENSE`). It is **private** until it is ready to be published as open
-source. Keep OpenCode's `LICENSE` and copyright notices intact.
+(MIT). Atlara Code is released under the Apache License 2.0 (`LICENSE`); OpenCode's MIT licence
+and copyright notice are kept in `LICENSE-OPENCODE`, as MIT requires (see `NOTICE`). Keep both.
 
 ## Goal
 
