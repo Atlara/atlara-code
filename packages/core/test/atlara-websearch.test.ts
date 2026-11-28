@@ -33,6 +33,17 @@ describe("Atlara web search", () => {
     expect(JSON.parse(seen.body!)).toMatchObject({ query: "golang errors" })
   })
 
+  test("trims a query longer than the agent accepts", async () => {
+    let sent = ""
+    await Effect.runPromiseExit(
+      search("x".repeat(800), (async (_url: string, init: RequestInit) => {
+        sent = JSON.parse(String(init.body)).query
+        return new Response(JSON.stringify({ results: [] }))
+      }) as typeof fetch),
+    )
+    expect(sent.length).toBe(500)
+  })
+
   test("explains when the Atlara app is not running", async () => {
     const exit = await run((async () => {
       throw new TypeError("fetch failed")

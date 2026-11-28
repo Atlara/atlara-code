@@ -12,6 +12,8 @@ import { Effect } from "effect"
 export const PROVIDER_ID = "atlara"
 export const LOCAL_URL = "http://127.0.0.1:27734/api/web-search"
 const MAX_RESULTS = 8
+// The agent refuses queries over 500 characters; trim rather than fail.
+const MAX_QUERY = 500
 const TIMEOUT_MS = 30_000
 
 export const NOT_RUNNING =
@@ -48,7 +50,7 @@ export const search = (query: string, fetcher: typeof fetch = fetch) =>
         response = await fetcher(LOCAL_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query, max_results: MAX_RESULTS }),
+          body: JSON.stringify({ query: query.trim().slice(0, MAX_QUERY), max_results: MAX_RESULTS }),
           signal: AbortSignal.timeout(TIMEOUT_MS),
         })
       } catch {
