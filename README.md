@@ -10,8 +10,8 @@ agent, desktop app and terminal interface, and adds:
 - **Offline by default.** With the Atlara app installed, models run on your machine. Atlara picks
   the coding model that suits your computer and keeps it tuned for it; your code and prompts are
   not sent to any cloud model.
-- **Web and browser.** The agent can fetch pages, search the web (free through the Atlara app, or with
-  an Exa, Firecrawl or Parallel key) and,
+- **Web and browser.** The agent can fetch pages, search the web (built in, free and with no key; it
+  runs through the Atlara app when it is running) and,
   in the desktop app, drive a browser to check your app as it builds it. Small local models may use
   these tools less reliably than larger ones.
 - **Atlara Cloud when you need it.** Paste an Atlara API key in Settings → Providers → Atlara Cloud

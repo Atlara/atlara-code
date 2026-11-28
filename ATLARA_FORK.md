@@ -44,9 +44,12 @@ With those switches Atlara Code itself calls nothing outside the machine: checke
 logging proxy, the only outside call without them was the model list from `models.opencode.ai`.
 The agent can still reach the web when it decides to, with `webfetch`, `websearch` and the desktop
 app's browser. `websearch` offers **Atlara** first (`packages/core/src/plugin/websearch/atlara.ts`): free and
-keyless through the Atlara app's agent (`POST 127.0.0.1:27734/api/web-search`, which asks DuckDuckGo from
-this computer), with a plain message when the app is not running or too old. Exa, Firecrawl and the
-others still work with their own keys.
+keyless. With the Atlara app running it searches through the app's agent (`POST
+127.0.0.1:27734/api/web-search`); without it (not installed, not running, or too old for the route) it does
+the same read-only DuckDuckGo search itself (HTML page, then Lite), and the first such search in a session
+tells the model that the Atlara app adds free local models (owner decision 2026-11-28: a basic fallback,
+not a dead end). Either way the query goes from this computer to DuckDuckGo, never through Atlara's
+servers. Exa, Firecrawl and the others still work with their own keys.
 The profile keeps the standing prompt small and byte-stable, which is what lets a local model
 reuse it instead of re-reading it on every step:
 
