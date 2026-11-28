@@ -179,6 +179,26 @@ const BUILDS_OWN_URL = new Set([
   "aisdk:watsonx-ai-provider",
 ])
 
+// ATLARA: keep the providers developers actually connect. The full catalogue is 327 providers and
+// ~10,000 models, all held in memory (~90 MB in the agent server, measured 2026-11-28), memory a local
+// model needs. ATLARA_ALL_PROVIDERS=1 keeps every provider.
+export const ATLARA_PROVIDERS: ReadonlySet<string> = new Set([
+  "atlara", "atlara-cloud",
+  "anthropic", "openai", "google", "google-vertex", "openrouter", "deepseek", "mistral", "groq", "xai",
+  "amazon-bedrock", "azure", "github-copilot", "togetherai", "fireworks-ai", "cerebras", "moonshotai",
+  "zhipuai", "zai", "alibaba", "deepinfra", "nvidia", "perplexity", "huggingface", "lmstudio",
+  "ollama-cloud", "cohere", "minimax", "inception", "morph", "baseten",
+])
+
+/**
+ * ATLARA: the models.dev catalogue (bundled, cached or fetched) limited to ATLARA_PROVIDERS, before it is
+ * decoded, so the dropped providers are never held. A catalogue file the developer points at is kept whole.
+ */
+export function trimCatalogue(catalog: Record<string, unknown>): Record<string, unknown> {
+  if (process.env.ATLARA_ALL_PROVIDERS === "1") return catalog
+  return Object.fromEntries(Object.entries(catalog).filter(([id]) => ATLARA_PROVIDERS.has(id)))
+}
+
 const normalize = Effect.fnUntraced(function* (catalog: Record<string, unknown>) {
   const failed: { readonly model: string; readonly issue: unknown }[] = []
   const unknown = new Set<string>()
@@ -520,7 +540,8 @@ let bundledCache: readonly Snapshot[] | undefined
 const bundledSnapshot = Effect.suspend(() =>
   bundledCache
     ? Effect.succeed(bundledCache)
-    : decodeSnapshot(snapshotText).pipe(
+    : decodeCatalog(snapshotText).pipe(
+        Effect.flatMap((catalog) => normalize(trimCatalogue(catalog))), // ATLARA
         Effect.map((snapshot) => {
           bundledCache = snapshot
           return bundledCache
@@ -650,7 +671,7 @@ export const layer = (options?: Options) =>
         const fromFile = yield* loadFromFile
         if (fromFile) return yield* normalize(fromFile)
         const cached = options?.file ? undefined : yield* loadFromCache()
-        if (cached) return yield* normalize(cached.catalog)
+        if (cached) return yield* normalize(trimCatalogue(cached.catalog)) // ATLARA
         const bundled = yield* loadSnapshot
         if (bundled) return bundled
         if (!fetch) return []
@@ -661,7 +682,7 @@ export const layer = (options?: Options) =>
             return yield* fetchAndWrite()
           }),
         )
-        return yield* normalize(catalog)
+        return yield* normalize(trimCatalogue(catalog)) // ATLARA
       }).pipe(Effect.withSpan("ModelsDev.populate"), Effect.orDie)
 
       const [cachedGet, invalidate] = yield* Effect.cachedInvalidateWithTTL(populate, Duration.infinity)

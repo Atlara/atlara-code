@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { Money } from "@opencode/schema/money"
 import { Effect, Exit, Fiber, Layer, Ref, Scope, Stream, Tracer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
@@ -14,6 +14,18 @@ import { Provider } from "@opencode/core/provider"
 import { AbsolutePath } from "@opencode/core/schema"
 import { location } from "./fixture/location"
 import { it } from "./lib/effect"
+
+// ATLARA: these tests check OpenCode's own catalogue decoding with made-up providers ("acme"), so they run
+// without Atlara's provider list (trimCatalogue in models-dev.ts, tested in atlara-provider-catalogue.test.ts).
+let previousAllProviders: string | undefined
+beforeAll(() => {
+  previousAllProviders = process.env.ATLARA_ALL_PROVIDERS
+  process.env.ATLARA_ALL_PROVIDERS = "1"
+})
+afterAll(() => {
+  if (previousAllProviders === undefined) delete process.env.ATLARA_ALL_PROVIDERS
+  else process.env.ATLARA_ALL_PROVIDERS = previousAllProviders
+})
 
 const cacheKey = "models-dev:v2:catalog"
 const metaKey = `${cacheKey}:meta`

@@ -20,7 +20,8 @@ agent, desktop app and terminal interface, and adds:
   these tools less reliably than larger ones.
 - **Atlara Cloud when you need it.** Paste an Atlara API key in Settings → Providers → Atlara Cloud
   to use any model in Atlara's catalogue, or `auto` to let Atlara pick one per request. Other
-  providers (OpenRouter, Anthropic, OpenAI and the rest) work as in OpenCode.
+  well-known providers (OpenRouter, Anthropic, OpenAI and the rest) work as in OpenCode; to keep memory
+  for local models, rarely used ones are left out (set `ATLARA_ALL_PROVIDERS=1` to list them all).
 - **Plan first.** A change starts as a plan you can read, edit and approve before any file is
   touched. The approval prompt says what will change.
 - **Checks its own work.** After applying a plan it runs your project's own type check, lint and tests

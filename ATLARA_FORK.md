@@ -127,6 +127,18 @@ Besides OpenCode's own `AGENTS.md` / `CLAUDE.md`, the agent reads Cursor's proje
 glob, description-only and manual rules are listed in a short index that tells the agent when to
 `read` each one. Project root only for now (Cursor also reads nested `.cursor/rules` folders).
 
+## Memory: a smaller provider catalogue
+
+Measured 2026-11-28 on Windows (beta 10): Atlara Code keeps ~786 MB for itself at idle, ~495 MB of it in the
+agent server once a session has run, ~290 MB in the desktop app. A 150-turn session adds ~100 MB at peak, mostly
+returned, so the fixed cost matters most. The biggest single part was OpenCode's built-in models.dev catalogue
+(327 providers, ~10,000 models, ~90 MB held), though Atlara Code hides most of it. `trimCatalogue` in
+`packages/core/src/models-dev.ts` keeps `ATLARA_PROVIDERS` (the providers developers connect, ~1,600 models)
+for the bundled, cached and fetched catalogue, before decoding: ~75 MB less in the agent server. A catalogue
+file the developer points at is kept whole, and `ATLARA_ALL_PROVIDERS=1` keeps every provider. OpenCode's own
+catalogue tests (`models.test.ts`, made-up providers) run with that switch on. Other measured options, not
+applied: GPU drawing off in the desktop app (~43 MB, costs CPU), the goal and warming plugins (~35 MB).
+
 ## Local model guard
 
 `packages/core/src/plugin/atlara-context-guard.ts`. Two parts. (1) Real windows: OpenCode assumes 200K
