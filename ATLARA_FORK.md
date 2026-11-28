@@ -40,15 +40,21 @@ The launcher:
 `-StandIn` / `--stand-in` swaps Atlara for `atlara/dev/stand-in-model.mjs`, which answers every
 request with the same four-step plan and never edits anything. It lets you click through Plan,
 the challenge question and the approval form on a machine with no model.
-With those switches nothing leaves the machine: checked through a logging proxy, the only
-outside call without them was the model list from `models.opencode.ai`.
+With those switches Atlara Code itself calls nothing outside the machine: checked through a
+logging proxy, the only outside call without them was the model list from `models.opencode.ai`.
+The agent can still reach the web when it decides to, with `webfetch`, `websearch` (only when a
+search key is set: Exa, Firecrawl or Parallel) and the desktop app's browser.
 The profile keeps the standing prompt small and byte-stable, which is what lets a local model
 reuse it instead of re-reading it on every step:
 
-- only read, edit, write, glob, grep, shell and question (plus `skill` and
+- read, edit, write, glob, grep, shell and question (plus `skill` and
   `opencode_worktree_remove`, which cannot be switched off by config: they share other tools'
   permissions); `question` stays because plan mode and challenge mode ask through it;
-- no Code Mode, web, subagent or image tools;
+- web and browser tools are ON for every model (owner decision 2026-11-28): `webfetch`,
+  `websearch`, and Code Mode (`execute`), which the desktop app's browser runs through. Developers
+  using local models for coding usually run 8B+ models, which can drive them. They were off until
+  then to keep local prompts small;
+- no subagent or image tools;
 - no skills picked up from `~/.claude` (they were 57% of the system prompt on a test machine);
 - no separate title request at the start of every session.
 
