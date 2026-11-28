@@ -505,7 +505,7 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
                 onClick={() => platform.openExternal("https://github.com/Atlara/atlara-code/issues")}
               >
                 <div>{language.t("error.page.report.discord")}</div>
-                <Icon name="discord" class="text-text-interactive-base" />
+                <Icon name="github" class="text-text-interactive-base" />
               </button>
             </div>
           </Show>

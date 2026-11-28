@@ -266,7 +266,7 @@ export const dict = {
   "error.page.action.updateTo": "ወደ {{version}} አዘምን",
   "error.page.circular": "[Circular]",
   "error.page.report.prefix": "እባክዎ ይህንን ስህተት ለAtlara Code ቡድን ያሳውቁ",
-  "error.page.report.discord": "በDiscord",
+  "error.page.report.discord": "በGitHub",
   "error.page.version": "ስሪት፡ {{version}}",
   "error.dev.rootNotFound": "ሥርወ አካል አልተገኘም። ወደ የእርስዎ index.html ማከልን ረስተዋል? ወይም የመታወቂያ ባህሪው የተሳሳተ ፊደል ተጽፎ ሊሆን ይችላል?",
   "error.serverSync.connectFailed": "ከአገልጋይ ጋር መገናኘት አልተቻለም። `{{url}}` ላይ የሚሰራ አገልጋይ አለ?",
