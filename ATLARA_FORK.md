@@ -42,8 +42,11 @@ request with the same four-step plan and never edits anything. It lets you click
 the challenge question and the approval form on a machine with no model.
 With those switches Atlara Code itself calls nothing outside the machine: checked through a
 logging proxy, the only outside call without them was the model list from `models.opencode.ai`.
-The agent can still reach the web when it decides to, with `webfetch`, `websearch` (only when a
-search key is set: Exa, Firecrawl or Parallel) and the desktop app's browser.
+The agent can still reach the web when it decides to, with `webfetch`, `websearch` and the desktop
+app's browser. `websearch` offers **Atlara** first (`packages/core/src/plugin/websearch/atlara.ts`): free and
+keyless through the Atlara app's agent (`POST 127.0.0.1:27734/api/web-search`, which asks DuckDuckGo from
+this computer), with a plain message when the app is not running or too old. Exa, Firecrawl and the
+others still work with their own keys.
 The profile keeps the standing prompt small and byte-stable, which is what lets a local model
 reuse it instead of re-reading it on every step:
 
