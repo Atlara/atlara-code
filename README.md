@@ -8,7 +8,11 @@ Atlara Code is based on [OpenCode](https://github.com/anomalyco/opencode). It ke
 agent, desktop app and terminal interface, and adds:
 
 - **Offline by default.** With the Atlara app installed, models run on your machine. Atlara picks
-  the coding model that suits your computer and keeps it tuned for it; nothing leaves the machine.
+  the coding model that suits your computer and keeps it tuned for it; your code and prompts are
+  not sent to any cloud model.
+- **Web and browser.** The agent can fetch pages, search the web (with a search key in Settings) and,
+  in the desktop app, drive a browser to check your app as it builds it. Small local models may use
+  these tools less reliably than larger ones.
 - **Atlara Cloud when you need it.** Paste an Atlara API key in Settings → Providers → Atlara Cloud
   to use any model in Atlara's catalogue, or `auto` to let Atlara pick one per request. Other
   providers (OpenRouter, Anthropic, OpenAI and the rest) work as in OpenCode.
