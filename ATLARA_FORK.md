@@ -127,6 +127,19 @@ Besides OpenCode's own `AGENTS.md` / `CLAUDE.md`, the agent reads Cursor's proje
 glob, description-only and manual rules are listed in a short index that tells the agent when to
 `read` each one. Project root only for now (Cursor also reads nested `.cursor/rules` folders).
 
+## Check the work after applying
+
+`packages/core/src/plugin/atlara-check-after-apply.ts`. When the Build agent finishes the turn that
+implemented an approved plan (the last user message is `APPLY_PROMPT`), the idle hook adds one synthetic
+message asking it to run the project's own checks and report in plain words: what changed and why, file
+by file, what each check showed, what to look at. The checks come from the project's files, quickest first,
+at most three (`package.json` typecheck / lint / test with the project's package manager; `cargo test`;
+`go vet` + `go test`; `pytest`; a Makefile `test` target when nothing else is known), never from the model.
+With none found it runs nothing and still explains the change. The agent runs them with its ordinary shell
+tool, so permission settings apply, and does not fix failures unless asked. Once per applied plan (a map per
+session). Off per project with `.atlara/config.json` `{"checkAfterApply": false}`. Why: the top complaint
+about coding agents is "almost right" changes nobody checked (owner request 2026-11-28).
+
 ## Name
 
 The product is **Atlara Code**: the start-screen logo (`packages/tui/src/logo.ts`), window titles
