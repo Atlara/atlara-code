@@ -10,6 +10,10 @@ agent, desktop app and terminal interface, and adds:
 - **Offline by default.** With the Atlara app installed, models run on your machine. Atlara picks
   the coding model that suits your computer and keeps it tuned for it; your code and prompts are
   not sent to any cloud model.
+- **Looks after local models.** Each local model gets the context window Atlara sized for your
+  computer, so long conversations are compressed before they overflow instead of silently losing their
+  start. When a conversation passes 70% of the window you are told, and can keep going, compress now,
+  switch to a larger installed model or, with a key, use Atlara Cloud.
 - **Web and browser.** The agent can fetch pages, search the web (built in, free and with no key; it
   runs through the Atlara app when it is running) and,
   in the desktop app, drive a browser to check your app as it builds it. Small local models may use
