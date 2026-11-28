@@ -54,7 +54,7 @@ export async function findChecks(files: ProjectFiles): Promise<string[]> {
     const typecheck = ["typecheck", "type-check", "check-types", "tsc"].find(has)
     if (typecheck) checks.push(`${runner} run ${typecheck}`)
     if (has("lint")) checks.push(`${runner} run lint`)
-    if (has("test") && !NO_TEST_SCRIPT.test(scripts.test as string)) checks.push(`${runner} test`)
+    if (has("test") && !NO_TEST_SCRIPT.test(scripts.test as string)) checks.push(`${runner} run test`) // `bun test` would run Bun's own runner, not the script
   }
   if ((await files.read("Cargo.toml")) !== undefined) checks.push("cargo test")
   if ((await files.read("go.mod")) !== undefined) checks.push("go vet ./...", "go test ./...")

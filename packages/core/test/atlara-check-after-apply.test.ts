@@ -11,8 +11,8 @@ describe("findChecks", () => {
       await findChecks(
         project({ "package.json": pkg({ test: "vitest run", lint: "eslint .", typecheck: "tsc --noEmit" }), "pnpm-lock.yaml": "" }),
       ),
-    ).toEqual(["pnpm run typecheck", "pnpm run lint", "pnpm test"])
-    expect(await findChecks(project({ "package.json": pkg({ test: "jest" }), "bun.lock": "" }))).toEqual(["bun test"])
+    ).toEqual(["pnpm run typecheck", "pnpm run lint", "pnpm run test"])
+    expect(await findChecks(project({ "package.json": pkg({ test: "jest" }), "bun.lock": "" }))).toEqual(["bun run test"])
     expect(await findChecks(project({ "package.json": pkg({ "type-check": "tsc" }) }))).toEqual(["npm run type-check"])
   })
 
