@@ -63,9 +63,11 @@ export function levelFor(ratio: number): number {
 export function largerModel(current: string, windows: ReadonlyMap<string, number>): string | undefined {
   const here = windows.get(current) ?? 0
   let best: string | undefined
+  let bestWindow = 0
   for (const [id, window] of windows) {
-    if (id === current || window < here * 1.5) continue
-    if (best === undefined || window > (windows.get(best) ?? 0)) best = id
+    if (id === current || window < here * 1.5 || window <= bestWindow) continue
+    best = id
+    bestWindow = window
   }
   return best
 }
@@ -127,6 +129,7 @@ export function lastLocalTurn(messages: ReadonlyArray<ContextMessage>): { model:
   const last = messages.findLast((message) => message.type === "assistant" && message.tokens !== undefined)
   if (!last?.model || last.model.providerID !== PROVIDER_ID || !last.tokens) return undefined
   const t = last.tokens
+  // Same sum as the schema's TokenUsage.total(): `input` excludes cached tokens.
   const used = t.input + t.output + (t.reasoning ?? 0) + (t.cache?.read ?? 0) + (t.cache?.write ?? 0)
   return used > 0 ? { model: last.model.id, used } : undefined
 }
