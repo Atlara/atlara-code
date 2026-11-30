@@ -125,6 +125,12 @@ export function findCodexFiles(env = process.env, limit = 300): Found[] {
   return out
 }
 
+/** Which tool wrote a conversation file, from its content (a renamed file still reads right). */
+export function sourceOfText(text: string, file = ""): Source {
+  if (file.endsWith(".zst")) return "codex"
+  return /"type"\s*:\s*"(session_meta|response_item|turn_context)"/u.test(text.slice(0, 20_000)) ? "codex" : "claude-code"
+}
+
 /** The text of a saved conversation file (Codex files may be zstd-compressed). */
 export function readText(file: string): string {
   const bytes = readFileSync(file)
@@ -261,10 +267,17 @@ export function parseCodex(text: string, file = "", modified = 0): Conversation 
       case "custom_tool_call": {
         const name = str(payload.name) ?? "tool"
         const input = payload.input
-        const cmd = typeof input === "string" ? /"cmd"\s*:\s*"((?:[^"\\]|\\.)*)"/u.exec(input)?.[1] : undefined
+        // Codex's code-mode calls carry JavaScript, e.g. tools.exec_command({"cmd": "..."}), not JSON.
+        const raw = typeof input === "string" ? /"cmd"\s*:\s*"((?:[^"\\]|\\.)*)"/u.exec(input)?.[1] : undefined
+        let cmd = raw
+        if (raw !== undefined) {
+          try {
+            cmd = JSON.parse(`"${raw}"`) as string
+          } catch {}
+        }
         entries.push({
           kind: "action",
-          text: name === "apply_patch" ? describeAction(name, input) : cmd ? `ran ${quoteCommand(JSON.parse(`"${cmd}"`) as string)}` : `used ${name}`,
+          text: name === "apply_patch" ? describeAction(name, input) : cmd ? `ran ${quoteCommand(cmd)}` : `used ${name}`,
         })
         break
       }

@@ -28,6 +28,7 @@ import {
   parseCodex,
   readText,
   SOURCE_NAMES,
+  sourceOfText,
 } from "./atlara-import-sources.js"
 
 const MAX_LISTED = 8
@@ -60,8 +61,6 @@ export function listForProject(project: string, env = process.env): Found[] {
   return [...claude, ...codex].toSorted((a, b) => b.modified - a.modified).slice(0, MAX_LISTED)
 }
 
-const sourceOf = (file: string): Found["source"] => (/rollout-.*\.jsonl(\.zst)?$/u.test(path.basename(file)) ? "codex" : "claude-code")
-
 export const Plugin = define({
   id: "atlara.import",
   effect: Effect.fn(function* (ctx) {
@@ -79,7 +78,8 @@ export const Plugin = define({
             if (argument) {
               const file = path.resolve(projectDirectory, argument)
               if (!existsSync(file)) return yield* Effect.fail(new Error(`No file at ${file}.`))
-              picked = { source: sourceOf(file), file, modified: statSync(file).mtimeMs }
+              // The format is read from the file's content below, so a renamed file still imports right.
+              picked = { source: "claude-code", file, modified: statSync(file).mtimeMs }
             } else {
               const found = yield* Effect.sync(() => listForProject(projectDirectory))
               if (found.length === 0)
@@ -117,7 +117,10 @@ export const Plugin = define({
 
             const chosen = picked
             const conversation = yield* Effect.try({
-              try: () => parse(chosen, readText(chosen.file)),
+              try: () => {
+                const text = readText(chosen.file)
+                return parse(argument ? { ...chosen, source: sourceOfText(text, chosen.file) } : chosen, text)
+              },
               catch: (cause) => new Error(`Could not read ${chosen.file}: ${String(cause)}`),
             })
             if (!conversation.entries.some((entry) => entry.kind === "user" || entry.kind === "assistant"))

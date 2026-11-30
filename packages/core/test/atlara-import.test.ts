@@ -14,6 +14,7 @@ import {
   parseClaudeCode,
   parseCodex,
   readText,
+  sourceOfText,
 } from "../src/plugin/atlara-import-sources"
 import { listForProject } from "../src/plugin/atlara-import"
 
@@ -118,6 +119,28 @@ describe("Atlara import: Codex", () => {
     expect(codexCwd(readText(mine))).toBe(path.join(project, "src"))
     const found = listForProject(project, { CLAUDE_CONFIG_DIR: path.join(home, "none"), CODEX_HOME: path.join(home, "codex") })
     expect(found.map((item) => item.file)).toEqual([mine])
+  })
+})
+
+describe("Atlara import: robustness", () => {
+  test("a Codex code-mode call with a malformed command does not stop the import", () => {
+    const rows = [
+      { type: "session_meta", payload: { cwd: "/w" } },
+      { type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "hi" }] } },
+      { type: "response_item", payload: { type: "custom_tool_call", name: "exec", input: String.raw`tools.exec_command({"cmd": "echo \q"})` } },
+      { type: "response_item", payload: { type: "custom_tool_call", name: "exec", input: 'tools.exec_command({"cmd": "git status"})' } },
+    ]
+    expect(parseCodex(jsonl(rows)).entries.map((entry) => entry.text)).toEqual([
+      "hi",
+      String.raw`ran ` + "`" + String.raw`echo \q` + "`",
+      "ran `git status`",
+    ])
+  })
+
+  test("a file is recognised by its content, so a renamed Codex file still reads as Codex", () => {
+    expect(sourceOfText(jsonl(codexRows("/w")), "my-export.jsonl")).toBe("codex")
+    expect(sourceOfText(jsonl(claudeRows("/w")), "rollout-looking-name.jsonl")).toBe("claude-code")
+    expect(sourceOfText("", "x.jsonl.zst")).toBe("codex")
   })
 })
 
