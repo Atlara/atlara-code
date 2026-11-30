@@ -1,0 +1,172 @@
+# One click per release: builds the Windows installer and the Mac app on GitHub's free runners and attaches
+# both to the GitHub release (created here if it does not exist yet, as a pre-release).
+#
+# Started by hand only (Actions -> "Release" -> Run workflow), by someone with write access. It never runs for
+# pull requests, so code from a fork can never reach the Apple signing secrets. Atlara Code is public, so the
+# standard runners used here (windows-latest, macos-latest) cost nothing.
+#
+# The Windows installer is not code-signed yet. The Mac app is signed and notarised when `mac_signed` is on
+# (needs the Apple secrets, see release-mac.yml), otherwise it is an unsigned test build.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. 0.1.0-beta.13 (the tag is v<version>)"
+        required: true
+      notes:
+        description: "What is new, one or two sentences (used only when the release does not exist yet)"
+        required: false
+        default: ""
+      mac_signed:
+        description: "Sign and notarise the Mac app (needs the Apple secrets)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # create the release and attach files; nothing else
+
+concurrency:
+  group: release-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Create the release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Check the version
+        id: tag
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::Version must look like 0.1.0-beta.13, got: $VERSION"; exit 1
+          fi
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Create it if missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          VERSION: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
+          SHA: ${{ github.sha }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG exists; its notes are kept."
+            exit 0
+          fi
+          {
+            echo 'Public beta. Not signed yet. Windows shows "Windows protected your PC"; click **More info**, then **Run anyway**.'
+            echo
+            echo '- **Windows:** download `atlara-code-desktop-win-x64.exe` below and run it. Install the Atlara app first from https://atlara.ai/download.'
+            echo '- **Mac (Apple silicon):** download the Mac file below, unzip it and move **Atlara Code** to Applications. If it is not signed, the first time macOS says it cannot verify the app: click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. Install the Atlara app first. Intel Macs: build it with `sh atlara/build-mac.sh`.'
+            echo
+            echo 'SHA-256 of the Windows installer: `PENDING`'
+            if [ -n "$NOTES" ]; then echo; echo "New in $VERSION: $NOTES"; fi
+          } > notes.md
+          gh release create "$TAG" --target "$SHA" --prerelease --title "Atlara Code $VERSION" --notes-file notes.md
+
+  windows:
+    name: Windows installer
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 120
+    outputs:
+      sha256: ${{ steps.hash.outputs.sha256 }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Build the agent (CLI)
+        working-directory: packages/cli
+        env:
+          OPENCODE_VERSION: ${{ inputs.version }}
+          OPENCODE_CHANNEL: atlara
+        # --baseline: runs on older x64 CPUs too (no AVX2 needed).
+        run: bun run script/build.ts --single --baseline --skip-install --skip-web-ui
+
+      - name: Build the desktop app
+        working-directory: packages/desktop
+        env:
+          OPENCODE_VERSION: ${{ inputs.version }}
+          OPENCODE_CHANNEL: prod
+        run: |
+          bun run build
+          bun run pack
+
+      - name: Pack the installer
+        working-directory: packages/desktop
+        env:
+          OPENCODE_VERSION: ${{ inputs.version }}
+          OPENCODE_CHANNEL: prod
+        # pack.ts turns a finished unpacked app (OPENCODE_DESKTOP_APP) into the NSIS installer.
+        run: |
+          unpacked="$(ls -d dist/win-unpacked dist/*unpacked* 2>/dev/null | head -n 1)"
+          [ -n "$unpacked" ] || { echo "::error::No unpacked app in packages/desktop/dist"; exit 1; }
+          cp -r "$unpacked" "$RUNNER_TEMP/app-prepackaged"
+          OPENCODE_DESKTOP_APP="$RUNNER_TEMP/app-prepackaged" bun run pack
+          ls -la dist/atlara-code-desktop-win-x64.exe
+
+      - name: SHA-256
+        id: hash
+        working-directory: packages/desktop
+        run: echo "sha256=$(sha256sum dist/atlara-code-desktop-win-x64.exe | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the build as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlara-code-windows-${{ inputs.version }}
+          path: packages/desktop/dist/atlara-code-desktop-win-x64.exe
+          retention-days: 14
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: gh release upload "$TAG" packages/desktop/dist/atlara-code-desktop-win-x64.exe --clobber
+
+  mac:
+    name: Mac app
+    needs: release
+    uses: ./.github/workflows/release-mac.yml
+    with:
+      version: ${{ inputs.version }}
+      tag: ${{ needs.release.outputs.tag }}
+      signed: ${{ inputs.mac_signed }}
+    secrets: inherit
+
+  checksum:
+    name: Write the checksum into the notes
+    needs: [release, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update the notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release.outputs.tag }}
+          SHA256: ${{ needs.windows.outputs.sha256 }}
+        run: |
+          gh release view "$TAG" --json body --jq .body > notes.md
+          if grep -q 'SHA-256 of the Windows installer:' notes.md; then
+            sed -i -E "s/(SHA-256 of the Windows installer: )\`[^\`]*\`/\1\`$SHA256\`/" notes.md
+          else
+            printf '\nSHA-256 of the Windows installer: `%s`\n' "$SHA256" >> notes.md
+          fi
+          gh release edit "$TAG" --notes-file notes.md

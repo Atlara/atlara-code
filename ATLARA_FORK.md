@@ -253,6 +253,9 @@ Other providers (OpenRouter, Anthropic, ...) can still be connected.
   rewriting history.
 - Pushing to `upstream` is disabled on purpose (`git remote set-url --push upstream DISABLED`).
   Fixes we want upstream go as normal pull requests from a separate public fork.
-- GitHub Actions are switched off for this repo: OpenCode's workflows would use our
-  Actions minutes. Re-enable only with workflows we have reviewed.
+- Releases are built on GitHub, which is free for this public repository: Actions -> "Release" -> Run
+  workflow with the version (`release.yml`; Windows and Mac in parallel, attached to the release, with the
+  Windows checksum written into the notes). `release-mac.yml` still runs alone for a Mac-only build.
+  Only GitHub's own actions and `oven-sh/setup-bun` are allowed, and a first-time outside contributor's
+  workflow runs wait for approval. Add back OpenCode's own workflows only after reviewing them.
 - No metrics, roadmap or internal plans in this repository.
