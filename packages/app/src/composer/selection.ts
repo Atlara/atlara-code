@@ -129,6 +129,22 @@ export function createComposerControls(input: { model?: ModelSelection } = {}) {
   })
 }
 
+/**
+ * ATLARA: the model a composer keeps when the person switches agent (Plan <-> Build).
+ * The agent's own last choice wins, then the agent's configured model (left to the normal lookup), else the model
+ * the person is on now. OpenCode cleared it, so the lookup fell back to the configured default, which Atlara Code
+ * sets to the local coding model: picking Claude in Plan and switching to Build landed on a local 2B model.
+ */
+export function modelAfterAgentSwitch(input: {
+  readonly remembered: ModelKey | undefined
+  readonly current: ModelKey | undefined
+  readonly agentModel: ModelKey | undefined
+}): ModelKey | undefined {
+  if (input.remembered) return { ...input.remembered }
+  if (input.agentModel) return undefined
+  return input.current ? { ...input.current } : undefined
+}
+
 export function createComposerModelSelection(input: {
   agent: () => { name: string; model?: ModelKey; variant?: string } | undefined
 }) {
@@ -145,8 +161,9 @@ export function createComposerModelSelection(input: {
         if (!name || !previous || name === previous) return
         batch(() => {
           const model = prompt.model.current()
-          setRemembered(previous, model ? { providerID: model.providerID, modelID: model.modelID } : undefined)
-          prompt.model.set(remembered[name] ? { ...remembered[name] } : undefined)
+          const current = model ? { providerID: model.providerID, modelID: model.modelID } : undefined
+          setRemembered(previous, current)
+          prompt.model.set(modelAfterAgentSwitch({ remembered: remembered[name], current, agentModel: input.agent()?.model }))
         })
       },
     ),
