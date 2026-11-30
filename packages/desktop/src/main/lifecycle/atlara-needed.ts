@@ -93,6 +93,8 @@ export const ensureAtlaraRunning = Effect.gen(function* () {
     }),
   )
   if (!app && choice.response === 1) {
+    // A path was chosen: like "continue", not asked again for a week (the new-session tip still offers both).
+    writeContinuedAt(Date.now())
     yield* Effect.promise(() => shell.openExternal(CLOUD_URL)).pipe(Effect.catch(() => Effect.void))
     return
   }
