@@ -95,7 +95,7 @@ if ($StandIn) {
 } else {
   $baseURL = "http://127.0.0.1:27734/v1"
   try { Invoke-RestMethod -Uri "$baseURL/models" -TimeoutSec 3 | Out-Null }
-  catch { Stop-Launcher "Atlara is not running on this computer. Open the Atlara app, then run this again (or use -StandIn to try the flow)." }
+  catch { Stop-Launcher "Atlara is not running on this computer. Open the Atlara app, or get it free at https://atlara.ai/download, then run this again. For cloud models, create an API key at https://cloud.atlara.ai. (Or use -StandIn to try the flow.)" }
   $chosenBy = "you"
   if (-not $Model) {
     # The model Atlara chose for coding on this machine (tool-capable, sized for it).

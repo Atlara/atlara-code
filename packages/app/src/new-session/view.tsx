@@ -43,6 +43,8 @@ import { BaseBranchPicker } from "./workspace/selector"
 import { NewSessionBrickBreaker } from "./brick-breaker"
 import { NewSessionPinBoard } from "./pin-board"
 import { NewSessionWordmark } from "./wordmark"
+import { ATLARA_TIP_TEXT, ATLARA_TIP_URL, atlaraTip } from "./atlara-tip"
+import { usePlatform } from "@/runtime/platform/platform"
 import {
   createWordmarkState,
   selectBrickBreaker,
@@ -187,7 +189,20 @@ function NewSessionTips(props: { selection: ComposerModel["model"]["selection"];
       Date.now() - providerState.dismissedAt >= providerTipDismissalDuration,
   )
 
-  const tip = providerVisible
+  // ATLARA: the Atlara app / Atlara Cloud tip takes the slot first (see atlara-tip.ts).
+  const platform = usePlatform()
+  const [atlaraState, setAtlaraState, , atlaraReady] = persisted(
+    Persist.global("new-session.atlara-tip"),
+    ProviderTipSchema,
+    { dismissedAt: 0 },
+  )
+  const atlara = createMemo(() =>
+    atlaraReady() && providers.anyConnection() !== undefined
+      ? atlaraTip({ connected: providers.connected(), dismissedAt: atlaraState.dismissedAt, now: Date.now() })
+      : undefined,
+  )
+
+  const tip = () => atlara() !== undefined || providerVisible()
   const [ref, setRef] = createSignal<HTMLDivElement>()
 
   const presence = createPresence({
@@ -197,6 +212,8 @@ function NewSessionTips(props: { selection: ComposerModel["model"]["selection"];
 
   const open = () => {
     if (!tip()) return
+    const offer = atlara()
+    if (offer) return platform.openExternal(ATLARA_TIP_URL[offer])
 
     void import("@/providers/connect/dialog").then(({ DialogConnectProvider }) => {
       void dialog.show(() => (
@@ -207,6 +224,7 @@ function NewSessionTips(props: { selection: ComposerModel["model"]["selection"];
 
   const dismiss = () => {
     if (!tip()) return
+    if (atlara()) return setAtlaraState("dismissedAt", Date.now())
 
     setProviderState("dismissedAt", Date.now())
   }
@@ -226,7 +244,9 @@ function NewSessionTips(props: { selection: ComposerModel["model"]["selection"];
             class="flex h-6 min-w-0 items-center rounded-[4px] pl-1.5 text-[13px] leading-text-compact tracking-[-0.04px] text-v2-text-text-faint transition-[background-color,color] duration-150 ease-in-out hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-text-text-muted focus-visible:bg-v2-overlay-simple-overlay-hover focus-visible:text-v2-text-text-muted focus-visible:outline-none"
             onClick={open}
           >
-            <span class="truncate">{language.t("home.providerTip")}</span>
+            <span class="truncate">
+              {atlara() ? ATLARA_TIP_TEXT[atlara()!] : language.t("home.providerTip")}
+            </span>
             <span class="flex size-6 shrink-0 items-center justify-center" aria-hidden="true">
               <Icon name="chevron-down" class="-rotate-90" />
             </span>
