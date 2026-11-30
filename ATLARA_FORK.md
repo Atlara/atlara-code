@@ -129,6 +129,18 @@ Besides OpenCode's own `AGENTS.md` / `CLAUDE.md`, the agent reads Cursor's proje
 glob, description-only and manual rules are listed in a short index that tells the agent when to
 `read` each one. Project root only for now (Cursor also reads nested `.cursor/rules` folders).
 
+## Importing Claude Code and Codex conversations
+
+`/import` (`atlara-import.ts`) lists this project's saved Claude Code conversations
+(`~/.claude/projects/<path with non-alphanumerics as "-">/*.jsonl`, or `$CLAUDE_CONFIG_DIR`) and Codex
+rollouts whose folder is the project or inside it (`~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl[.zst]`, or
+`$CODEX_HOME`; only the newest 150 files are opened), newest first. `/import <file>` takes one file. The pick
+arrives as one notice in the session: a condensed record (`atlara-import-sources.ts`: the person's messages,
+the agent's replies cut to a length, its actions as one line per run; tool output, thinking, sub-agents and
+the tools' own scaffolding left out; over 16,000 characters the first request and the latest part are kept),
+fenced as past work, and the model is asked for a short recap before touching files. Cursor keeps chats in an
+unpublished internal database and is not read.
+
 ## Memory: a smaller provider catalogue
 
 Measured 2026-11-28 on Windows (beta 10): Atlara Code keeps ~786 MB for itself at idle, ~495 MB of it in the

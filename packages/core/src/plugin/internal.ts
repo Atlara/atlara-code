@@ -26,6 +26,7 @@ import { ConfigImagePlugin } from "../config/plugin/image.js"
 import { ConfigInstructionPlugin } from "../config/plugin/instruction.js"
 // ATLARA: read .cursorrules and .cursor/rules.
 import { AtlaraCursorRulesPlugin } from "./atlara-cursor-rules.js"
+import { AtlaraImportPlugin } from "./atlara-import.js"
 import { AtlaraLocalToolsPlugin } from "./atlara-local-tools.js"
 import { AtlaraModelGuardPlugin } from "./atlara-model-guard.js" // ATLARA
 import { AtlaraContextGuardPlugin } from "./atlara-context-guard.js" // ATLARA
@@ -312,6 +313,7 @@ const post = [
   AtlaraContextGuardPlugin.Plugin, // ATLARA: real windows for local models, and a heads-up as they fill
   AtlaraLocalToolsPlugin.Plugin, // ATLARA: sub-agents for cloud models only
   AtlaraCloudPlugin.Plugin, // ATLARA: Atlara Cloud, connected with an Atlara API key
+  AtlaraImportPlugin.Plugin, // ATLARA: /import a Claude Code or Codex conversation
   ConfigReferencePlugin.Plugin,
   ConfigAgentPlugin.Plugin,
   BrowserPlugin,

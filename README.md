@@ -31,6 +31,9 @@ agent, desktop app and terminal interface, and adds:
 - **Understand what it does.** When you approve plans faster than you could read them, or a plan
   touches risky areas (data, security, deletes), Atlara Code asks a quick question about the plan
   first. You can skip it.
+- **Bring your Claude Code or Codex conversation.** Type `/import` to pick one of this project's
+  conversations from Claude Code or Codex (or `/import <file>`) and carry on where you left off. Atlara Code
+  reads a condensed record of it from your computer; nothing is uploaded.
 - **Your project's rules.** Cursor rules (`.cursor/rules/`, `.cursorrules`) are followed as well
   as `AGENTS.md`.
 
