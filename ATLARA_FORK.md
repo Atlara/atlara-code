@@ -47,7 +47,7 @@ app's browser. `websearch` offers **Atlara** first (`packages/core/src/plugin/we
 keyless. With the Atlara app running it searches through the app's agent (`POST
 127.0.0.1:27734/api/web-search`); without it (not installed, not running, or too old for the route) it does
 the same read-only DuckDuckGo search itself (HTML page, then Lite), and the first such search in a session
-tells the model that the Atlara app adds free local models (owner decision 2026-11-28: a basic fallback,
+tells the model that the Atlara app adds free local models (a basic fallback,
 not a dead end). Either way the query goes from this computer to DuckDuckGo, never through Atlara's
 servers. Exa, Firecrawl and the others still work with their own keys.
 The profile keeps the standing prompt small and byte-stable, which is what lets a local model
@@ -56,7 +56,7 @@ reuse it instead of re-reading it on every step:
 - read, edit, write, glob, grep, shell and question (plus `skill` and
   `opencode_worktree_remove`, which cannot be switched off by config: they share other tools'
   permissions); `question` stays because plan mode and challenge mode ask through it;
-- web and browser tools are ON for every model (owner decision 2026-11-28): `webfetch`,
+- web and browser tools are ON for every model: `webfetch`,
   `websearch`, and Code Mode (`execute`), which the desktop app's browser runs through. Developers
   using local models for coding usually run 8B+ models, which can drive them. They were off until
   then to keep local prompts small;
@@ -144,13 +144,13 @@ applied: GPU drawing off in the desktop app (~43 MB, costs CPU), the goal and wa
 `packages/core/src/plugin/atlara-context-guard.ts`. Two parts. (1) Real windows: OpenCode assumes 200K
 tokens for a model without a limit, so it never compacted a long local conversation and Ollama silently
 truncated the start of the prompt. The plugin reads each installed local model's window from the Atlara
-agent's `/v1/models` (`context_window`, Atlara/atlara-product#1906) or, for an older agent, from the `num_ctx`
+agent's `/v1/models` (`context_window`, in recent versions of the Atlara app) or, for an older agent, from the `num_ctx`
 Atlara bakes into each Ollama model (`/api/show`), and sets `limit.context` (and a matching output limit,
 at most 8192) through a provider transform, so OpenCode's own automatic compaction works. Unknown windows are
 left alone. (2) A heads-up: when a local conversation passes 70% of its window (again at 90%; re-armed below
 50% after compaction) a form says how full it is and that Atlara compresses automatically, and offers keep
 going / compress now / switch to the largest installed model with a clearly bigger window / Atlara Cloud
-(auto) when a key is connected. Owner request 2026-11-28: "assurance that Atlara is taking care".
+(auto) when a key is connected. The point is to show that Atlara is looking after the conversation.
 
 ## Check the work after applying
 
@@ -163,7 +163,7 @@ at most three (`package.json` typecheck / lint / test with the project's package
 With none found it runs nothing and still explains the change. The agent runs them with its ordinary shell
 tool, so permission settings apply, and does not fix failures unless asked. Once per applied plan (a map per
 session). Off per project with `.atlara/config.json` `{"checkAfterApply": false}`. Why: the top complaint
-about coding agents is "almost right" changes nobody checked (owner request 2026-11-28).
+about coding agents is "almost right" changes nobody checked.
 
 ## Name
 
@@ -253,5 +253,4 @@ Other providers (OpenRouter, Anthropic, ...) can still be connected.
   Fixes we want upstream go as normal pull requests from a separate public fork.
 - GitHub Actions are switched off for this repo: OpenCode's workflows would use our
   Actions minutes. Re-enable only with workflows we have reviewed.
-- No metrics, roadmap or internal plans in this repository: it will become public.
-  Planning lives in Atlara's private tracker.
+- No metrics, roadmap or internal plans in this repository.

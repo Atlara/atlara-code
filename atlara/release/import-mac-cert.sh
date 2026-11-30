@@ -2,8 +2,7 @@
 # import-mac-cert.sh: puts Atlara's "Developer ID Application" certificate into a temporary keychain for
 # sign-mac.sh, and prints SIGNING_KEYCHAIN=<path> for $GITHUB_ENV.
 #
-# Needs: APPLE_CERTIFICATE (base64 .p12) and APPLE_CERTIFICATE_PASSWORD, the same secrets the Atlara app's
-# Mac build uses (atlara-product/atlara-installer/scripts/ci-import-apple-certs.sh).
+# Needs: APPLE_CERTIFICATE (base64 .p12) and APPLE_CERTIFICATE_PASSWORD, repository secrets.
 set -euo pipefail
 umask 077
 : "${APPLE_CERTIFICATE:?APPLE_CERTIFICATE is not set}"
