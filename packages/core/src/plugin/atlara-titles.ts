@@ -22,6 +22,18 @@ import { LOCAL_PROVIDERS } from "./atlara-local-tools.js"
 
 const NAME_LENGTH = 60
 const TITLE_INPUT = 2_000
+// Sessions tracked in memory at most; the oldest are forgotten first (a forgotten one is at worst named twice).
+const MAX_TRACKED = 500
+
+/** Adds to a set that keeps at most MAX_TRACKED entries, dropping the oldest. */
+export function remember(set: Set<string>, key: string, max = MAX_TRACKED): void {
+  set.delete(key)
+  set.add(key)
+  for (const old of set) {
+    if (set.size <= max) break
+    set.delete(old)
+  }
+}
 
 /** A name from the person's first message: its first meaningful line, cut at a word, at most NAME_LENGTH. */
 export function nameFromMessage(text: string, max = NAME_LENGTH): string {
@@ -107,7 +119,12 @@ export const Plugin = define({
         if (!name) return
         // No request now: the conversation keeps the runtime to itself until the first reply is done.
         event.result = name
-        waiting.set(String(event.sessionID), { name, message, model: event.model })
+        waiting.set(String(event.sessionID), { name, message: message.slice(0, TITLE_INPUT), model: event.model })
+        // A session that never goes idle (an error, a shutdown) must not keep its entry forever.
+        for (const key of waiting.keys()) {
+          if (waiting.size <= MAX_TRACKED) break
+          waiting.delete(key)
+        }
       }),
     )
 
@@ -122,7 +139,7 @@ export const Plugin = define({
         const pending = waiting.get(sessionID)
         if (pending) {
           waiting.delete(sessionID)
-          seen.add(sessionID)
+          remember(seen, sessionID)
           yield* FiberMap.run(
             running,
             sessionID,
@@ -139,12 +156,14 @@ export const Plugin = define({
           return
         }
         if (seen.has(sessionID)) return
-        seen.add(sessionID)
         const session = yield* ctx.session.get({ sessionID: event.sessionID })
-        if (session.parentID || !isUnnamed(session)) return
+        if (session.parentID || !isUnnamed(session)) return remember(seen, sessionID)
         const messages = yield* ctx.session.context({ sessionID: event.sessionID })
         const first = messages.find((message) => message.type === "user")
-        const name = first && "text" in first && typeof first.text === "string" ? nameFromMessage(first.text) : ""
+        // Idle before any message: check again next time.
+        if (!first) return
+        remember(seen, sessionID)
+        const name = "text" in first && typeof first.text === "string" ? nameFromMessage(first.text) : ""
         if (name) yield* ctx.session.update({ sessionID: event.sessionID, title: name })
       }).pipe(Effect.catchCause((cause) => Effect.logWarning("atlara title check failed", { cause }))),
     )

@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test"
 import profile from "../../../atlara/opencode.local.json"
-import { cleanTitle, messageFromTitleRequest, nameFromMessage, titlePrompt } from "../src/plugin/atlara-titles"
+import { cleanTitle, messageFromTitleRequest, nameFromMessage, remember, titlePrompt } from "../src/plugin/atlara-titles"
+
+test("tracked sessions are capped, oldest forgotten first", () => {
+  const set = new Set<string>()
+  for (const key of ["a", "b", "c", "d"]) remember(set, key, 3)
+  expect([...set]).toEqual(["b", "c", "d"])
+  remember(set, "b", 3)
+  expect([...set]).toEqual(["c", "d", "b"])
+})
 
 describe("Atlara session names", () => {
   test("titles are switched on in the Atlara profile", () => {
