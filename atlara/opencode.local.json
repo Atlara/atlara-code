@@ -40,10 +40,5 @@
   "permission": {
     "skill": "deny"
   },
-  "agent": {
-    "title": {
-      "disable": true
-    }
-  },
   "default_agent": "plan"
 }

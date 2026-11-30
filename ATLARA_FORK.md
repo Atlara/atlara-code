@@ -64,7 +64,12 @@ reuse it instead of re-reading it on every step:
   tool on and `atlara-local-tools.ts` removes it from requests to Atlara, LM Studio and Ollama models, so
   cloud models can still send helpers to explore a codebase;
 - no skills picked up from `~/.claude` (they were 57% of the system prompt on a test machine);
-- no separate title request at the start of every session.
+- sessions are named for every model (`atlara-titles.ts`): cloud models use OpenCode's own title
+  request; a model on this computer names the session from the first message at once and writes a short
+  title in the background once the first reply is done (never beside the conversation, which may be the
+  only one the runtime keeps cached); a session still unnamed after its first reply takes its first
+  message. Measured 2026-11-30 on llama-server (qwen3.5:2b): the title request took ~6 s after the reply
+  and the next message was not read any slower.
 
 Code changes for local use are marked `ATLARA:`. The first one moves the date and environment
 (working directory, platform) out of the system prompt into a note before the conversation
