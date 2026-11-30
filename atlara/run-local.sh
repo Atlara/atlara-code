@@ -87,7 +87,7 @@ if [ "$stand_in" = 1 ]; then
 else
   base_url="http://127.0.0.1:27734/v1"
   curl -fsS -m 3 "$base_url/models" >/dev/null 2>&1 ||
-    fail "Atlara is not running on this computer. Open the Atlara app, then run this again (or use --stand-in to try the flow)."
+    fail "Atlara is not running on this computer. Open the Atlara app, or get it free at https://atlara.ai/download, then run this again. For cloud models, create an API key at https://cloud.atlara.ai. (Or use --stand-in to try the flow.)"
   chosen_by=you
   if [ -z "$model" ] && [ -n "$js" ]; then
     # The model Atlara chose for coding on this machine (tool-capable, sized for it).

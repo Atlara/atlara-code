@@ -2,17 +2,38 @@
 // the model for the device). At start, before the background service and the model choice, make sure
 // Atlara is answering; if not, say so plainly and offer the next step:
 //   - installed but not running: Open Atlara (start it and wait until it answers), or continue;
-//   - not installed: Download Atlara (atlara.ai/download), or continue.
+//   - not installed: Download Atlara (atlara.ai/download), Use Atlara Cloud (cloud.atlara.ai, for an API key),
+//     or continue. After "continue" it is not asked again for a week (the new-session screen keeps a quiet tip).
 // Continuing is always possible: other model providers can be connected without Atlara.
 
 import { spawn } from "node:child_process"
-import { existsSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { dialog, shell } from "electron"
+import { app as electronApp, dialog, shell } from "electron"
+import { shouldAskForAtlara } from "./atlara-prompt"
 import { Effect } from "effect"
 
 const ATLARA_HEALTH = "http://127.0.0.1:27734/health"
 const DOWNLOAD_URL = "https://atlara.ai/download"
+const CLOUD_URL = "https://cloud.atlara.ai"
+
+const promptStatePath = () => path.join(electronApp.getPath("userData"), "atlara-prompt.json")
+
+const readContinuedAt = (): number | undefined => {
+  try {
+    const value = (JSON.parse(readFileSync(promptStatePath(), "utf8")) as { continuedAt?: unknown }).continuedAt
+    return typeof value === "number" ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const writeContinuedAt = (value: number) => {
+  try {
+    mkdirSync(path.dirname(promptStatePath()), { recursive: true })
+    writeFileSync(promptStatePath(), JSON.stringify({ continuedAt: value }))
+  } catch {}
+}
 /** How long to wait for Atlara after starting it: its first start also starts the local runtime. */
 const START_WAIT_MS = 60_000
 
@@ -55,6 +76,8 @@ const waitForAtlara = Effect.gen(function* () {
 export const ensureAtlaraRunning = Effect.gen(function* () {
   if (yield* answering()) return
   const app = installedAtlara()
+  // Installed but stopped: always offer to open it. Not installed: at most once a week after "continue".
+  if (!app && !shouldAskForAtlara(readContinuedAt(), Date.now())) return
   const choice = yield* Effect.promise(() =>
     dialog.showMessageBox({
       type: "info",
@@ -62,14 +85,23 @@ export const ensureAtlaraRunning = Effect.gen(function* () {
       message: app ? "Atlara is not running" : "Atlara Code works with the Atlara app",
       detail: app
         ? "Atlara Code runs AI models on this computer through the Atlara app, which picks and tunes the model for your device. Open Atlara to use them."
-        : "Atlara Code runs AI models on this computer through the free Atlara app, which picks and tunes the model for your device. Install Atlara to use them. You can also connect another model provider instead.",
-      buttons: [app ? "Open Atlara" : "Download Atlara", "Continue without Atlara"],
+        : "Atlara Code runs AI models on this computer through the free Atlara app, which picks and tunes the model for your device. Install Atlara for the best results. Or use Atlara Cloud: create an API key at cloud.atlara.ai and add it under Settings, Providers, Atlara Cloud.",
+      buttons: app ? ["Open Atlara", "Continue without Atlara"] : ["Download Atlara", "Use Atlara Cloud", "Continue without Atlara"],
       defaultId: 0,
-      cancelId: 1,
+      cancelId: app ? 1 : 2,
       noLink: true,
     }),
   )
-  if (choice.response !== 0) return
+  if (!app && choice.response === 1) {
+    // A path was chosen: like "continue", not asked again for a week (the new-session tip still offers both).
+    writeContinuedAt(Date.now())
+    yield* Effect.promise(() => shell.openExternal(CLOUD_URL)).pipe(Effect.catch(() => Effect.void))
+    return
+  }
+  if (choice.response !== 0) {
+    if (!app) writeContinuedAt(Date.now())
+    return
+  }
   if (!app) {
     yield* Effect.promise(() => shell.openExternal(DOWNLOAD_URL)).pipe(Effect.catch(() => Effect.void))
     return
