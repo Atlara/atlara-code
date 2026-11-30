@@ -60,7 +60,9 @@ reuse it instead of re-reading it on every step:
   `websearch`, and Code Mode (`execute`), which the desktop app's browser runs through. Developers
   using local models for coding usually run 8B+ models, which can drive them. They were off until
   then to keep local prompts small;
-- no subagent or image tools;
+- no image tools, and no sub-agents (`subagent`) for models on this computer: the profile leaves the
+  tool on and `atlara-local-tools.ts` removes it from requests to Atlara, LM Studio and Ollama models, so
+  cloud models can still send helpers to explore a codebase;
 - no skills picked up from `~/.claude` (they were 57% of the system prompt on a test machine);
 - no separate title request at the start of every session.
 
