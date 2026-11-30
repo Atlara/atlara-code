@@ -18,7 +18,6 @@
   },
   "tools": {
     "experimental_image_generate": false,
-    "subagent": false,
     "opencode_list_mcp_resources": false,
     "opencode_models": false,
     "opencode_read_mcp_resource": false,
