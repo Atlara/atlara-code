@@ -21,6 +21,10 @@ on:
         description: "Existing GitHub release tag to attach the dmg and zip to (empty: keep them as a workflow artifact only)"
         required: false
         default: ""
+      signed:
+        description: "Sign and notarise with Atlara's Apple certificate (needs the Apple secrets). Off: an unsigned test build that macOS asks people to allow once."
+        type: boolean
+        default: true
 
 permissions:
   contents: write # attach files to the release; nothing else
@@ -31,7 +35,7 @@ concurrency:
 
 jobs:
   mac:
-    name: Build, sign and notarise (Apple silicon)
+    name: Build${{ inputs.signed && ', sign and notarise' || ' (unsigned)' }} (Apple silicon)
     runs-on: macos-latest
     timeout-minutes: 180
     steps:
@@ -60,13 +64,27 @@ jobs:
           bun run build
           bun run pack
 
+      - name: Unsigned test build (ad-hoc signature, not notarised)
+        if: ${{ !inputs.signed }}
+        run: |
+          # Apple silicon will not run an app with no signature at all, so it gets an ad-hoc one, as atlara/build-mac.sh does.
+          out="$RUNNER_TEMP/mac-release"; mkdir -p "$out"
+          cd dist/desktop
+          tar -xf atlara-code-desktop-mac-*.app.tar
+          app="$(pwd)/Atlara Code.app"
+          codesign --force --sign - "$app/Contents/Resources/opencode-cli"
+          codesign --force --deep --sign - "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$out/atlara-code-desktop-mac-arm64-unsigned.zip"
+
       - name: Import the signing certificate
+        if: ${{ inputs.signed }}
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
         run: bash atlara/release/import-mac-cert.sh >> "$GITHUB_ENV"
 
       - name: Sign, notarise and staple
+        if: ${{ inputs.signed }}
         env:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
@@ -92,4 +110,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
-        run: gh release upload "$TAG" "$RUNNER_TEMP"/mac-release/atlara-code-desktop-mac-*.{dmg,zip} --clobber
+        run: gh release upload "$TAG" "$RUNNER_TEMP"/mac-release/atlara-code-desktop-mac-* --clobber
