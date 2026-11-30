@@ -26,6 +26,23 @@ on:
         type: boolean
         default: true
 
+  # Also called by release.yml, which builds Windows and Mac together.
+  workflow_call:
+    inputs:
+      version:
+        description: "Version to build, e.g. 0.1.0-beta.10"
+        required: true
+        type: string
+      tag:
+        description: "Existing GitHub release tag to attach the dmg and zip to (empty: keep them as a workflow artifact only)"
+        required: false
+        default: ""
+        type: string
+      signed:
+        description: "Sign and notarise with Atlara's Apple certificate (needs the Apple secrets). Off: an unsigned test build that macOS asks people to allow once."
+        type: boolean
+        default: true
+
 permissions:
   contents: write # attach files to the release; nothing else
 
