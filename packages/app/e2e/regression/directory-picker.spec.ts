@@ -11,8 +11,8 @@ const directory = "C:/OpenCode/Picker"
 async function openPicker(page: Page, input: Pick<MockServerConfig, "fileList" | "findFiles">) {
   await openSettings(page, { name: "Picker", seed: { tabs: [] }, ...input })
   await page.getByTestId("settings-screen").getByRole("tab", { name: "Projects", exact: true }).click()
-  await page.getByRole("button", { name: "Add project", exact: true }).click()
-  const picker = page.getByRole("dialog", { name: "Open project", exact: true })
+  await page.getByRole("button", { name: "Open folder…", exact: true }).click()
+  const picker = page.getByRole("dialog", { name: "Open folder", exact: true })
   await expect(picker.getByRole("button", { name: "Select folder", exact: true })).toBeEnabled()
 
   return picker
@@ -87,8 +87,8 @@ test("the folder picker's tree scrolls with the mouse wheel inside the modal", a
   })
   await page.getByTestId("settings-screen").getByRole("tab", { name: "Projects", exact: true }).click()
   listing = true
-  await page.getByRole("button", { name: "Add project", exact: true }).click()
-  const picker = page.getByRole("dialog", { name: "Open project", exact: true })
+  await page.getByRole("button", { name: "Open folder…", exact: true }).click()
+  const picker = page.getByRole("dialog", { name: "Open folder", exact: true })
 
   const scrollTop = () =>
     page.evaluate(

@@ -188,7 +188,7 @@ for (const binding of ["custom", "none"]) {
     const keys = tooltip.locator('[data-component="keybind-v2"]')
 
     await newSessionLocation(page).hover()
-    await expect(tooltip).toContainText("Choose project")
+    await expect(tooltip).toContainText("Choose folder")
 
     await expect(keys).toHaveText(binding === "custom" ? [/P$/] : [])
     await newSessionWorktree(page).hover()
@@ -1279,7 +1279,7 @@ test("the location dialog separates added projects from server projects and tags
   const search = dialog.getByRole("combobox")
   await expect(search).toBeFocused()
   const options = dialog.getByRole("option")
-  const add = options.filter({ hasText: "Add project" })
+  const add = options.filter({ hasText: "Open folder…" })
   await expect(add.locator('[data-component="keybind-v2"]')).toContainText("O")
   const rows = options.filter({ has: page.locator(".new-session-location-name") })
   const names = options.locator(".new-session-location-name")
@@ -1291,15 +1291,15 @@ test("the location dialog separates added projects from server projects and tags
   // Only the projects added to this client open expanded; other ready-server projects remain discoverable.
   await expect(names).toHaveText(["opencodeapollo", "opencode"])
   await expect(paths).toHaveText(["/home/dax/opencode", "C:/work/opencode"])
-  const others = options.filter({ hasText: "Other projects" })
+  const others = options.filter({ hasText: "Other folders" })
   await expect(others).toBeVisible()
   await expect(others.locator(".new-session-location-count")).toHaveText("2")
   await expect(dialog.locator(".command-palette-group-title")).toHaveCount(0)
   await expect(options.locator(".command-palette-title")).toHaveText([
     "opencode",
     "opencode",
-    "Other projects",
-    "Add project",
+    "Other folders",
+    "Open folder…",
   ])
   // It opens on the first row, not on the draft's current project (the second row).
   await expect(options.nth(0)).toHaveAttribute("aria-selected", "true")
@@ -1313,7 +1313,7 @@ test("the location dialog separates added projects from server projects and tags
   await expect(names.nth(0).locator(".command-palette-title")).toHaveCSS("font-size", "13px")
   await expect(names.nth(0).locator(".command-palette-title")).toHaveCSS("white-space", "nowrap")
   await expect(rows.nth(0)).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
-  // "Add project" shares the project rows' width and icon column.
+  // "Open folder…" shares the project rows' width and icon column.
   await expect
     .poll(async () => {
       const field = await dialog.locator('[data-component="text-input-v2"]').boundingBox()
@@ -1359,14 +1359,14 @@ test("the location dialog separates added projects from server projects and tags
 
   await search.fill("apollo")
   await expect(names).toHaveText(["opencodeapollo", "sstapollo"])
-  await expect(dialog.locator(".command-palette-group-title")).toHaveText("Other projects")
+  await expect(dialog.locator(".command-palette-group-title")).toHaveText("Other folders")
 
   // The worktree step keeps the project's avatar and server tag in its main-checkout row.
   await search.fill("opencode")
   await expect(paths).toHaveText(["/home/dax/opencode", "C:/work/opencode"])
   await expect(rows.nth(0)).toHaveAttribute("aria-selected", "true")
   await page.keyboard.press("ArrowRight")
-  // The worktree step has no "Add project".
+  // The worktree step has no "Open folder…".
   await expect(add).toHaveCount(0)
   await expect(back).toHaveText("Run session in")
   await expect(options.nth(0).locator('[data-component="tag"]')).toHaveText("apollo")
@@ -1410,7 +1410,7 @@ test("the location dialog separates added projects from server projects and tags
   // The server the app runs beside shows its hostname and "This computer" instead of its address.
   await expect(options).toHaveText(["hailmaryThis computer", "apollo"])
   await search.press("Escape")
-  await options.filter({ hasText: "Add project" }).click()
+  await options.filter({ hasText: "Open folder…" }).click()
   await expect(options).toHaveText(["hailmaryThis computer", "apollo"])
   await options.filter({ hasText: "apollo" }).click()
   await expect(page.getByRole("button", { name: "Select folder", exact: true })).toBeEnabled()
