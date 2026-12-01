@@ -1294,7 +1294,7 @@ test("the location dialog separates added projects from server projects and tags
   const others = options.filter({ hasText: "Other folders" })
   await expect(others).toBeVisible()
   await expect(others.locator(".new-session-location-count")).toHaveText("2")
-  await expect(dialog.locator(".command-palette-group-title")).toHaveCount(0)
+  await expect(dialog.locator(".command-palette-group-title")).toHaveText("Recent folders")
   await expect(options.locator(".command-palette-title")).toHaveText([
     "opencode",
     "opencode",
