@@ -56,13 +56,15 @@ jobs:
           VERSION: ${{ inputs.version }}
           NOTES: ${{ inputs.notes }}
           SHA: ${{ github.sha }}
+          PRERELEASE: ${{ contains(inputs.version, '-') }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG exists; its notes are kept."
             exit 0
           fi
           {
-            echo 'Public beta. Not signed yet. Windows shows "Windows protected your PC"; click **More info**, then **Run anyway**.'
+            if [ "$PRERELEASE" = true ]; then stage='Public beta. '; else stage=''; fi
+            echo "${stage}Not signed yet. Windows shows \"Windows protected your PC\"; click **More info**, then **Run anyway**."
             echo
             echo '- **Windows:** download `atlara-code-desktop-win-x64.exe` below and run it. Install the Atlara app first from https://atlara.ai/download.'
             echo '- **Mac (Apple silicon):** download the Mac file below, unzip it and move **Atlara Code** to Applications. If it is not signed, the first time macOS says it cannot verify the app: click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. Install the Atlara app first. Intel Macs: build it with `sh atlara/build-mac.sh`.'
@@ -70,7 +72,10 @@ jobs:
             echo 'SHA-256 of the Windows installer: `PENDING`'
             if [ -n "$NOTES" ]; then echo; echo "New in $VERSION: $NOTES"; fi
           } > notes.md
-          gh release create "$TAG" --target "$SHA" --prerelease --title "Atlara Code $VERSION" --notes-file notes.md
+          # A version with a suffix (0.1.0-beta.18) is a pre-release for testers; a plain one (0.1.0) is the latest
+          # release, which the website's /releases/latest/download/... links follow.
+          flag=--prerelease; [ "$PRERELEASE" = true ] || flag=--latest
+          gh release create "$TAG" --target "$SHA" $flag --title "Atlara Code $VERSION" --notes-file notes.md
 
   windows:
     name: Windows installer

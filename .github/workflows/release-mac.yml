@@ -85,13 +85,14 @@ jobs:
         if: ${{ !inputs.signed }}
         run: |
           # Apple silicon will not run an app with no signature at all, so it gets an ad-hoc one, as atlara/build-mac.sh does.
+          # Same file name as the signed build, so download links never change when signing is switched on.
           out="$RUNNER_TEMP/mac-release"; mkdir -p "$out"
           cd dist/desktop
           tar -xf atlara-code-desktop-mac-*.app.tar
           app="$(pwd)/Atlara Code.app"
           codesign --force --sign - "$app/Contents/Resources/opencode-cli"
           codesign --force --deep --sign - "$app"
-          ditto -c -k --sequesterRsrc --keepParent "$app" "$out/atlara-code-desktop-mac-arm64-unsigned.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$out/atlara-code-desktop-mac-arm64.zip"
 
       - name: Import the signing certificate
         if: ${{ inputs.signed }}
