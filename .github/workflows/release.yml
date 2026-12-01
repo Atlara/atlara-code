@@ -61,7 +61,8 @@ jobs:
           NOTES: ${{ inputs.notes }}
           SHA: ${{ github.sha }}
           PRERELEASE: ${{ contains(inputs.version, '-') }}
-          SIGNED: ${{ inputs.mac_signed && secrets.AZURE_SIGNING_CLIENT_ID != '' }}
+          WIN_SIGNED: ${{ secrets.AZURE_SIGNING_CLIENT_ID != '' }}
+          MAC_SIGNED: ${{ inputs.mac_signed }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG exists; its notes are kept."
@@ -69,13 +70,13 @@ jobs:
           fi
           {
             if [ "$PRERELEASE" = true ]; then echo 'Public beta.'; echo; fi
-            if [ "$SIGNED" != true ]; then
-              echo 'Not signed yet. Windows shows "Windows protected your PC"; click **More info**, then **Run anyway**.'
+            if [ "$WIN_SIGNED" != true ]; then
+              echo 'The Windows installer is not signed yet: Windows shows "Windows protected your PC"; click **More info**, then **Run anyway**.'
               echo
             fi
             echo '- **Windows:** download `atlara-code-desktop-win-x64.exe` below and run it. Install the Atlara app first from https://atlara.ai/download.'
             echo '- **Mac (Apple silicon):** download `atlara-code-desktop-mac-arm64.dmg` below, open it and drag **Atlara Code** to Applications. Install the Atlara app first. Intel Macs: build it with `sh atlara/build-mac.sh`.'
-            if [ "$SIGNED" != true ]; then
+            if [ "$MAC_SIGNED" != true ]; then
               echo '  Not signed: the first time macOS says it cannot verify the app. Click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.'
             fi
             echo
