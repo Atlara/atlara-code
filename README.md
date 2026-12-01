@@ -1,5 +1,9 @@
 # Atlara Code
 
+<p align="center">
+  <img src=".github/assets/atlara-code-demo.gif" alt="Atlara Code: runs on your computer, plans every change for you to approve, checks its own work, and imports Claude Code or Codex conversations" width="800" />
+</p>
+
 A local-first AI coding agent. It reads your project, plans a change, and makes it once you
 approve, using a model that runs on your own computer through the
 [Atlara app](https://atlara.ai), or any model in Atlara's cloud when you want one.
