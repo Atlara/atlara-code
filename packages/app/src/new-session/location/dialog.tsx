@@ -408,6 +408,10 @@ function NewSessionLocationDialog(props: {
                 <For each={entries()}>
                   {(entry, index) => (
                     <>
+                      {/* ATLARA: name the list (only when not searching: matches need not be recent). */}
+                      <Show when={!drilled() && !step().query.trim() && index() === 0 && entry.type === "project"}>
+                        <div class="command-palette-group-title">{language.t("session.new.location.recentFolders")}</div>
+                      </Show>
                       <Show when={view().otherGroupHeader && entry.id === firstOther()}>
                         <div class="command-palette-group-title">
                           {language.t("session.new.location.otherProjects")}

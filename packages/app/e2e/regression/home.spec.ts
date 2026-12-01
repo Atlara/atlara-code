@@ -348,8 +348,8 @@ test("Home lists the used server projects by recent activity, hides them, and li
     .click()
   await newSessionLocation(page).click()
   const options = page.getByRole("dialog").getByRole("option")
-  await expect(options.locator(".command-palette-title")).toHaveText(["oldest", "Other projects", "Add project"])
-  await options.filter({ hasText: "Other projects" }).click()
+  await expect(options.locator(".command-palette-title")).toHaveText(["oldest", "Other folders", "Open folder…"])
+  await options.filter({ hasText: "Other folders" }).click()
   await expect(options.locator(".command-palette-title")).toHaveText(["fresh", "unused", "recent"])
   await options.filter({ hasText: "C:/OpenCode/recent" }).click()
   await expect(newSessionLocation(page)).toContainText("recent")
@@ -486,7 +486,7 @@ test("Home and the directory picker load without newer browser APIs", async ({ p
   const target = row(page, fixture.expected.targetTitle)
   await expect(target).toBeVisible()
 
-  await page.getByRole("button", { name: "Add project", exact: true }).click()
+  await page.getByRole("button", { name: "Open folder…", exact: true }).click()
   const dialog = page.getByRole("dialog")
   await expect(dialog.getByRole("button", { name: "Select folder", exact: true })).toBeEnabled()
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click()
@@ -513,7 +513,7 @@ test("adding a project to a signed-out server re-pairs it, then continues at the
   const remote = page.locator("[data-home-row]").filter({ hasText: "Remote" })
   await expect(page.getByRole("button", { name: "Authenticate", exact: true })).toBeVisible()
 
-  await remote.getByRole("button", { name: "Add project", exact: true }).click()
+  await remote.getByRole("button", { name: "Open folder…", exact: true }).click()
   const editor = page.getByRole("dialog", { name: "Edit server" })
   await editor.getByLabel("Pairing link", { exact: true }).fill(`${paired}/auth/connect/one-time-code`)
   await editor.getByRole("button", { name: "Save", exact: true }).click()
@@ -549,7 +549,7 @@ test("a server whose saved password changes works with the new password", async 
   const picker = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Select folder" }) })
 
   // Use the server once, so its controller exists with the old password.
-  await remote.getByRole("button", { name: "Add project", exact: true }).click()
+  await remote.getByRole("button", { name: "Open folder…", exact: true }).click()
   await expect(picker.getByRole("button", { name: "Select folder", exact: true })).toBeEnabled()
   await picker.getByRole("button", { name: "Cancel", exact: true }).click()
   await expect(picker).toHaveCount(0)
@@ -564,7 +564,7 @@ test("a server whose saved password changes works with the new password", async 
   await expect(editor).toHaveCount(0)
 
   // The picker reads the folder through the server's controller, which must use the saved password now.
-  await remote.getByRole("button", { name: "Add project", exact: true }).click()
+  await remote.getByRole("button", { name: "Open folder…", exact: true }).click()
   await expect(picker.getByRole("button", { name: "Select folder", exact: true })).toBeEnabled()
   await expect(picker.getByText("Unable to read this folder")).toHaveCount(0)
 })
