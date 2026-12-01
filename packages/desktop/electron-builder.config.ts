@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import { copyFile, readdir, stat } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -180,6 +181,31 @@ const getBase = (appId: string): Configuration => {
       icon: `resources/icons/icon.ico`,
       target: ["nsis"],
       verifyUpdateCodeSignature: false,
+      // ATLARA: in a signed release (release.yml sets ATLARA_WINDOWS_SIGN_SCRIPT), electron-builder hands the
+      // NSIS installer and uninstaller to Atlara's Azure Artifact Signing script. SHA-256 only: the script adds
+      // an RFC 3161 timestamp, and a second SHA-1 pass would just sign twice.
+      ...(process.env.ATLARA_WINDOWS_SIGN_SCRIPT
+        ? {
+            signtoolOptions: {
+              signingHashAlgorithms: ["sha256" as const],
+              sign: (configuration: { path: string }) => {
+                execFileSync(
+                  "powershell.exe",
+                  [
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    process.env.ATLARA_WINDOWS_SIGN_SCRIPT!,
+                    configuration.path,
+                  ],
+                  { stdio: "inherit" },
+                )
+              },
+            },
+          }
+        : {}),
     },
     nsis: {
       include: path.join(packageDir, "resources", "windows", "installer.nsh"),

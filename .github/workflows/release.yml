@@ -5,8 +5,12 @@
 # pull requests, so code from a fork can never reach the Apple signing secrets. Atlara Code is public, so the
 # standard runners used here (windows-latest, macos-latest) cost nothing.
 #
-# The Windows installer is not code-signed yet. The Mac app is signed and notarised when `mac_signed` is on
-# (needs the Apple secrets, see release-mac.yml), otherwise it is an unsigned test build.
+# Signing, as "Saara Inc" (the same identities as the Atlara app):
+#   Windows: Azure Artifact Signing through a GitHub OIDC federated credential on the "atlara-github-signing"
+#            app registration (subject: this repo, branch main, so run releases from main). Needs
+#            secrets AZURE_SIGNING_CLIENT_ID / _TENANT_ID and vars AZURE_SIGNING_ENDPOINT / _ACCOUNT / _PROFILE;
+#            without the client ID the installer is built unsigned, as before.
+#   Mac:     Developer ID + notarisation when `mac_signed` is on (Apple secrets, see release-mac.yml).
 name: Release
 
 on:
@@ -22,7 +26,7 @@ on:
       mac_signed:
         description: "Sign and notarise the Mac app (needs the Apple secrets)"
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: write # create the release and attach files; nothing else
@@ -57,17 +61,23 @@ jobs:
           NOTES: ${{ inputs.notes }}
           SHA: ${{ github.sha }}
           PRERELEASE: ${{ contains(inputs.version, '-') }}
+          SIGNED: ${{ inputs.mac_signed && secrets.AZURE_SIGNING_CLIENT_ID != '' }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG exists; its notes are kept."
             exit 0
           fi
           {
-            if [ "$PRERELEASE" = true ]; then stage='Public beta. '; else stage=''; fi
-            echo "${stage}Not signed yet. Windows shows \"Windows protected your PC\"; click **More info**, then **Run anyway**."
-            echo
+            if [ "$PRERELEASE" = true ]; then echo 'Public beta.'; echo; fi
+            if [ "$SIGNED" != true ]; then
+              echo 'Not signed yet. Windows shows "Windows protected your PC"; click **More info**, then **Run anyway**.'
+              echo
+            fi
             echo '- **Windows:** download `atlara-code-desktop-win-x64.exe` below and run it. Install the Atlara app first from https://atlara.ai/download.'
-            echo '- **Mac (Apple silicon):** download `atlara-code-desktop-mac-arm64.dmg` below, open it and drag **Atlara Code** to Applications. If it is not signed, the first time macOS says it cannot verify the app: click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. Install the Atlara app first. Intel Macs: build it with `sh atlara/build-mac.sh`.'
+            echo '- **Mac (Apple silicon):** download `atlara-code-desktop-mac-arm64.dmg` below, open it and drag **Atlara Code** to Applications. Install the Atlara app first. Intel Macs: build it with `sh atlara/build-mac.sh`.'
+            if [ "$SIGNED" != true ]; then
+              echo '  Not signed: the first time macOS says it cannot verify the app. Click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.'
+            fi
             echo
             echo 'SHA-256 of the Windows installer: `PENDING`'
             if [ -n "$NOTES" ]; then echo; echo "New in $VERSION: $NOTES"; fi
@@ -82,6 +92,9 @@ jobs:
     needs: release
     runs-on: windows-latest
     timeout-minutes: 120
+    permissions:
+      contents: write # attach the installer
+      id-token: write # GitHub OIDC token for Azure Artifact Signing (federated credential, no stored password)
     outputs:
       sha256: ${{ steps.hash.outputs.sha256 }}
     defaults:
@@ -96,6 +109,72 @@ jobs:
 
       - name: Install
         run: bun install --frozen-lockfile
+
+      # Ported from the Atlara app's build-installer.yml (same pinned Microsoft packages and hashes, same
+      # script). Without AZURE_SIGNING_CLIENT_ID it does nothing and the installer stays unsigned.
+      - name: Set up Windows code signing
+        shell: powershell
+        env:
+          AZURE_SIGNING_CLIENT_ID: ${{ secrets.AZURE_SIGNING_CLIENT_ID }}
+          AZURE_SIGNING_TENANT_ID: ${{ secrets.AZURE_SIGNING_TENANT_ID }}
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:AZURE_SIGNING_CLIENT_ID) {
+            Write-Host "::warning::AZURE_SIGNING_CLIENT_ID not set: building an UNSIGNED Windows installer."
+            exit 0
+          }
+          foreach ($name in 'AZURE_SIGNING_TENANT_ID', 'AZURE_SIGNING_ENDPOINT', 'AZURE_SIGNING_ACCOUNT', 'AZURE_SIGNING_PROFILE') {
+            if (-not [Environment]::GetEnvironmentVariable($name)) { Write-Host "::error::$name is missing."; exit 1 }
+          }
+          if (-not $env:ACTIONS_ID_TOKEN_REQUEST_URL) { Write-Host "::error::No GitHub OIDC token (needs id-token: write)."; exit 1 }
+          $packages = @(
+            @{ Id = 'microsoft.windows.sdk.buildtools'; Version = '10.0.28000.2526'; Sha256 = 'a09a4c9d68160ced4765137a9a7444ea560ea86c45d6a77093dea58c2f7563a0' },
+            @{ Id = 'microsoft.artifactsigning.client'; Version = '1.0.128'; Sha256 = '74bd7d27e6ce1051409c38d9b46bc8df0400ecd643d51ffbf2ac00869061e40b' }
+          )
+          $root = Join-Path $env:RUNNER_TEMP 'atlara-signing'
+          New-Item -ItemType Directory -Force $root | Out-Null
+          $ProgressPreference = 'SilentlyContinue'
+          foreach ($pkg in $packages) {
+            $nupkg = Join-Path $root "$($pkg.Id).$($pkg.Version).zip"
+            $url = "https://api.nuget.org/v3-flatcontainer/$($pkg.Id)/$($pkg.Version)/$($pkg.Id).$($pkg.Version).nupkg"
+            for ($attempt = 1; $attempt -le 5; $attempt++) {
+              try { Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $nupkg -TimeoutSec 120; break }
+              catch { if ($attempt -eq 5) { throw }; Start-Sleep -Seconds (10 * $attempt) }
+            }
+            $actual = (Get-FileHash -Algorithm SHA256 $nupkg).Hash.ToLowerInvariant()
+            if ($actual -ne $pkg.Sha256) { Write-Host "::error::$($pkg.Id) SHA-256 mismatch: $actual"; exit 1 }
+            Expand-Archive -Path $nupkg -DestinationPath (Join-Path $root $pkg.Id) -Force
+          }
+          $signtool = Get-ChildItem (Join-Path $root 'microsoft.windows.sdk.buildtools\bin') -Recurse -Filter signtool.exe |
+            Where-Object { $_.Directory.Name -eq 'x64' } | Select-Object -First 1 -ExpandProperty FullName
+          $dlib = Join-Path $root 'microsoft.artifactsigning.client\bin\x64\Azure.CodeSigning.Dlib.dll'
+          if (-not $signtool -or -not (Test-Path $dlib)) { Write-Host "::error::signtool or the signing dlib not found."; exit 1 }
+          # Only the federated (OIDC) and environment credentials may sign.
+          $metadata = Join-Path $root 'metadata.json'
+          @{
+            Endpoint = $env:AZURE_SIGNING_ENDPOINT
+            CodeSigningAccountName = $env:AZURE_SIGNING_ACCOUNT
+            CertificateProfileName = $env:AZURE_SIGNING_PROFILE
+            CorrelationId = "github-run-$($env:GITHUB_RUN_ID)"
+            ExcludeCredentials = @(
+              'ManagedIdentityCredential', 'SharedTokenCacheCredential', 'VisualStudioCredential',
+              'VisualStudioCodeCredential', 'AzureCliCredential', 'AzurePowerShellCredential',
+              'AzureDeveloperCliCredential', 'InteractiveBrowserCredential'
+            )
+          } | ConvertTo-Json | ForEach-Object { [IO.File]::WriteAllText($metadata, $_) }
+          $script = Join-Path $env:GITHUB_WORKSPACE 'atlara\release\sign-windows.ps1'
+          @(
+            "ATLARA_SIGNTOOL=$signtool",
+            "ATLARA_SIGN_DLIB=$dlib",
+            "ATLARA_SIGN_METADATA=$metadata",
+            "ATLARA_WINDOWS_SIGN_SCRIPT=$script",
+            "AZURE_CLIENT_ID=$($env:AZURE_SIGNING_CLIENT_ID)",
+            "AZURE_TENANT_ID=$($env:AZURE_SIGNING_TENANT_ID)"
+          ) -join "`n" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Windows signing is set up (Azure Artifact Signing, profile $($env:AZURE_SIGNING_PROFILE))."
 
       - name: Build the agent (CLI)
         working-directory: packages/cli
@@ -124,8 +203,26 @@ jobs:
           unpacked="$(ls -d dist/win-unpacked dist/*unpacked* 2>/dev/null | head -n 1)"
           [ -n "$unpacked" ] || { echo "::error::No unpacked app in packages/desktop/dist"; exit 1; }
           cp -r "$unpacked" "$RUNNER_TEMP/app-prepackaged"
+          # Signed release: sign the app's own programs (the app exe, the bundled agent, native add-ons) before
+          # the installer is built around them; electron-builder's hook signs the installer and uninstaller.
+          if [ -n "${ATLARA_WINDOWS_SIGN_SCRIPT:-}" ]; then
+            find "$RUNNER_TEMP/app-prepackaged" -type f \( -iname '*.exe' -o -iname '*.node' \) > "$RUNNER_TEMP/to-sign.txt"
+            while IFS= read -r file; do
+              powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$ATLARA_WINDOWS_SIGN_SCRIPT" "$(cygpath -w "$file")" || exit 1
+            done < "$RUNNER_TEMP/to-sign.txt"
+          fi
           OPENCODE_DESKTOP_APP="$RUNNER_TEMP/app-prepackaged" bun run pack
           ls -la dist/atlara-code-desktop-win-x64.exe
+
+      - name: Verify Windows signatures
+        if: env.ATLARA_WINDOWS_SIGN_SCRIPT != ''
+        shell: powershell
+        run: |
+          $files = @(Get-Item 'packages\desktop\dist\atlara-code-desktop-win-x64.exe') +
+            @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'app-prepackaged') -Recurse -Include *.exe, *.node)
+          $files | ForEach-Object { $s = Get-AuthenticodeSignature -LiteralPath $_.FullName; Write-Host "$($s.Status)  $($_.Name)  $($s.SignerCertificate.Subject)" }
+          $bad = $files | Where-Object { (Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -ne 'Valid' }
+          if ($bad) { Write-Host "::error::Not validly signed: $($bad.Name -join ', ')"; exit 1 }
 
       - name: SHA-256
         id: hash
