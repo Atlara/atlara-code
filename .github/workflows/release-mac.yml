@@ -93,6 +93,12 @@ jobs:
           codesign --force --sign - "$app/Contents/Resources/opencode-cli"
           codesign --force --deep --sign - "$app"
           ditto -c -k --sequesterRsrc --keepParent "$app" "$out/atlara-code-desktop-mac-arm64.zip"
+          # And the disk image people expect (drag to Applications), made as sign-mac.sh makes the signed one.
+          staging=$(mktemp -d)
+          ditto "$app" "$staging/Atlara Code.app"
+          ln -s /Applications "$staging/Applications"
+          hdiutil create -volname "Atlara Code" -srcfolder "$staging" -fs HFS+ -format UDZO -ov "$out/atlara-code-desktop-mac-arm64.dmg"
+          rm -rf "$staging"
 
       - name: Import the signing certificate
         if: ${{ inputs.signed }}

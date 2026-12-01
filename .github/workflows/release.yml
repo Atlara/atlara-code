@@ -67,7 +67,7 @@ jobs:
             echo "${stage}Not signed yet. Windows shows \"Windows protected your PC\"; click **More info**, then **Run anyway**."
             echo
             echo '- **Windows:** download `atlara-code-desktop-win-x64.exe` below and run it. Install the Atlara app first from https://atlara.ai/download.'
-            echo '- **Mac (Apple silicon):** download the Mac file below, unzip it and move **Atlara Code** to Applications. If it is not signed, the first time macOS says it cannot verify the app: click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. Install the Atlara app first. Intel Macs: build it with `sh atlara/build-mac.sh`.'
+            echo '- **Mac (Apple silicon):** download `atlara-code-desktop-mac-arm64.dmg` below, open it and drag **Atlara Code** to Applications. If it is not signed, the first time macOS says it cannot verify the app: click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. Install the Atlara app first. Intel Macs: build it with `sh atlara/build-mac.sh`.'
             echo
             echo 'SHA-256 of the Windows installer: `PENDING`'
             if [ -n "$NOTES" ]; then echo; echo "New in $VERSION: $NOTES"; fi
