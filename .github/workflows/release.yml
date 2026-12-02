@@ -287,6 +287,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Mark the release latest
+        id: latest
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -307,3 +308,17 @@ jobs:
             exit 0
           fi
           gh release edit "$TAG" --prerelease=false --latest
+          echo "made_latest=true" >> "$GITHUB_OUTPUT"
+      - name: Update the Homebrew cask
+        if: steps.latest.outputs.made_latest == 'true'
+        # Starts Atlara/homebrew-tap's bump workflow now, which moves Casks/atlara-code.rb to the latest release and
+        # test-installs it on a Mac. Needs HOMEBREW_TAP_TOKEN (fine-grained, that repo only, Actions: read and write);
+        # without it this step is skipped and the tap's hourly run picks the release up instead.
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "No HOMEBREW_TAP_TOKEN; the tap updates itself within the hour."
+            exit 0
+          fi
+          gh workflow run bump.yml --repo Atlara/homebrew-tap --ref main || echo "::warning::Could not start the tap bump; its hourly run will pick this release up."
