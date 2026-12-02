@@ -1,0 +1,26 @@
+# ATLARA: runs the tests for the parts Atlara changed (compaction, the Atlara Cloud catalogue) on every pull request.
+# The repository is public, so GitHub's Linux runners are free. Add a test file here when an Atlara change gets one.
+name: Atlara tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: atlara-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Test
+        working-directory: packages/core
+        run: bun run test test/session-compaction.test.ts test/atlara-cloud.test.ts

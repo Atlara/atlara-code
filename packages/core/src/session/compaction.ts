@@ -130,6 +130,20 @@ const RESERVE_MIN = 16_000
  * the cache. Single steps grew by up to ~22k tokens at p99 in real sessions.
  */
 const RESERVE_SHARE = 0.15
+/**
+ * ATLARA: automatic compaction keeps a conversation near this size, not near the model's whole window. Every step
+ * re-sends the conversation, so on a 1M-token model a session that only compacts at 85% re-reads 200-400k tokens per
+ * step (Kimi K3.1 Pro, 2026-12-02: 73% of a day's bill was cache reads of an average 240k-token prompt). The target is
+ * the smaller of half the window and `TARGET_MAX`.
+ */
+const TARGET_SHARE = 0.5
+const TARGET_MAX = 150_000
+/**
+ * While the prompt is still cached, compacting throws away a cheap cache for a full-price re-read, so a live session
+ * compacts at the target only once its cache has expired (a break of `CACHE_LIFETIME` or more). It may grow to
+ * `ACTIVE_FACTOR` times the target before compacting anyway, so a long uninterrupted session stays bounded.
+ */
+const ACTIVE_FACTOR = 2
 /** A common window size, assumed for the compaction request when the model's window is unknown. */
 const UNKNOWN_WINDOW = 200_000
 /** A summary gets at least this much output, or the room left if less, even when the estimate margin leaves less. */
@@ -301,11 +315,11 @@ export const layer = Layer.effect(
 
       // Only the user compacts when automatic compaction is off, overflow included.
       if (trigger.reason !== "manual" && !settings.auto) return { status: "skipped" }
-      if (
-        trigger.reason === "auto" &&
-        !due(context, calculateCeiling(context.model.limit, settings.buffer), trigger.estimate)
-      )
-        return { status: "skipped" }
+      if (trigger.reason === "auto") {
+        const limits = thresholds(context.model.limit, settings.buffer)
+        const cold = yield* cacheExpired(context)
+        if (!due(context, cold ? limits.target : limits.active, trigger.estimate)) return { status: "skipped" }
+      }
       const held = precomputed.get(context.session.id)
       precomputed.delete(context.session.id)
       const native = context.model.compaction?.type === "native"
@@ -354,8 +368,9 @@ export const layer = Layer.effect(
       const context = yield* load
       if (context.model.compaction?.type === "native") return
       // An unknown window has an infinite ceiling, which this never reaches. Past the ceiling it still starts: at the
-      // end of a turn, the next prompt then swaps it in instead of waiting for a summary.
-      const ceiling = calculateCeiling(context.model.limit, settings.buffer)
+      // end of a turn, the next prompt then swaps it in instead of waiting for a summary. The ceiling is the one a live
+      // session compacts at; after a break the cache is gone and compaction summarizes afresh.
+      const ceiling = thresholds(context.model.limit, settings.buffer).active
       const estimate = given ?? estimatePrompt(context)
       const first = context.messages.find((message) => hasMeasuredPrompt(message, context.model.ref))
       const cycleStart = first?.type === "assistant" && first.tokens ? promptTokens(first.tokens) : 0
@@ -425,6 +440,22 @@ export const layer = Layer.effect(
       // Background calls were billed as they finished; the compaction's message still shows what it cost.
       held.usage.forEach((usage) => addSpent(context.session.id, usage))
       return { ...exit.value, metadata: { keepID: held.keepID, ...exit.value.metadata } }
+    })
+
+    /**
+     * Whether the latest response's prompt cache has expired, so compacting now costs no cache. Measured from when the
+     * response finished: a reply that streamed for minutes left its cache warm when it ended.
+     */
+    const cacheExpired = Effect.fnUntraced(function* (context: SessionContext.Loaded) {
+      // The latest reply from this provider, measured or not: a reply without usage still used the cache.
+      const latest = context.messages.findLast(
+        (message) =>
+          message.type === "assistant" && message.model.providerID === context.model.ref.providerID && !message.error,
+      )
+      if (latest?.type !== "assistant") return false
+      const used = latest.time.completed ?? latest.time.created
+      const age = (yield* Clock.currentTimeMillis) - DateTime.toEpochMillis(used)
+      return age >= cacheLifetime(context.model.cache?.ttl)
     })
 
     const due = (context: SessionContext.Loaded, ceiling: number, estimate?: Estimate) => {
@@ -1152,10 +1183,27 @@ const calculateCeiling = (limit: SessionContext.Loaded["model"]["limit"], buffer
   // With no window at all, only a provider rejection can limit the request.
   const window = inputWindow(limit)
   if (window <= 0) return Number.POSITIVE_INFINITY
-  const tokens = typeof buffer === "string" ? Math.round((window * Number.parseFloat(buffer)) / 100) : buffer
-  // A buffer that leaves no room, such as one set for a larger model, is ignored.
-  if (tokens !== undefined && tokens < window) return window - tokens
+  const tokens = bufferTokens(window, buffer)
+  if (tokens !== undefined) return window - tokens
   return window - Math.max(Math.floor(window * RESERVE_SHARE), window >= 2 * RESERVE_MIN ? RESERVE_MIN : 0)
+}
+
+/** The user's buffer in tokens, or undefined when unset or when it leaves no room, such as one set for a larger model. */
+const bufferTokens = (window: number, buffer: Settings["buffer"]) => {
+  const tokens = typeof buffer === "string" ? Math.round((window * Number.parseFloat(buffer)) / 100) : buffer
+  return tokens !== undefined && tokens < window ? tokens : undefined
+}
+
+/**
+ * ATLARA: when automatic compaction is due. `target` applies once the prompt cache has expired; `active` while it is
+ * still warm. A `buffer` the user set keeps its own ceiling for both, as before, unless it is ignored for this window.
+ */
+const thresholds = (limit: SessionContext.Loaded["model"]["limit"], buffer: Settings["buffer"]) => {
+  const ceiling = calculateCeiling(limit, buffer)
+  if (!Number.isFinite(ceiling) || bufferTokens(inputWindow(limit), buffer) !== undefined)
+    return { target: ceiling, active: ceiling }
+  const target = Math.min(ceiling, Math.floor(inputWindow(limit) * TARGET_SHARE), TARGET_MAX)
+  return { target, active: Math.min(ceiling, target * ACTIVE_FACTOR) }
 }
 
 /**
