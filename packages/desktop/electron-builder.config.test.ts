@@ -39,6 +39,15 @@ function load(channel: string, target?: string): Configuration {
   }
 }
 
+// ATLARA: the Windows installer's publisher (Apps & Features) and the default copyright come from `author`.
+test("Atlara Code is published by Atlara, not OpenCode", () => {
+  const config = load("prod")
+  expect(config.extraMetadata?.author).toEqual({ name: "Atlara", email: "support@atlara.ai" })
+  expect(config.extraMetadata?.homepage).toBe("https://atlara.ai")
+  // The release version and desktop name still come through.
+  expect(config.extraMetadata?.desktopName).toBe("ai.atlara.code.desktop")
+})
+
 function trimFilter(dir: string, config: Configuration) {
   const patterns = Array.isArray(config.files) ? config.files.flatMap((value) => (value ? [String(value)] : [])) : []
 
