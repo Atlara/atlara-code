@@ -223,7 +223,11 @@ The background service outlives the app and the next launch adopts it, keeping t
 started with. So the app saves a fingerprint of those settings (profile contents, offline switches,
 Atlara's model, CLI version) in its user-data folder and, when they differ at launch, stops the
 running service so a fresh one starts with the current settings
-(`restartIfSettingsChanged` in `src/main/service/background-service.ts`).
+(`restartIfSettingsChanged` in `src/main/service/background-service.ts`). The same stamp records a
+SHA-256 of the Atlara Cloud key the service got (`src/main/lifecycle/atlara-service-stamp.ts`): the
+Atlara app's App Bridge opens Atlara Code with the account's key in `ATLARA_API_KEY` for that launch
+only, so a launch with a key the service lacks restarts it, and a later launch without one (Start
+menu, Dock) keeps a running service that has it. A key saved in Atlara Code itself still comes first.
 
 At start the app checks that Atlara is answering (`src/main/lifecycle/atlara-needed.ts`). If not, it
 offers **Open Atlara** (installed) or **Download Atlara** (not installed), or **Continue without

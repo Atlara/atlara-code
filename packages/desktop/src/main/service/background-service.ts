@@ -12,6 +12,13 @@ import { DesktopCli } from "./desktop-cli"
 import { SidecarCredentials } from "./sidecar-credentials"
 import { takeSidecarProbe } from "./sidecar-probe"
 import { atlaraServiceFile, atlaraServiceSettings, atlaraServiceSettingsFile } from "../lifecycle/atlara-local"
+import {
+  CLOUD_KEY_ENV,
+  cloudKeyFingerprint,
+  formatStamp,
+  parseStamp,
+  serviceDecision,
+} from "../lifecycle/atlara-service-stamp"
 
 export * as BackgroundService from "./background-service"
 
@@ -125,7 +132,8 @@ const prepare = Effect.fn("BackgroundService.prepare")(function* (mode: Backgrou
       : atlaraServiceFile() // ATLARA: the bundled CLI's channel is "atlara"
 
   // ATLARA: the service outlives the app and is adopted on the next launch, keeping the settings it was
-  // started with. When the profile, offline switches or Atlara's model changed since, stop it first.
+  // started with. When the profile, offline switches, Atlara's model or the Atlara Cloud key changed since,
+  // stop it first.
   const restarted = reuse || isolated ? false : yield* restartIfSettingsChanged(client, file, cli.version)
 
   return { cli, client, file, isolated, version, restarted }
@@ -179,12 +187,21 @@ const restartIfSettingsChanged = Effect.fn("BackgroundService.restartIfSettingsC
 ) {
   const fs = yield* FileSystem.FileSystem
   const stamp = atlaraServiceSettingsFile()
-  const current = atlaraServiceSettings(cliVersion)
-  const previous = yield* fs.readFileString(stamp).pipe(Effect.orElseSucceed(() => ""))
-  if (previous.trim() === current) return false
+  // The settings and the Atlara Cloud key the service is started with (atlara-service-stamp.ts).
+  const current = {
+    settings: atlaraServiceSettings(cliVersion),
+    cloudKey: cloudKeyFingerprint(process.env[CLOUD_KEY_ENV]),
+  }
+  const decision = serviceDecision(
+    parseStamp(yield* fs.readFileString(stamp).pipe(Effect.orElseSucceed(() => ""))),
+    current,
+  )
+  if (decision === "keep") return false
   const running = yield* Effect.promise(() => client.Service.discover({ file }).catch(() => undefined))
+  // A running service keeps the key it was given; the stamp still describes it.
+  if (decision === "keep-if-running" && running) return false
   if (running) {
-    yield* Effect.logInfo("Atlara settings changed; restarting the background service")
+    yield* Effect.logInfo("Atlara settings or Atlara Cloud key changed; restarting the background service")
     const stopped = yield* Effect.tryPromise(() => client.Service.stop({ file })).pipe(
       Effect.as(true),
       Effect.catch((error) =>
@@ -195,7 +212,7 @@ const restartIfSettingsChanged = Effect.fn("BackgroundService.restartIfSettingsC
     if (!stopped) return false
   }
   yield* fs
-    .writeFileString(stamp, current)
+    .writeFileString(stamp, formatStamp(current))
     .pipe(Effect.catch((error) => Effect.logWarning("failed to save the service settings", { error })))
   return running !== undefined
 })
