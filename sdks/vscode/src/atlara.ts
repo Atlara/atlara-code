@@ -120,7 +120,8 @@ export async function chooseLocalModel(configured: string | undefined): Promise<
     installed.set(comparable(model.id), { id: model.id, tools: undefined, size: 0 })
   }
   const all = [...installed.values()]
-  const isInstalled = (id: string) => all.length === 0 || installed.has(comparable(id))
+  // Atlara answered /v1/models, so the list is known: an empty one means nothing is installed.
+  const isInstalled = (id: string) => installed.has(comparable(id))
 
   let model: string | undefined
   let chosenBy: LocalChoice["chosenBy"]
