@@ -291,8 +291,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release.outputs.tag }}
+          VERSION: ${{ inputs.version }}
+          MAC_SIGNED: ${{ inputs.mac_signed }}
         run: |
-          for file in atlara-code-desktop-win-x64.exe latest.yml atlara-code-desktop-mac-arm64.zip latest-mac.yml; do
+          files="atlara-code-desktop-win-x64.exe latest.yml atlara-code-desktop-mac-arm64.zip"
+          # An unsigned Mac build has no update feed (release-mac.yml), so Macs are not offered it.
+          [ "$MAC_SIGNED" = true ] && files="$files latest-mac.yml"
+          for file in $files; do
             gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "$file" || { echo "::error::$file is not attached"; exit 1; }
           done
+          # Never move "latest" backwards, e.g. when an older release's failed build is re-run after a newer one shipped.
+          current="$(gh release view --json tagName --jq .tagName 2>/dev/null | sed 's/^v//')"
+          if [ -n "$current" ] && [ "$current" != "$VERSION" ] && [ "$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -n 1)" = "$current" ]; then
+            echo "::warning::$current is already the latest release; $VERSION stays a pre-release."
+            exit 0
+          fi
           gh release edit "$TAG" --prerelease=false --latest

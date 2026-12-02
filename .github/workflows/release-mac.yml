@@ -135,7 +135,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
           VERSION: ${{ inputs.version }}
+          SIGNED: ${{ inputs.signed }}
         # latest-mac.yml is the update feed installed apps read (script/update-feed.ts); macOS updates from the zip.
+        # Only a signed build gets one: macOS refuses to install an update whose signature does not match the app's.
         run: |
-          bun packages/desktop/script/update-feed.ts "$VERSION" "$RUNNER_TEMP/mac-release/atlara-code-desktop-mac-arm64.zip" "$RUNNER_TEMP/mac-release/latest-mac.yml"
-          gh release upload "$TAG" "$RUNNER_TEMP"/mac-release/atlara-code-desktop-mac-* "$RUNNER_TEMP/mac-release/latest-mac.yml" --clobber
+          feed=()
+          if [ "$SIGNED" = true ]; then
+            bun packages/desktop/script/update-feed.ts "$VERSION" "$RUNNER_TEMP/mac-release/atlara-code-desktop-mac-arm64.zip" "$RUNNER_TEMP/mac-release/latest-mac.yml"
+            feed=("$RUNNER_TEMP/mac-release/latest-mac.yml")
+          fi
+          gh release upload "$TAG" "$RUNNER_TEMP"/mac-release/atlara-code-desktop-mac-* "${feed[@]}" --clobber
