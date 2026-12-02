@@ -447,7 +447,11 @@ export const layer = Layer.effect(
      * response finished: a reply that streamed for minutes left its cache warm when it ended.
      */
     const cacheExpired = Effect.fnUntraced(function* (context: SessionContext.Loaded) {
-      const latest = context.messages.findLast((message) => hasMeasuredPrompt(message, context.model.ref))
+      // The latest reply from this provider, measured or not: a reply without usage still used the cache.
+      const latest = context.messages.findLast(
+        (message) =>
+          message.type === "assistant" && message.model.providerID === context.model.ref.providerID && !message.error,
+      )
       if (latest?.type !== "assistant") return false
       const used = latest.time.completed ?? latest.time.created
       const age = (yield* Clock.currentTimeMillis) - DateTime.toEpochMillis(used)
