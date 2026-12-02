@@ -33,6 +33,7 @@ import { AtlaraModelGuardPlugin } from "./atlara-model-guard.js" // ATLARA
 import { AtlaraContextGuardPlugin } from "./atlara-context-guard.js" // ATLARA
 import { AtlaraCloudPlugin } from "./atlara-cloud.js" // ATLARA
 import { AtlaraModelSuggestPlugin } from "./atlara-model-suggest.js" // ATLARA
+import { AtlaraLocalExplorePlugin } from "./atlara-local-explore.js" // ATLARA
 import { ConfigLocationWatcherPlugin } from "../config/plugin/location-watcher.js"
 import { ConfigMcpPlugin } from "../config/plugin/mcp.js"
 import { ConfigProviderPlugin } from "../config/plugin/provider.js"
@@ -314,6 +315,7 @@ const post = [
   AtlaraModelGuardPlugin.Plugin, // ATLARA: clear message when a model was removed in Atlara
   AtlaraContextGuardPlugin.Plugin, // ATLARA: real windows for local models, and a heads-up as they fill
   AtlaraLocalToolsPlugin.Plugin, // ATLARA: sub-agents for cloud models only
+  AtlaraLocalExplorePlugin.Plugin, // ATLARA: the Explore helper runs on this computer's coding model
   AtlaraTitlesPlugin.Plugin, // ATLARA: session names for local and cloud models
   AtlaraCloudPlugin.Plugin, // ATLARA: Atlara Cloud, connected with an Atlara API key
   AtlaraModelSuggestPlugin.Plugin, // ATLARA: a cheaper good-enough model, offered at the start of a session

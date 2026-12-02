@@ -26,7 +26,7 @@ jobs:
         run: bun run typecheck
       - name: Test
         working-directory: packages/core
-        run: bun run test test/session-compaction.test.ts test/atlara-cloud.test.ts test/atlara-model-suggest.test.ts
+        run: bun run test test/session-compaction.test.ts test/atlara-cloud.test.ts test/atlara-model-suggest.test.ts test/atlara-local-explore.test.ts
       - name: Desktop update feed
         working-directory: packages/desktop
         run: bun test script/update-feed.test.ts electron-builder.config.test.ts
