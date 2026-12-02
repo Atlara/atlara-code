@@ -234,6 +234,9 @@ const getBase = (appId: string): Configuration => {
   }
 }
 
+/** ATLARA: where Atlara Code looks for updates: the files attached to its latest GitHub release. */
+export const ATLARA_UPDATE_FEED = "https://github.com/Atlara/atlara-code/releases/latest/download/"
+
 export function getConfig() {
   const channel = resolveChannel()
   const appId = APP_IDS[channel]
@@ -278,13 +281,19 @@ export function getConfig() {
     }
 
     case "prod": {
-      // ATLARA: the prod channel is Atlara Code. No `publish`: without an update feed electron-builder
-      // writes no app-update.yml, so the updater stays off (updates come with the Atlara app instead).
+      // ATLARA: the prod channel is Atlara Code. It updates itself from Atlara Code's latest GitHub release:
+      // the release workflow attaches latest.yml (Windows) and latest-mac.yml (Mac) next to the installers
+      // (atlara/release/update-feed.ts), and GitHub's /releases/latest/download/ serves the newest one.
       // The local profile (../../atlara/opencode.local.json) ships as resources/atlara/.
       return {
         ...base,
         appId,
         productName: "Atlara Code",
+        publish: {
+          provider: "generic",
+          url: ATLARA_UPDATE_FEED,
+          channel: "latest",
+        },
         artifactName: "atlara-code-desktop-${os}-${arch}.${ext}",
         protocols: { name: "Atlara Code", schemes: ["atlara-code"] },
         extraResources: [

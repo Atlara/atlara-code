@@ -6,6 +6,7 @@ import { usePlugin, type DialogHandle, type SetupContext } from "@opencode/plugi
 import type definition from "./index"
 
 const CHANGELOG_URL = "https://opencode.ai/changelog.json"
+const ATLARA_NO_CHANGELOG = true
 
 export type Highlight = {
   title: string
@@ -57,6 +58,10 @@ export async function loadWhatsNewHighlights(input: {
   readonly current: string
   readonly signal: AbortSignal
 }): Promise<readonly Highlight[]> {
+  // ATLARA: OpenCode's changelog describes OpenCode's releases, not Atlara Code's, and its version numbers are
+  // not ours (an unknown version showed the latest OpenCode highlights). Atlara Code has no changelog feed yet,
+  // so an update shows no What's New dialog.
+  if (ATLARA_NO_CHANGELOG) return []
   const response = await fetch(CHANGELOG_URL, { signal: input.signal, headers: { Accept: "application/json" } })
 
   if (!response.ok) throw new Error(`The changelog request failed with ${response.status}`)
