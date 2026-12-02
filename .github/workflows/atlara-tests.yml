@@ -21,6 +21,9 @@ jobs:
           bun-version: 1.4.4
       - name: Install
         run: bun install --frozen-lockfile
+      - name: Type check
+        working-directory: packages/core
+        run: bun run typecheck
       - name: Test
         working-directory: packages/core
-        run: bun run test test/session-compaction.test.ts test/atlara-cloud.test.ts
+        run: bun run test test/session-compaction.test.ts test/atlara-cloud.test.ts test/atlara-model-suggest.test.ts
