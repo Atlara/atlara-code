@@ -1487,17 +1487,18 @@ it.effect("a background summary starts a fixed lead before the threshold, not at
     requests = []
     const compaction = yield* SessionCompaction.Service
     const session = yield* insertSession(Session.ID.make("ses_precompute_lead"))
-    // A 1M window compacts at 850k, so a background summary starts 60k before that, at 790k.
+    // A live session on a 1M window compacts at 300k (twice the 150k target), so a background summary starts 60k
+    // before that, at 240k.
     const large = (messages: readonly SessionMessage.Info[]) => ({
       ...loaded(session, messages),
       model: { ...resolved, limit: { context: 1_000_000, output: 128_000 } },
     })
     const early = [textUser("First question"), measured("First answer", 100_000), textUser("Second question")]
-    const before = [...early, measured("Second answer", 760_000)]
-    const within = [...before, textUser("Third question"), measured("Third answer", 800_000)]
-    const due = [...within, textUser("Fourth question"), measured("Fourth answer", 860_000)]
+    const before = [...early, measured("Second answer", 200_000)]
+    const within = [...before, textUser("Third question"), measured("Third answer", 260_000)]
+    const due = [...within, textUser("Fourth question"), measured("Fourth answer", 310_000)]
 
-    // 760k is past 85% of the threshold, but still more than the lead away from it.
+    // 200k is past 60% of the threshold, but still more than the lead away from it.
     yield* compaction.precompute(Effect.succeed(large(before)))
     yield* compaction.precompute(Effect.succeed(large(within)))
     expect(yield* compaction.compact({ reason: "auto", context: large(due) })).toEqual({ status: "completed" })
@@ -1506,6 +1507,45 @@ it.effect("a background summary starts a fixed lead before the threshold, not at
     const summarized = JSON.stringify(requests[0].messages)
     expect(summarized).toContain("Third question")
     expect(summarized).not.toContain("Third answer")
+  }),
+)
+
+it.effect("auto compaction aims at half the window or 150k, once the prompt cache has expired", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    let sessions = 0
+    const due = (tokens: number, context: number) =>
+      Effect.gen(function* () {
+        const session = yield* insertSession(Session.ID.make(`ses_target_${++sessions}`))
+        const messages = [textUser("Question"), measured("Answer", tokens)]
+        const outcome = yield* compaction.compact({
+          reason: "auto",
+          context: { ...loaded(session, messages), model: { ...resolved, limit: { context, output: 32_000 } } },
+        })
+        return outcome.status !== "skipped"
+      })
+
+    // While the cache is warm a live session grows to twice the target: 300k on a 1M window, the old 170k on 200k.
+    expect(yield* due(290_000, 1_000_000)).toBe(false)
+    expect(yield* due(310_000, 1_000_000)).toBe(true)
+    expect(yield* due(160_000, 200_000)).toBe(false)
+
+    // After a break longer than the cache lasts, it compacts at the target: 150k on 1M, half the window on 200k.
+    yield* TestClock.adjust("10 minutes")
+    expect(yield* due(140_000, 1_000_000)).toBe(false)
+    expect(yield* due(160_000, 1_000_000)).toBe(true)
+    expect(yield* due(95_000, 200_000)).toBe(false)
+    expect(yield* due(105_000, 200_000)).toBe(true)
+
+    // A buffer the user set keeps its own threshold, warm or cold.
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        yield* compaction.transform((editor) => editor.configure({ buffer: "15%" }))
+        expect(yield* due(800_000, 1_000_000)).toBe(false)
+        expect(yield* due(860_000, 1_000_000)).toBe(true)
+      }),
+    )
   }),
 )
 
