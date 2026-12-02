@@ -294,6 +294,15 @@ export function getConfig() {
           url: ATLARA_UPDATE_FEED,
           channel: "latest",
         },
+        // ATLARA: electron-builder takes the publisher (Windows Apps & Features and file properties, the
+        // default copyright, the Linux package maintainer) from package.json `author`, which is still
+        // OpenCode's. Override it here, not in package.json: the package name/metadata also decide the
+        // shared install folder, which must not move.
+        extraMetadata: {
+          ...base.extraMetadata,
+          author: { name: "Atlara", email: "support@atlara.ai" },
+          homepage: "https://atlara.ai",
+        },
         artifactName: "atlara-code-desktop-${os}-${arch}.${ext}",
         protocols: { name: "Atlara Code", schemes: ["atlara-code"] },
         extraResources: [
