@@ -30,3 +30,19 @@ test("decodes as a provider with auto first, a fixed Atlara address and the env 
   expect(snapshot.models.map((model) => String(model.id))).toEqual(["auto", "Claude-Sonnet-5.5", "Qwen3.5-9B"])
   expect(JSON.stringify(snapshot)).toContain("https://api.atlara.ai/v1")
 })
+
+test("prices cached prompt tokens from the catalogue's cache discount", async () => {
+  const entry: Cloud.CatalogueModel = {
+    model_id: "moonshotai/kimi-k3.1-pro",
+    capabilities: ["chat", "tool_use"],
+    price_in_hosted: 2.08,
+    price_out_hosted: 10.4,
+    cache_pricing: { deepinfra: { read_multiplier: 0.1 }, openrouter: { read_multiplier: 0.25 } },
+  }
+  const text = JSON.stringify(Cloud.rawProvider(Cloud.catalogueModels([entry, catalogue[1]])))
+  const [snapshot] = await Effect.runPromise(ModelsDev.decodeSnapshot(text))
+  const kimi = snapshot.models.find((model) => String(model.id) === "moonshotai/kimi-k3.1-pro")!
+  expect(Number(kimi.cost[0].cache.read)).toBeCloseTo(0.52)
+  const qwen = snapshot.models.find((model) => String(model.id) === "Qwen3.5-9B")!
+  expect(Number(qwen.cost[0].cache.read)).toBe(0)
+})

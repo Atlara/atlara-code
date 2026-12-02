@@ -27,6 +27,20 @@ export type CatalogueModel = {
   readonly price_out?: number
   readonly price_in_hosted?: number
   readonly price_out_hosted?: number
+  /** Per serving provider: cached prompt tokens bill at input price x read_multiplier. */
+  readonly cache_pricing?: Readonly<Record<string, { readonly read_multiplier?: number }>>
+}
+
+/**
+ * The cache-read price per million tokens, or undefined when the catalogue gives none. A model can be served
+ * by several providers with different cache discounts; the largest multiplier is used so the estimate never
+ * shows less than Atlara bills. It is only a fallback: Atlara's responses report what was billed (usage.cost).
+ */
+export function cacheReadPrice(input: number, entry: CatalogueModel) {
+  const multipliers = Object.values(entry.cache_pricing ?? {})
+    .map((route) => route?.read_multiplier)
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0 && value <= 1)
+  return multipliers.length === 0 ? undefined : input * Math.max(...multipliers)
 }
 
 const api = { "chat-completions": { base_url: BASE_URL, sdk: SDK } }
@@ -53,6 +67,7 @@ export function catalogueModels(entries: ReadonlyArray<CatalogueModel>) {
     const context = entry.context_window && entry.context_window > 0 ? entry.context_window : 128_000
     const input = entry.price_in_hosted ?? entry.price_in
     const output = entry.price_out_hosted ?? entry.price_out
+    const cacheRead = input === undefined ? undefined : cacheReadPrice(input, entry)
     return [
       {
         id,
@@ -70,7 +85,14 @@ export function catalogueModels(entries: ReadonlyArray<CatalogueModel>) {
         },
         limit: { context, output: Math.min(32_000, context) },
         ...(input !== undefined && output !== undefined
-          ? { cost: { text: { input: { price: input }, output: { price: output } } } }
+          ? {
+              cost: {
+                text: {
+                  input: { price: input, ...(cacheRead !== undefined ? { cache: { read: cacheRead } } : {}) },
+                  output: { price: output },
+                },
+              },
+            }
           : {}),
         api,
       },
