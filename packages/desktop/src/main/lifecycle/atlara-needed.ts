@@ -2,8 +2,8 @@
 // the model for the device). At start, before the background service and the model choice, make sure
 // Atlara is answering; if not, say so plainly and offer the next step:
 //   - installed but not running: Open Atlara (start it and wait until it answers), or continue;
-//   - not installed: Download Atlara (atlara.ai/download), Use Atlara Cloud (cloud.atlara.ai, for an API key),
-//     or continue. After "continue" it is not asked again for a week (the new-session screen keeps a quiet tip).
+//   - not installed: Get the free app (atlara.ai/download), Use Atlara Cloud (cloud.atlara.ai, for an API key),
+//     or not now. After "Not now" it is not asked again for a week (the new-session screen keeps a quiet tip).
 // Continuing is always possible: other model providers can be connected without Atlara.
 
 import { spawn } from "node:child_process"
@@ -82,18 +82,31 @@ export const ensureAtlaraRunning = Effect.gen(function* () {
     dialog.showMessageBox({
       type: "info",
       title: "Atlara Code",
-      message: app ? "Atlara is not running" : "Atlara Code works with the Atlara app",
+      message: app ? "Open Atlara to use models on your computer" : "Choose where your AI runs",
       detail: app
-        ? "Atlara Code runs AI models on this computer through the Atlara app, which picks and tunes the model for your device. Open Atlara to use them."
-        : "Atlara Code runs AI models on this computer through the free Atlara app, which picks and tunes the model for your device. Install Atlara for the best results. Or use Atlara Cloud: create an API key at cloud.atlara.ai and add it under Settings, Providers, Atlara Cloud.",
-      buttons: app ? ["Open Atlara", "Continue without Atlara"] : ["Download Atlara", "Use Atlara Cloud", "Continue without Atlara"],
+        ? "Local models have no charge per request, work offline, and don't send your code to a cloud model."
+        : [
+            "On your computer, with the free Atlara app",
+            "• No charge per request, and it works offline",
+            "• Your code and prompts aren't sent to a cloud model",
+            "• Atlara picks and tunes a coding model for your machine",
+            "",
+            "In Atlara Cloud, with an API key",
+            "• Larger models for harder tasks, or if your computer is modest",
+            '• "Auto" picks a model for each request',
+            "• Pay for what you use",
+            "",
+            "You can use both, or connect another provider.",
+            "After choosing Cloud, add your key under Settings, Providers, Atlara Cloud.",
+          ].join("\n"),
+      buttons: app ? ["Open Atlara", "Continue without local models"] : ["Get the free app", "Use Atlara Cloud", "Not now"],
       defaultId: 0,
       cancelId: app ? 1 : 2,
       noLink: true,
     }),
   )
   if (!app && choice.response === 1) {
-    // A path was chosen: like "continue", not asked again for a week (the new-session tip still offers both).
+    // A path was chosen: like "Not now", not asked again for a week (the new-session tip still offers both).
     writeContinuedAt(Date.now())
     yield* Effect.promise(() => shell.openExternal(CLOUD_URL)).pipe(Effect.catch(() => Effect.void))
     return
