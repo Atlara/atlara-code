@@ -85,7 +85,6 @@ jobs:
           PRE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.pre_release }}
         run: |
           flag=""; [ "$PRE_RELEASE" = true ] && flag="--pre-release"
-          ls -la images; node -e "require('fs').promises.stat(process.cwd()+'/images/icon.png').then(s=>console.log('stat ok',s.size),e=>console.log('stat err',e))"
           npx vsce package --no-dependencies $flag -o atlara-code.vsix
 
       - uses: actions/upload-artifact@v4
