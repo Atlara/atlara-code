@@ -1515,10 +1515,11 @@ it.effect("auto compaction aims at half the window or 150k, once the prompt cach
     requests = []
     const compaction = yield* SessionCompaction.Service
     let sessions = 0
-    const due = (tokens: number, context: number) =>
+    const due = (tokens: number, context: number, finished = 0) =>
       Effect.gen(function* () {
         const session = yield* insertSession(Session.ID.make(`ses_target_${++sessions}`))
-        const messages = [textUser("Question"), measured("Answer", tokens)]
+        const answer = measured("Answer", tokens)
+        const messages = [textUser("Question"), { ...answer, time: { ...answer.time, completed: DateTime.makeUnsafe(finished) } }]
         const outcome = yield* compaction.compact({
           reason: "auto",
           context: { ...loaded(session, messages), model: { ...resolved, limit: { context, output: 32_000 } } },
@@ -1537,6 +1538,8 @@ it.effect("auto compaction aims at half the window or 150k, once the prompt cach
     expect(yield* due(160_000, 1_000_000)).toBe(true)
     expect(yield* due(95_000, 200_000)).toBe(false)
     expect(yield* due(105_000, 200_000)).toBe(true)
+    // A reply that streamed for the whole break and just finished still has a warm cache.
+    expect(yield* due(160_000, 1_000_000, 10 * 60_000)).toBe(false)
 
     // A buffer the user set keeps its own threshold, warm or cold.
     yield* Effect.scoped(
@@ -1544,6 +1547,13 @@ it.effect("auto compaction aims at half the window or 150k, once the prompt cach
         yield* compaction.transform((editor) => editor.configure({ buffer: "15%" }))
         expect(yield* due(800_000, 1_000_000)).toBe(false)
         expect(yield* due(860_000, 1_000_000)).toBe(true)
+      }),
+    )
+    // A buffer that leaves a window no room is ignored there, so the target applies.
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        yield* compaction.transform((editor) => editor.configure({ buffer: 250_000 }))
+        expect(yield* due(105_000, 200_000)).toBe(true)
       }),
     )
   }),

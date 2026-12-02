@@ -442,11 +442,15 @@ export const layer = Layer.effect(
       return { ...exit.value, metadata: { keepID: held.keepID, ...exit.value.metadata } }
     })
 
-    /** Whether the latest response's prompt cache has expired, so compacting now costs no cache. */
+    /**
+     * Whether the latest response's prompt cache has expired, so compacting now costs no cache. Measured from when the
+     * response finished: a reply that streamed for minutes left its cache warm when it ended.
+     */
     const cacheExpired = Effect.fnUntraced(function* (context: SessionContext.Loaded) {
       const latest = context.messages.findLast((message) => hasMeasuredPrompt(message, context.model.ref))
       if (latest?.type !== "assistant") return false
-      const age = (yield* Clock.currentTimeMillis) - DateTime.toEpochMillis(latest.time.created)
+      const used = latest.time.completed ?? latest.time.created
+      const age = (yield* Clock.currentTimeMillis) - DateTime.toEpochMillis(used)
       return age >= cacheLifetime(context.model.cache?.ttl)
     })
 
@@ -1175,19 +1179,25 @@ const calculateCeiling = (limit: SessionContext.Loaded["model"]["limit"], buffer
   // With no window at all, only a provider rejection can limit the request.
   const window = inputWindow(limit)
   if (window <= 0) return Number.POSITIVE_INFINITY
-  const tokens = typeof buffer === "string" ? Math.round((window * Number.parseFloat(buffer)) / 100) : buffer
-  // A buffer that leaves no room, such as one set for a larger model, is ignored.
-  if (tokens !== undefined && tokens < window) return window - tokens
+  const tokens = bufferTokens(window, buffer)
+  if (tokens !== undefined) return window - tokens
   return window - Math.max(Math.floor(window * RESERVE_SHARE), window >= 2 * RESERVE_MIN ? RESERVE_MIN : 0)
+}
+
+/** The user's buffer in tokens, or undefined when unset or when it leaves no room, such as one set for a larger model. */
+const bufferTokens = (window: number, buffer: Settings["buffer"]) => {
+  const tokens = typeof buffer === "string" ? Math.round((window * Number.parseFloat(buffer)) / 100) : buffer
+  return tokens !== undefined && tokens < window ? tokens : undefined
 }
 
 /**
  * ATLARA: when automatic compaction is due. `target` applies once the prompt cache has expired; `active` while it is
- * still warm. A `buffer` the user set keeps its own ceiling for both, as before.
+ * still warm. A `buffer` the user set keeps its own ceiling for both, as before, unless it is ignored for this window.
  */
 const thresholds = (limit: SessionContext.Loaded["model"]["limit"], buffer: Settings["buffer"]) => {
   const ceiling = calculateCeiling(limit, buffer)
-  if (!Number.isFinite(ceiling) || buffer !== undefined) return { target: ceiling, active: ceiling }
+  if (!Number.isFinite(ceiling) || bufferTokens(inputWindow(limit), buffer) !== undefined)
+    return { target: ceiling, active: ceiling }
   const target = Math.min(ceiling, Math.floor(inputWindow(limit) * TARGET_SHARE), TARGET_MAX)
   return { target, active: Math.min(ceiling, target * ACTIVE_FACTOR) }
 }
