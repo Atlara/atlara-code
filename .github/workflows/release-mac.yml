@@ -134,4 +134,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
-        run: gh release upload "$TAG" "$RUNNER_TEMP"/mac-release/atlara-code-desktop-mac-* --clobber
+          VERSION: ${{ inputs.version }}
+        # latest-mac.yml is the update feed installed apps read (script/update-feed.ts); macOS updates from the zip.
+        run: |
+          bun packages/desktop/script/update-feed.ts "$VERSION" "$RUNNER_TEMP/mac-release/atlara-code-desktop-mac-arm64.zip" "$RUNNER_TEMP/mac-release/latest-mac.yml"
+          gh release upload "$TAG" "$RUNNER_TEMP"/mac-release/atlara-code-desktop-mac-* "$RUNNER_TEMP/mac-release/latest-mac.yml" --clobber

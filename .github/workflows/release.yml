@@ -83,10 +83,10 @@ jobs:
             echo 'SHA-256 of the Windows installer: `PENDING`'
             if [ -n "$NOTES" ]; then echo; echo "New in $VERSION: $NOTES"; fi
           } > notes.md
-          # A version with a suffix (0.1.0-beta.18) is a pre-release for testers; a plain one (0.1.0) is the latest
-          # release, which the website's /releases/latest/download/... links follow.
-          flag=--prerelease; [ "$PRERELEASE" = true ] || flag=--latest
-          gh release create "$TAG" --target "$SHA" $flag --title "Atlara Code $VERSION" --notes-file notes.md
+          # Created as a pre-release with no files yet. A plain version (0.1.0) becomes the latest release only once
+          # its installers and update feeds are attached (the "publish" job): the website's /releases/latest/download/
+          # links and every installed app's update check follow the latest release, and an empty one answered 404.
+          gh release create "$TAG" --target "$SHA" --prerelease --title "Atlara Code $VERSION" --notes-file notes.md
 
   windows:
     name: Windows installer
@@ -242,7 +242,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release.outputs.tag }}
-        run: gh release upload "$TAG" packages/desktop/dist/atlara-code-desktop-win-x64.exe --clobber
+          VERSION: ${{ inputs.version }}
+        # latest.yml is the update feed installed apps read (script/update-feed.ts): the signed installer's checksum.
+        run: |
+          bun packages/desktop/script/update-feed.ts "$VERSION" packages/desktop/dist/atlara-code-desktop-win-x64.exe packages/desktop/dist/latest.yml
+          gh release upload "$TAG" packages/desktop/dist/atlara-code-desktop-win-x64.exe packages/desktop/dist/latest.yml --clobber
 
   mac:
     name: Mac app
@@ -273,3 +277,22 @@ jobs:
             printf '\nSHA-256 of the Windows installer: `%s`\n' "$SHA256" >> notes.md
           fi
           gh release edit "$TAG" --notes-file notes.md
+
+  publish:
+    name: Make it the latest release
+    # Only a plain version (0.1.0); a beta (0.1.0-beta.18) stays a pre-release for testers. Runs once both installers
+    # and both update feeds are attached; if the Mac build fails, re-running it re-runs this too.
+    if: ${{ !contains(inputs.version, '-') }}
+    needs: [release, windows, mac, checksum]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mark the release latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          for file in atlara-code-desktop-win-x64.exe latest.yml atlara-code-desktop-mac-arm64.zip latest-mac.yml; do
+            gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "$file" || { echo "::error::$file is not attached"; exit 1; }
+          done
+          gh release edit "$TAG" --prerelease=false --latest
