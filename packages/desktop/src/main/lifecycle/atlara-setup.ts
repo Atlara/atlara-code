@@ -2,6 +2,7 @@
 
 import { mkdirSync } from "node:fs"
 import path from "node:path"
+import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { app } from "electron"
 import { Effect } from "effect"
 import { chooseModel, installedModels } from "./atlara-local"
@@ -28,7 +29,7 @@ const agentModels = Effect.tryPromise(async () => {
 
 export const atlaraSetupInfo = Effect.gen(function* () {
   const show = !atlaraSetupDone() && !claim.taken
-  const cloudKeyProvided = Boolean(process.env.ATLARA_API_KEY?.trim())
+  const cloudKeyProvided = Boolean(DeviceCredential.key())
   const appInstalled = installedAtlara() !== undefined
   if (!show) return { show, appInstalled, appRunning: false, cloudKeyProvided, model: null, window: null }
   claim.taken = true

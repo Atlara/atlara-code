@@ -8,6 +8,7 @@ export * as AtlaraCloudPlugin from "./atlara-cloud.js"
 
 import { define } from "@opencode/plugin/effect/plugin"
 import { Integration } from "@opencode/schema/integration"
+import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { Effect, Stream } from "effect"
 import { ModelsDev } from "../models-dev.js"
 
@@ -127,7 +128,7 @@ export const Plugin = define({
     const state: { snapshot: ModelsDev.Snapshot | undefined; loaded: boolean } = { snapshot: undefined, loaded: false }
 
     const connected = Effect.gen(function* () {
-      if (process.env[ENV_KEY]?.trim()) return true
+      if (DeviceCredential.key()) return true
       return (yield* ctx.integration.connection.active(PROVIDER_ID)) !== undefined
     })
 

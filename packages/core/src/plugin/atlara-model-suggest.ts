@@ -16,10 +16,11 @@ export * as AtlaraModelSuggestPlugin from "./atlara-model-suggest.js"
 import { define } from "@opencode/plugin/effect/plugin"
 import { Model } from "@opencode/schema/model"
 import type { Session } from "@opencode/schema/session"
+import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { Effect, FiberMap } from "effect"
 import { Form } from "../form.js"
 import { Provider } from "../provider.js"
-import { BASE_URL, ENV_KEY, PROVIDER_ID } from "./atlara-cloud.js"
+import { BASE_URL, PROVIDER_ID } from "./atlara-cloud.js"
 import { remember } from "./atlara-titles.js"
 
 const ADVICE_URL = `${BASE_URL}/model-advice`
@@ -103,7 +104,7 @@ export const Plugin = define({
     const pending = yield* FiberMap.make<string>()
 
     const apiKey = Effect.gen(function* () {
-      const env = process.env[ENV_KEY]?.trim()
+      const env = DeviceCredential.key()
       if (env) return env
       const connection = yield* ctx.integration.connection.active(PROVIDER_ID)
       if (!connection) return undefined

@@ -1,5 +1,6 @@
 import { app } from "electron"
 import type { Endpoint } from "@opencode/client/service"
+import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect"
 import { SidecarChanged } from "../../shared/ipc-rpc/events"
 import { CHANNEL } from "../constants"
@@ -12,13 +13,7 @@ import { DesktopCli } from "./desktop-cli"
 import { SidecarCredentials } from "./sidecar-credentials"
 import { takeSidecarProbe } from "./sidecar-probe"
 import { atlaraServiceFile, atlaraServiceSettings, atlaraServiceSettingsFile } from "../lifecycle/atlara-local"
-import {
-  CLOUD_KEY_ENV,
-  cloudKeyFingerprint,
-  formatStamp,
-  parseStamp,
-  serviceDecision,
-} from "../lifecycle/atlara-service-stamp"
+import { cloudKeyFingerprint, formatStamp, parseStamp, serviceDecision } from "../lifecycle/atlara-service-stamp"
 
 export * as BackgroundService from "./background-service"
 
@@ -72,6 +67,8 @@ const ensure = Effect.fn("BackgroundService.ensure")(function* (mode: Background
     setup.client.Service.ensure({
       file: setup.file,
       version,
+      // ATLARA: this process took the device credential out of its environment; the service needs it.
+      env: DeviceCredential.forServer(),
       // A fixed port makes a second contender fail to bind and back off; port 0 never collides, so two
       // services could boot against the same database.
       command: [
@@ -190,7 +187,7 @@ const restartIfSettingsChanged = Effect.fn("BackgroundService.restartIfSettingsC
   // The settings and the Atlara Cloud key the service is started with (atlara-service-stamp.ts).
   const current = {
     settings: atlaraServiceSettings(cliVersion),
-    cloudKey: cloudKeyFingerprint(process.env[CLOUD_KEY_ENV]),
+    cloudKey: cloudKeyFingerprint(DeviceCredential.key()),
   }
   const decision = serviceDecision(
     parseStamp(yield* fs.readFileString(stamp).pipe(Effect.orElseSucceed(() => ""))),

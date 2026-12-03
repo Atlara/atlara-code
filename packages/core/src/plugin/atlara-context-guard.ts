@@ -16,6 +16,7 @@ export * as AtlaraContextGuardPlugin from "./atlara-context-guard.js"
 import { define } from "@opencode/plugin/effect/plugin"
 import { Model } from "@opencode/schema/model"
 import type { Session } from "@opencode/schema/session"
+import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { Effect, FiberMap } from "effect"
 import { Form } from "../form.js"
 import { Provider } from "../provider.js"
@@ -173,7 +174,7 @@ export const Plugin = define({
     yield* learnWindows.pipe(Effect.forkScoped({ startImmediately: true }))
 
     const cloudConnected = Effect.gen(function* () {
-      if (process.env.ATLARA_API_KEY?.trim()) return true
+      if (DeviceCredential.key()) return true
       return (yield* ctx.integration.connection.active(CLOUD_PROVIDER_ID)) !== undefined
     }).pipe(Effect.orElseSucceed(() => false))
 

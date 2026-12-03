@@ -1,3 +1,4 @@
+import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { dlopen } from "bun:ffi"
 import { spawn } from "bun-pty"
 import type { Opts, Proc } from "./pty.js"
@@ -20,7 +21,8 @@ if (process.platform === "win32") {
 }
 
 function spawnPty(file: string, args: string[], opts: Opts): Proc {
-  const pty = spawn(file, args, opts)
+  // ATLARA: the Atlara app's device credential never reaches a terminal.
+  const pty = spawn(file, args, { ...opts, env: opts.env && DeviceCredential.forNative(opts.env) })
   return {
     pid: pty.pid,
     onData(listener) {

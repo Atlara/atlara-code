@@ -1,5 +1,6 @@
 // Imported first so its evaluation stamps the moment Electron handed control to this module.
 import { marks } from "./lifecycle/marks"
+import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { app } from "electron"
 import { acquireApplicationLock, configureApplication } from "./lifecycle/configure"
 import { startSidecarProbe } from "./service/sidecar-probe"
@@ -12,6 +13,8 @@ import { registerRendererScheme } from "./windows/scheme"
 // finished, and the first window should be on screen before the rest of the main process — a few
 // hundred milliseconds of module evaluation and layers — loads. Configuration and the scheme must
 // precede ready; the window is created the moment ready fires; everything else is imported after.
+// ATLARA: before this process or Electron starts anything (@opencode/util/atlara-device-credential).
+DeviceCredential.take()
 configureApplication()
 
 if (acquireApplicationLock()) {

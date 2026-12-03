@@ -1,6 +1,7 @@
 export * as SessionEnvironment from "./environment.js"
 
 import { Context, Effect, Layer } from "effect"
+import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
 import { SessionSchema } from "./schema.js"
 
@@ -21,7 +22,8 @@ const layer = Layer.sync(Service, () => {
     get: (sessionID) => Effect.sync(() => environments.get(sessionID)),
     set: (sessionID, variables) =>
       Effect.sync(() => {
-        environments.set(sessionID, { ...variables })
+        // ATLARA: a client forwards its own environment, which must not bring a device credential to commands.
+        environments.set(sessionID, DeviceCredential.without(variables))
       }),
     clear: (sessionID) =>
       Effect.sync(() => {
