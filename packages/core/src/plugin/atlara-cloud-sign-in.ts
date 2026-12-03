@@ -1,0 +1,158 @@
+export * as AtlaraCloudSignIn from "./atlara-cloud-sign-in.js"
+
+// ATLARA: "Connect in browser" for Atlara Cloud, so a developer does not have to create and paste an API key.
+// OAuth authorization code with PKCE and a loopback redirect: the developer presses Allow on cloud.atlara.ai,
+// the browser comes back to a port opened only for this attempt with a one-time code, and that code plus the
+// verifier buy a new API key of Atlara Code's own (listed, limited and revocable on the account's API Keys
+// page). The addresses are fixed: no project or config can point the sign-in elsewhere. The code, verifier and
+// key are never logged or put into a message.
+
+import { Credential } from "@opencode/schema/credential"
+import { Integration } from "@opencode/schema/integration"
+import { Deferred, Effect, Option, Schema } from "effect"
+import { createHash, randomBytes } from "node:crypto"
+import type { ServerResponse } from "node:http"
+import { hostname } from "node:os"
+
+export const METHOD_ID = Integration.MethodID.make("browser")
+export const METHOD = { id: METHOD_ID, type: "oauth" as const, label: "Connect in browser" }
+export const ENDPOINTS = {
+  page: "https://cloud.atlara.ai/connect/app",
+  token: "https://cloud.atlara.ai/agent/v1/app-connect/token",
+}
+const CLIENT_ID = "atlara-code"
+
+const Token = Schema.Struct({
+  api_key: Schema.String.check(Schema.isPattern(/^\S+$/)),
+  workspace: Schema.optional(Schema.String),
+})
+const Refusal = Schema.Struct({ error: Schema.Struct({ message: Schema.String }) })
+
+/** The workspace the key belongs to, as the connection's name. */
+export function label(credential: Credential.OAuth) {
+  const workspace = credential.metadata?.workspace
+  return typeof workspace === "string" && workspace ? workspace : undefined
+}
+
+export const authorize = (endpoints = ENDPOINTS) =>
+  Effect.gen(function* () {
+    const verifier = randomBytes(32).toString("base64url")
+    const state = randomBytes(32).toString("base64url")
+    const answer = yield* Deferred.make<{ code: string; response: ServerResponse }, Error>()
+    const { createServer } = yield* Effect.promise(() => import("node:http"))
+    const { once } = yield* Effect.promise(() => import("node:events"))
+    const server = createServer((request, response) => {
+      const url = new URL(request.url ?? "/", "http://127.0.0.1")
+      // Anything on this computer can reach the port: a request without this attempt's state is ignored, so it
+      // cannot end the wait.
+      if (request.method !== "GET" || url.pathname !== "/callback" || url.searchParams.get("state") !== state)
+        return void response.writeHead(404).end()
+      const code = url.searchParams.get("code")
+      if (!code) {
+        const reason =
+          url.searchParams.get("error") === "access_denied"
+            ? "You did not allow the connection."
+            : "Atlara Cloud sent no sign-in code."
+        // The page first: failing the attempt closes the port and its connections.
+        return void show(response, 400, "Not connected", "Go back to Atlara Code to try again.").then(() =>
+          Effect.runSync(Deferred.fail(answer, new Error(reason))),
+        )
+      }
+      if (!Effect.runSync(Deferred.succeed(answer, { code, response }))) response.writeHead(409).end()
+    })
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        server.close()
+        server.closeAllConnections()
+      }),
+    )
+    yield* Effect.tryPromise(() => once(server.listen(0, "127.0.0.1"), "listening"))
+    const address = server.address()
+    if (!address || typeof address === "string") return yield* Effect.fail(new Error("No port for the sign-in"))
+    const redirect = `http://127.0.0.1:${address.port}/callback`
+    return {
+      mode: "auto" as const,
+      url: `${endpoints.page}?${new URLSearchParams({
+        client_id: CLIENT_ID,
+        redirect_uri: redirect,
+        state,
+        code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+        code_challenge_method: "S256",
+        computer: hostname().slice(0, 40),
+      }).toString()}`,
+      instructions: "Press Allow in your browser. Atlara Code continues on its own.",
+      callback: Effect.gen(function* () {
+        const reply = yield* Deferred.await(answer)
+        return yield* exchange(endpoints.token, {
+          client_id: CLIENT_ID,
+          code: reply.code,
+          code_verifier: verifier,
+          redirect_uri: redirect,
+        }).pipe(
+          Effect.tap(() =>
+            Effect.promise(() => show(reply.response, 200, "Connected", "Go back to Atlara Code. You can close this.")),
+          ),
+          Effect.tapError(() =>
+            Effect.promise(() => show(reply.response, 400, "Not connected", "Go back to Atlara Code to see why.")),
+          ),
+          // Bun's server.closeAllConnections() leaves an unanswered callback response pending.
+          Effect.onInterrupt(() => Effect.sync(() => reply.response.destroy())),
+        )
+      }),
+    }
+  })
+
+function exchange(url: string, body: Record<string, string>) {
+  return Effect.gen(function* () {
+    const response = yield* Effect.tryPromise({
+      try: (signal) =>
+        fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          // A redirect would send the code and verifier somewhere else.
+          redirect: "error",
+          signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+        }),
+      catch: () => new Error("Couldn't reach Atlara Cloud to finish the sign-in."),
+    })
+    const payload: unknown = yield* Effect.promise(() => response.json().catch(() => undefined))
+    if (!response.ok) {
+      const refusal = Option.getOrUndefined(Schema.decodeUnknownOption(Refusal)(payload))
+      return yield* Effect.fail(new Error(refusal?.error.message ?? `Atlara Cloud sign-in failed (${response.status}).`))
+    }
+    const token = Option.getOrUndefined(Schema.decodeUnknownOption(Token)(payload))
+    if (!token) return yield* Effect.fail(new Error("Atlara Cloud sent an unexpected reply to the sign-in."))
+    // expires 0: the key has no end. It works until it is revoked, up to its monthly limit.
+    return Credential.OAuth.make({
+      type: "oauth",
+      methodID: METHOD_ID,
+      access: token.api_key,
+      refresh: "",
+      expires: 0,
+      ...(token.workspace ? { metadata: { workspace: token.workspace } } : {}),
+    })
+  })
+}
+
+// The page the browser is left on. Only fixed text: nothing from the address or the server's reply.
+function show(response: ServerResponse, status: number, title: string, text: string) {
+  return new Promise<void>((resolve) => {
+    // The tab may be gone already: the sign-in must not wait for it.
+    const giveUp = setTimeout(resolve, 2_000)
+    response
+      .writeHead(status, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
+        Connection: "close",
+      })
+      .end(
+        `<!doctype html><meta charset="utf-8"><title>Atlara Code</title><body style="font-family:system-ui,sans-serif;max-width:28rem;margin:20vh auto;padding:0 1rem;text-align:center"><h1>${title}</h1><p>${text}</p>`,
+        () => {
+          clearTimeout(giveUp)
+          resolve()
+        },
+      )
+  })
+}

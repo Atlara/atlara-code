@@ -1,15 +1,17 @@
 export * as AtlaraCloudPlugin from "./atlara-cloud.js"
 
 // ATLARA: "Atlara Cloud", the online half of Atlara in Atlara Code. Offline, models come from the Atlara
-// app on this computer ("Atlara (this computer)", the local profile). Online, a developer connects an
-// Atlara API key here, like any key-based provider, and picks any model in Atlara's catalogue, or "auto"
-// (Atlara picks per request). The address is fixed to Atlara's API: the key cannot be pointed anywhere
-// else. Nothing is fetched until a key is connected, so an offline developer makes no network calls.
+// app on this computer ("Atlara (this computer)", the local profile). Online, a developer connects in the
+// browser (atlara-cloud-sign-in.ts) or pastes an Atlara API key, like any key-based provider, and picks any
+// model in Atlara's catalogue, or "auto" (Atlara picks per request). The address is fixed to Atlara's API: the
+// key cannot be pointed anywhere else. Nothing is fetched until a key is connected, so an offline developer makes
+// no network calls.
 
 import { define } from "@opencode/plugin/effect/plugin"
 import { Integration } from "@opencode/schema/integration"
 import { Effect, Stream } from "effect"
 import { ModelsDev } from "../models-dev.js"
+import { AtlaraCloudSignIn } from "./atlara-cloud-sign-in.js"
 
 export const PROVIDER_ID = "atlara-cloud"
 export const BASE_URL = "https://api.atlara.ai/v1"
@@ -154,6 +156,12 @@ export const Plugin = define({
     yield* build()
     yield* ctx.integration.transform((integrations) => {
       integrations.update(integrationID, (integration) => (integration.name = "Atlara Cloud"))
+      integrations.method.update({
+        integrationID,
+        method: AtlaraCloudSignIn.METHOD,
+        authorize: () => AtlaraCloudSignIn.authorize(),
+        label: AtlaraCloudSignIn.label,
+      })
       integrations.method.update({ integrationID, method: { type: "key" } })
       integrations.method.update({ integrationID, method: { type: "env", names: [ENV_KEY] } })
     })

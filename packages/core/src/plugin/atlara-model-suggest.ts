@@ -108,6 +108,8 @@ export const Plugin = define({
       const connection = yield* ctx.integration.connection.active(PROVIDER_ID)
       if (!connection) return undefined
       const credential = yield* ctx.integration.connection.resolve(connection)
+      // A pasted key, or the one a browser sign-in brought back.
+      if (credential?.type === "oauth") return credential.access
       return credential?.type === "key" ? credential.key : undefined
     })
 

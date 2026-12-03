@@ -4,6 +4,7 @@ import { AtlaraSetupDialog, ServerConnection, useGlobal, useServers, useTabs } f
 import { useDialog } from "@opencode/ui/context/dialog"
 import { createEffect, untrack } from "solid-js"
 import type { ElectronAPI } from "../api-types"
+import { signInInBrowser } from "./atlara-sign-in"
 
 const CLOUD_PROVIDER = "atlara-cloud"
 
@@ -40,6 +41,9 @@ export function DesktopAtlaraSetup(props: { api: ElectronAPI; revealed: boolean 
           appInstalled={info.appInstalled}
           appRunning={info.appRunning}
           cloudConnected={cloudConnected}
+          connectBrowser={(signal) =>
+            signInInBrowser(ctx.sdk.api.integration.oauth, (url) => props.api.openExternal(url), signal)
+          }
           connectCloud={async (key) => {
             const checked = await props.api.checkAtlaraCloudKey(key)
             if (checked !== "ok") return checked
