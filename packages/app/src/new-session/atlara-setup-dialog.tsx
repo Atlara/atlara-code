@@ -147,6 +147,7 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                 classList={choice(!cloud())}
                 onClick={() => {
                   stopWaiting()
+                  setError(undefined)
                   setCloud(false)
                 }}
               >

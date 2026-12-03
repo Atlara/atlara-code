@@ -40,7 +40,7 @@ export const authorize = (endpoints = ENDPOINTS) =>
     const state = randomBytes(32).toString("base64url")
     const answer = yield* Deferred.make<{ code: string; response: ServerResponse }, Error>()
     const { createServer } = yield* Effect.promise(() => import("node:http"))
-    const { once } = yield* Effect.promise(() => import("node:events"))
+    const { EventEmitter } = yield* Effect.promise(() => import("node:events"))
     const server = createServer((request, response) => {
       const url = new URL(request.url ?? "/", "http://127.0.0.1")
       // Anything on this computer can reach the port: a request without this attempt's state is ignored, so it
@@ -66,7 +66,7 @@ export const authorize = (endpoints = ENDPOINTS) =>
         server.closeAllConnections()
       }),
     )
-    yield* Effect.tryPromise(() => once(server.listen(0, "127.0.0.1"), "listening"))
+    yield* Effect.tryPromise(() => EventEmitter.once(server.listen(0, "127.0.0.1"), "listening"))
     const address = server.address()
     if (!address || typeof address === "string") return yield* Effect.fail(new Error("No port for the sign-in"))
     const redirect = `http://127.0.0.1:${address.port}/callback`
