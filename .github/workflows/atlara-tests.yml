@@ -30,3 +30,12 @@ jobs:
       - name: Desktop update feed
         working-directory: packages/desktop
         run: bun test script/update-feed.test.ts electron-builder.config.test.ts
+
+      - name: Type check app and desktop
+        run: bun run --cwd packages/app typecheck && bun run --cwd packages/desktop typecheck
+      - name: First launch rules
+        working-directory: packages/app
+        run: bun test src/new-session/atlara-setup-rules.test.ts
+      - name: Desktop onboarding tests
+        working-directory: packages/desktop
+        run: bun test src/renderer/onboarding src/main/lifecycle

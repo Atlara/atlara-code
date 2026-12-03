@@ -21,6 +21,18 @@ export type ElectronAPI = {
   acknowledgeDeepLinks(attempt: number): void
   isFirstLaunchOnboardingPending(): Promise<boolean>
   finishFirstLaunchOnboarding(createDefaultProject: boolean): Promise<string | null>
+  // ATLARA: the two-step first launch.
+  getAtlaraSetup(): Promise<{
+    show: boolean
+    appInstalled: boolean
+    appRunning: boolean
+    cloudKeyProvided: boolean
+    model: string | null
+    window: number | null
+  }>
+  finishAtlaraSetup(): Promise<void>
+  checkAtlaraCloudKey(key: string): Promise<"ok" | "rejected" | "unreachable">
+  createAtlaraPracticeFolder(): Promise<string>
   checkAppExists(appName: string): Promise<boolean>
   resolveAppPath(appName: string): Promise<string | null>
   /** The namespaces the preload read before the page ran; `createDesktopStorage` serves each first read from it. */

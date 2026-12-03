@@ -26,6 +26,11 @@ export const api: ElectronAPI = {
   isFirstLaunchOnboardingPending: () => invoke("AppIsFirstLaunchOnboardingPending"),
   finishFirstLaunchOnboarding: (createDefaultProject) =>
     invoke("AppFinishFirstLaunchOnboarding", { createDefaultProject }),
+  // ATLARA: the two-step first launch.
+  getAtlaraSetup: () => invoke("AppGetAtlaraSetup"),
+  finishAtlaraSetup: () => invoke("AppFinishAtlaraSetup"),
+  checkAtlaraCloudKey: (key) => invoke("AppCheckAtlaraCloudKey", { key }),
+  createAtlaraPracticeFolder: () => invoke("AppCreateAtlaraPracticeFolder"),
   checkAppExists: (appName) => invoke("AppCheckAppExists", { appName }),
   resolveAppPath: (appName) => invoke("AppResolveAppPath", { appName }),
   getStorageSnapshot: () => window.electron.storageSnapshot,

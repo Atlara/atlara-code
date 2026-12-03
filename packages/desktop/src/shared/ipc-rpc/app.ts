@@ -25,6 +25,27 @@ export const AppFinishFirstLaunchOnboarding = Rpc.make("AppFinishFirstLaunchOnbo
   success: Schema.NullOr(Schema.String),
 })
 
+// ATLARA: the two-step first launch.
+export const AppGetAtlaraSetup = Rpc.make("AppGetAtlaraSetup", {
+  success: Schema.Struct({
+    show: Schema.Boolean,
+    appInstalled: Schema.Boolean,
+    appRunning: Schema.Boolean,
+    cloudKeyProvided: Schema.Boolean,
+    model: Schema.NullOr(Schema.String),
+    window: Schema.NullOr(Schema.Number),
+  }),
+})
+
+export const AppFinishAtlaraSetup = Rpc.make("AppFinishAtlaraSetup")
+
+export const AppCheckAtlaraCloudKey = Rpc.make("AppCheckAtlaraCloudKey", {
+  payload: { key: Schema.String },
+  success: Schema.Literals(["ok", "rejected", "unreachable"]),
+})
+
+export const AppCreateAtlaraPracticeFolder = Rpc.make("AppCreateAtlaraPracticeFolder", { success: Schema.String })
+
 export const AppCheckAppExists = Rpc.make("AppCheckAppExists", {
   payload: { appName: Schema.String },
   success: Schema.Boolean,
@@ -76,6 +97,10 @@ export const AppRpcs = RpcGroup.make(
   AppAcknowledgeDeepLinks,
   AppIsFirstLaunchOnboardingPending,
   AppFinishFirstLaunchOnboarding,
+  AppGetAtlaraSetup,
+  AppFinishAtlaraSetup,
+  AppCheckAtlaraCloudKey,
+  AppCreateAtlaraPracticeFolder,
   AppCheckAppExists,
   AppResolveAppPath,
   AppSetBackgroundColor,

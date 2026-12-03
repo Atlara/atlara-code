@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { app as electronApp, dialog, shell } from "electron"
 import { shouldAskForAtlara } from "./atlara-prompt"
+import { atlaraSetupDone } from "./atlara-setup-state"
 import { Effect } from "effect"
 
 const ATLARA_HEALTH = "http://127.0.0.1:27734/health"
@@ -77,7 +78,8 @@ export const ensureAtlaraRunning = Effect.gen(function* () {
   if (yield* answering()) return
   const app = installedAtlara()
   // Installed but stopped: always offer to open it. Not installed: at most once a week after "continue".
-  if (!app && !shouldAskForAtlara(readContinuedAt(), Date.now())) return
+  // Until the two-step first launch is done, it makes this offer itself (atlara-setup-dialog.tsx).
+  if (!app && (!atlaraSetupDone() || !shouldAskForAtlara(readContinuedAt(), Date.now()))) return
   const choice = yield* Effect.promise(() =>
     dialog.showMessageBox({
       type: "info",
