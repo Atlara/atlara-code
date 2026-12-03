@@ -21,3 +21,6 @@ export { createNamespaceStorage, type NamespaceStorage } from "./runtime/persist
 export { flushPersisted } from "./runtime/persistence/persist"
 
 export { usePluginServers } from "./runtime/plugin/servers"
+
+// ATLARA: the two-step first launch, wired by the desktop app.
+export { AtlaraSetupDialog } from "./new-session/atlara-setup-dialog"

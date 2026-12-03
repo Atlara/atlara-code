@@ -76,6 +76,15 @@ Code changes for local use are marked `ATLARA:`. The first one moves the date an
 (`splitPerSessionInstructions` in `packages/core/src/session/model-request.ts`), so a new
 project or a new day no longer invalidates the system text and tool list.
 
+## First launch
+
+The desktop app's first launch is two steps (`packages/app/src/new-session/atlara-setup-dialog.tsx`,
+wired in `packages/desktop/src/renderer/onboarding/atlara-setup.tsx`): where the AI runs (this
+computer, or also Atlara Cloud with an API key, checked before it is saved), then which folder to
+work in. It shows once per install, existing installs included, and replaces OpenCode's own first
+launch, which created `Documents/Default Project` without asking. A practice folder, when chosen, is
+`~/AtlaraCode/practice`.
+
 ## Plan first, then apply
 
 The local profile starts every session in the read-only Plan agent (`default_agent: "plan"`;

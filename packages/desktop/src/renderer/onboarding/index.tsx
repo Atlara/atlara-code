@@ -74,7 +74,8 @@ export function DesktopFirstLaunchOnboarding(props: {
           servers: server.list.map(ServerConnection.key),
         })
 
-        return void props.api.finishFirstLaunchOnboarding(effect.shouldTrigger).then(
+        // ATLARA: never create "Default Project" unasked; the two-step setup asks for a folder (atlara-setup.tsx).
+        return void props.api.finishFirstLaunchOnboarding(false).then(
           (directory) => dispatch({ type: "finish.succeeded", directory }),
           (error) => dispatch({ type: "finish.failed", error, revealed: revealed() }),
         )
