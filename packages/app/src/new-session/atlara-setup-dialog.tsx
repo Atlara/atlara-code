@@ -64,15 +64,17 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
     dialog.close()
   }
 
-  const choose = () =>
+  // A synced folder is offered back with a warning first, whether it was picked or created.
+  const use = (find: () => Promise<string | undefined>) =>
     run(async () => {
       setSynced(undefined)
-      const directory = await props.pickFolder()
+      const directory = await find()
       if (!directory) return
       const service = syncedBy(directory)
       if (service) return void setSynced({ directory, service })
       await open(directory)
     })
+  const choose = () => use(props.pickFolder)
 
   const choice = (selected: boolean) => ({
     "flex flex-col items-start gap-1 rounded-lg border p-4 text-start": true,
@@ -190,7 +192,7 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                   variant="neutral"
                   size="large"
                   disabled={busy()}
-                  onClick={() => run(async () => open(await props.createPracticeFolder()))}
+                  onClick={() => use(props.createPracticeFolder)}
                 >
                   Create practice folder
                 </Button>

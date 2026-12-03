@@ -16,11 +16,16 @@ export function DesktopAtlaraSetup(props: { api: ElectronAPI; revealed: boolean 
   let started = false
 
   const start = async () => {
-    const info = await props.api.getAtlaraSetup()
+    // Asked first: main shows setup to one window per run, so only a window that can show it should ask.
     const ctx = global.serverCtx(sidecar)
-    if (!info.show || !ctx) return
-    await ctx.data.location.syncInfo()
-    await ctx.data.location.integration.sync(ctx.data.location.default())
+    if (!ctx) return
+    const info = await props.api.getAtlaraSetup()
+    if (!info.show) return
+    // If the connections can't be read, setup still shows and offers to connect.
+    await ctx.data.location
+      .syncInfo()
+      .then(() => ctx.data.location.integration.sync(ctx.data.location.default()))
+      .catch((error) => console.warn("[atlara-setup] could not read connections", error))
     const cloudConnected =
       info.cloudKeyProvided ||
       (ctx.data.location.integration.list(undefined) ?? []).some(
