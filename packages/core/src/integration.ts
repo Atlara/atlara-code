@@ -1,5 +1,6 @@
 export * as Integration from "./integration.js"
 
+import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import {
   Cause,
@@ -395,7 +396,7 @@ const layer = Layer.effect(
         .toReversed()
       const env = (entry?.methods ?? [])
         .filter((method) => method.type === "env")
-        .flatMap((method) => method.names.filter((name) => process.env[name]))
+        .flatMap((method) => method.names.filter((name) => DeviceCredential.read(name)))
         .map((name) => ({ type: "env" as const, name }))
       return [...credentials, ...env]
     }
@@ -698,7 +699,7 @@ const layer = Layer.effect(
         }),
         resolve: Effect.fn("Integration.connection.resolve")(function* (connection) {
           if (connection.type === "env") {
-            const key = process.env[connection.name]
+            const key = DeviceCredential.read(connection.name)
             return key ? Credential.Key.make({ type: "key", key }) : undefined
           }
           const credential = yield* credentials.get(connection.id)

@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process"
 import { powerSaveBlocker } from "electron"
 import { Schema } from "effect"
+import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { builtinMainContext } from "@opencode/plugin/gui/builtin"
 import type { Plugin } from "@opencode/plugin/gui/main"
 import { Pairing } from "./contract"
@@ -86,7 +87,13 @@ const setup: Plugin.MainSetup = (ctx) => {
     execFile(
       cli.command[0] ?? "opencode",
       [...cli.command.slice(1), "service", ...effect.args],
-      { signal: AbortSignal.any([ctx.signal, controller.signal]), timeout: effect.timeoutMs, windowsHide: true },
+      {
+        signal: AbortSignal.any([ctx.signal, controller.signal]),
+        timeout: effect.timeoutMs,
+        windowsHide: true,
+        // ATLARA: this command may start the service, which needs the device credential the app took.
+        env: { ...process.env, ...DeviceCredential.forServer() },
+      },
       (error, stdout, stderr) => {
         commands.delete(attempt)
 

@@ -3,6 +3,7 @@ export * as ApplicationLifecycle from "./index"
 import { app, BrowserWindow } from "electron"
 import type { Event } from "electron"
 import { Context, Effect, Layer } from "effect"
+import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { DeepLinks } from "../deep-links"
 import { DesktopLogging, scoped } from "../native/logging"
 import { DesktopStorage } from "../storage"
@@ -73,7 +74,12 @@ const runtime = Layer.effect(
         const exit = setImmediate(() => {
           exits.delete(exit)
 
-          if (mode === "relaunch") app.relaunch()
+          if (mode === "relaunch") {
+            // ATLARA: the relaunched app inherits this environment, and needs the key this one was given.
+            Object.assign(process.env, DeviceCredential.forServer())
+            app.relaunch()
+            DeviceCredential.take()
+          }
           app.quit()
         })
 

@@ -18,6 +18,10 @@ import { EffectFlock } from "@opencode/util/effect-flock"
 import { Heap } from "./heap"
 import { CpuProfile } from "./cpu-profile"
 import { ShutdownDeadline } from "./shutdown-deadline"
+import { DeviceCredential } from "@opencode/util/atlara-device-credential"
+
+// ATLARA: before anything is started (@opencode/util/atlara-device-credential).
+DeviceCredential.take()
 
 // Keep requests to the local service off any proxy. Bun reads lowercase `no_proxy` alone whenever it is set, so both
 // spellings get the same merged list.

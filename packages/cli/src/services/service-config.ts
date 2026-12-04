@@ -1,6 +1,7 @@
 import { Global } from "@opencode/util/global"
 import { OPENCODE_CHANNEL, OPENCODE_VERSION } from "../version"
 import { Hash } from "@opencode/util/hash"
+import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { Service } from "@opencode/client/effect/service"
 import { Effect, FileSystem, Option, Schedule, Schema } from "effect"
 import { randomBytes } from "crypto"
@@ -146,7 +147,8 @@ export const options = Effect.fnUntraced(function* (input: { readonly checkVersi
   return {
     file,
     version: input.checkVersion ? OPENCODE_VERSION : undefined,
-    env: processEnv((yield* read()).env),
+    // ATLARA: this process took the device credential out of its environment; the server needs it.
+    env: { ...DeviceCredential.forServer(), ...processEnv((yield* read()).env) },
     command: [...selfCommand(), "serve", "--service"],
   }
 })

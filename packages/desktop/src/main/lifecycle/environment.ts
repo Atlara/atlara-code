@@ -1,5 +1,6 @@
 import http from "node:http"
 import { getCACertificates, setDefaultCACertificates } from "node:tls"
+import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { app } from "electron"
 import { Effect, Path } from "effect"
 import { DesktopPaths } from "../paths"
@@ -53,6 +54,8 @@ export const preferApplicationEnvironment = Effect.gen(function* () {
       OPENCODE_EXPERIMENTAL_FILEWATCHER: "true",
       OPENCODE_CLIENT: "desktop",
     })
+    // ATLARA: the login shell's environment may have brought a device credential back.
+    DeviceCredential.take()
   })
   // ATLARA: local profile, offline switches and Atlara's coding model (atlara-local.ts).
   yield* applyAtlaraLocalEnvironment

@@ -238,6 +238,15 @@ Atlara app's App Bridge opens Atlara Code with the account's key in `ATLARA_API_
 only, so a launch with a key the service lacks restarts it, and a later launch without one (Start
 menu, Dock) keeps a running service that has it. A key saved in Atlara Code itself still comes first.
 
+What the app passes is the linked computer's device credential (`dev-ng-...`), which can do more than an
+API key, so nothing Atlara Code runs inherits it. Each Atlara Code process takes it out of its environment
+as it starts and keeps it in memory (`packages/util/src/atlara-device-credential.ts`); only the Atlara Code
+server it starts is given it. Code that needs the Atlara Cloud key calls `DeviceCredential.key()` or
+`read(name)`, never `process.env.ATLARA_API_KEY`, and a new way of starting the server must pass
+`DeviceCredential.forServer()`. An `sk-ng-` key a developer sets themselves is left alone. Shell commands,
+terminals, MCP servers and `{env:ATLARA_API_KEY}` in config no longer see the device credential. This does
+not hide it from the agent: a command running as the same person can still read files and processes.
+
 At start the app checks that Atlara is answering (`src/main/lifecycle/atlara-needed.ts`). If not, it
 offers **Open Atlara** (installed) or **Download Atlara** (not installed), or **Continue without
 Atlara** (other providers still work). `atlara-code upgrade` only says that Atlara updates it.
