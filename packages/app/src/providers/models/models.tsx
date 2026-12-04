@@ -19,6 +19,12 @@ function modelKey(model: ModelKey) {
 export const isFreeModel = (model: { provider: { id: string }; cost?: { input: number } }) =>
   model.provider.id === "opencode" && (!model.cost || model.cost.input === 0)
 
+// Listed however old they are. OpenCode's free models (Big Pickle) stay on offer long after release.
+// ATLARA: so does every Atlara Cloud model, Auto included: Atlara's catalogue has no release dates (atlara-cloud.ts
+// gives them all one placeholder), so the six-month rule would hide the whole account.
+export const isListedAtAnyAge = (model: { provider: { id: string }; cost?: { input: number } }) =>
+  model.provider.id === "atlara-cloud" || isFreeModel(model)
+
 // The newest release of each family per provider. A free model shares its family and release date with its paid twin,
 // so the two are grouped apart. A tie keeps the first model listed.
 export function latestModels<T extends { id: string; provider: { id: string }; family?: string; release_date: string }>(
@@ -46,7 +52,7 @@ export function uniqueModels(models: ModelKey[]) {
   })
 }
 
-const createModelsController = (directory: Accessor<string | undefined>) => {
+export const createModelsController = (directory: Accessor<string | undefined>) => {
   const providers = useProviders(() => directory())
   const models = useGlobal().models
   const store = models.store
@@ -84,13 +90,12 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
 
   const latestSet = createMemo(() => new Set(latest().map((x) => modelKey(x))))
 
-  // OpenCode's free models (Big Pickle) stay on offer long after release, so they are listed regardless of age or a
-  // newer free model in the same family.
-  const freeSet = createMemo(
+  // Listed regardless of age or a newer model in the same family.
+  const ageless = createMemo(
     () =>
       new Set(
         available()
-          .filter(isFreeModel)
+          .filter(isListedAtAnyAge)
           .map((x) => modelKey({ providerID: x.provider.id, modelID: x.id })),
       ),
   )
@@ -133,7 +138,7 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
 
     if (state === "show") return true
 
-    if (latestSet().has(key) || freeSet().has(key)) return true
+    if (latestSet().has(key) || ageless().has(key)) return true
 
     // Models without a parseable release date stay visible.
     return !Number.isFinite(release().get(key) ?? NaN)

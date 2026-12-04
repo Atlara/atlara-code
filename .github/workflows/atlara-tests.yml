@@ -36,6 +36,9 @@ jobs:
 
       - name: Type check app and desktop
         run: bun run --cwd packages/app typecheck && bun run --cwd packages/desktop typecheck
+      - name: Atlara Cloud models in the picker
+        working-directory: packages/app
+        run: bun test --conditions=solid --isolate --preload ../ui/test/solid-jsx.ts --preload ./happydom.ts src/providers/models/models.test.ts src/providers/models/atlara-cloud-visibility.test.ts
       - name: First launch rules
         working-directory: packages/app
         run: bun test src/new-session/atlara-setup-rules.test.ts
