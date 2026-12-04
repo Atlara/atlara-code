@@ -291,6 +291,9 @@ tools (`GET https://api.atlara.ai/v1/model-catalogue`), plus `auto` (Atlara pick
 billed to the key's workspace. The address is fixed to `https://api.atlara.ai/v1`, so the key cannot be
 pointed elsewhere. Nothing is fetched until a key is connected, so offline use makes no network calls.
 Other providers (OpenRouter, Anthropic, ...) can still be connected.
+All of Atlara Cloud's models, `auto` included, are listed in the model picker by default (`isListedAtAnyAge` in
+`packages/app/src/providers/models/models.tsx`): the catalogue has no release dates, and the picker otherwise
+hides models older than six months.
 
 ## Working rules
 
