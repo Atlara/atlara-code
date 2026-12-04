@@ -292,6 +292,23 @@ billed to the key's workspace. The address is fixed to `https://api.atlara.ai/v1
 pointed elsewhere. Nothing is fetched until a key is connected, so offline use makes no network calls.
 Other providers (OpenRouter, Anthropic, ...) can still be connected.
 
+## VS Code extension
+
+`sdks/vscode` is OpenCode's VS Code extension, rebranded (publisher `atlara`, id `atlara.atlara-code`). Like
+upstream's, it opens the agent's terminal interface in a terminal beside the editor and inserts `@file#lines`
+references; it has no chat panel of its own. The Atlara parts are in `sdks/vscode/src/atlara.ts`:
+
+- it runs `atlaraCode.cliPath`, else `atlara-code` on PATH, else the agent inside the Atlara Code desktop app
+  (`%LOCALAPPDATA%\Programs\ai.atlara.code\resources\opencode-cli.exe`, `/Applications/Atlara Code.app/...`),
+  never `opencode`;
+- with the Atlara app running (and `atlaraCode.useLocalModels` on, the default) it starts with `--standalone`
+  and the same settings as the desktop app: the local profile, the offline switches and the coding model
+  Atlara chose (`/api/model-roles`), or `atlaraCode.model`. Without Atlara it starts with the user's providers.
+
+It is built with npm (`npm run vsix`), not Bun, and released by hand with
+`.github/workflows/vscode-extension.yml` to the Visual Studio Marketplace and Open VSX (Cursor, Windsurf and
+VSCodium read Open VSX). Store versions are plain `x.y.z`, separate from the app's version.
+
 ## Working rules
 
 - `main` tracks upstream's `dev` branch plus our changes. Bring in new upstream
