@@ -1,13 +1,14 @@
-// ATLARA: the two-step first launch. Step 1: where the AI runs (this computer, or also Atlara Cloud with an API
-// key). Step 2: which folder to work in; nothing is created until the developer chooses. It replaces OpenCode's
-// own first launch, which created "Default Project" in Documents (often a synced folder) without asking.
+// ATLARA: the two-step first launch. Step 1: where the AI runs (this computer, or also Atlara Cloud, connected
+// in the browser or with a pasted API key). Step 2: which folder to work in; nothing is created until the developer
+// chooses. It replaces OpenCode's own first launch, which created "Default Project" in Documents (often a synced
+// folder) without asking.
 // Everything it does goes through its props, so the desktop app wires it (renderer/onboarding/atlara-setup.tsx).
 
 import { Button } from "@opencode/ui/button"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { Dialog, DialogBody, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
 import { TextInput } from "@opencode/ui/text-input"
-import { createSignal, Match, Show, Switch } from "solid-js"
+import { createSignal, Match, onCleanup, Show, Switch } from "solid-js"
 import { ATLARA_CLOUD_URL, ATLARA_DOWNLOAD_URL } from "./atlara-tip"
 import { hasLittleRoom, syncedBy } from "./atlara-setup-rules"
 
@@ -19,6 +20,8 @@ export type AtlaraSetupProps = {
   readonly appInstalled: boolean
   readonly appRunning: boolean
   readonly cloudConnected: boolean
+  /** Signs in through the browser. Resolves once connected; rejects with the reason; aborting cancels. */
+  readonly connectBrowser: (signal: AbortSignal) => Promise<void>
   readonly connectCloud: (key: string) => Promise<"connected" | "rejected" | "unreachable">
   readonly openUrl: (url: string) => void
   readonly pickFolder: () => Promise<string | undefined>
@@ -35,7 +38,35 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string>()
   const [synced, setSynced] = createSignal<{ directory: string; service: string }>()
+  const [waiting, setWaiting] = createSignal<AbortController>()
   const needsKey = () => cloud() && !connected()
+
+  const stopWaiting = () => {
+    waiting()?.abort()
+    setWaiting(undefined)
+  }
+  onCleanup(stopWaiting)
+
+  // Not `run`: the developer can still paste a key or choose this computer while the browser is open.
+  const signIn = () => {
+    if (busy() || waiting()) return
+    const attempt = new AbortController()
+    setWaiting(attempt)
+    setError(undefined)
+    void props.connectBrowser(attempt.signal).then(
+      () => {
+        if (attempt.signal.aborted) return
+        setWaiting(undefined)
+        setConnected(true)
+        setStep(2)
+      },
+      (cause: unknown) => {
+        if (attempt.signal.aborted) return
+        setWaiting(undefined)
+        setError(cause instanceof Error ? cause.message : String(cause))
+      },
+    )
+  }
 
   // One action at a time; a failure is shown in place and the developer can try again.
   const run = (work: () => Promise<void>) => {
@@ -48,6 +79,7 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
   }
 
   const next = () => {
+    stopWaiting()
     if (!needsKey()) return void setStep(2)
     run(async () => {
       const result = await props.connectCloud(key().trim())
@@ -109,7 +141,16 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                   credits.
                 </span>
               </button>
-              <button type="button" aria-pressed={!cloud()} classList={choice(!cloud())} onClick={() => setCloud(false)}>
+              <button
+                type="button"
+                aria-pressed={!cloud()}
+                classList={choice(!cloud())}
+                onClick={() => {
+                  stopWaiting()
+                  setError(undefined)
+                  setCloud(false)
+                }}
+              >
                 <span class="text-[14px] font-medium">Only this computer</span>
                 <span class="text-v2-text-text-muted">
                   {connected()
@@ -150,6 +191,26 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
 
               <Show when={cloud()}>
                 <Show when={!connected()} fallback={<span class="text-v2-text-text-muted">Atlara Cloud is connected.</span>}>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <Show
+                      when={waiting()}
+                      fallback={
+                        <>
+                          <Button variant="contrast" disabled={busy()} onClick={signIn}>
+                            Connect in browser
+                          </Button>
+                          <span class="text-v2-text-text-muted">Sign in and press Allow. No key to copy.</span>
+                        </>
+                      }
+                    >
+                      <span role="status" class="text-v2-text-text-muted">
+                        Waiting for you to press Allow in your browser…
+                      </span>
+                      <Button variant="ghost" onClick={stopWaiting}>
+                        Cancel
+                      </Button>
+                    </Show>
+                  </div>
                   <form
                     class="flex flex-col gap-2"
                     onSubmit={(event) => {
@@ -158,7 +219,9 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                     }}
                   >
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                      <span class="text-v2-text-text-muted">Create an API key in your Atlara account and paste it.</span>
+                      <span class="text-v2-text-text-muted">
+                        Or create an API key in your Atlara account and paste it.
+                      </span>
                       <Button variant="ghost" onClick={() => props.openUrl(ATLARA_CLOUD_URL)}>
                         Open cloud.atlara.ai
                       </Button>

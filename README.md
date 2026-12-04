@@ -22,8 +22,9 @@ agent, desktop app and terminal interface, and adds:
   runs through the Atlara app when it is running) and,
   in the desktop app, drive a browser to check your app as it builds it. Small local models may use
   these tools less reliably than larger ones.
-- **Atlara Cloud when you need it.** Paste an Atlara API key in Settings → Providers → Atlara Cloud
-  to use any model in Atlara's catalogue, or `auto` to let Atlara pick one per request. Other
+- **Atlara Cloud when you need it.** Connect it in your browser (or paste an Atlara API key) in
+  Settings → Providers → Atlara Cloud to use any model in Atlara's catalogue, or `auto` to let Atlara
+  pick one per request. Other
   well-known providers (OpenRouter, Anthropic, OpenAI and the rest) work as in OpenCode; to keep memory
   for local models, rarely used ones are left out (set `ATLARA_ALL_PROVIDERS=1` to list them all).
 - **Plan first.** A change starts as a plan you can read, edit and approve before any file is

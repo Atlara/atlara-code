@@ -80,8 +80,8 @@ project or a new day no longer invalidates the system text and tool list.
 
 The desktop app's first launch is two steps (`packages/app/src/new-session/atlara-setup-dialog.tsx`,
 wired in `packages/desktop/src/renderer/onboarding/atlara-setup.tsx`): where the AI runs (this
-computer, or also Atlara Cloud with an API key, checked before it is saved), then which folder to
-work in. It shows once per install, existing installs included, and replaces OpenCode's own first
+computer, or also Atlara Cloud, connected in the browser or with an API key that is checked before it
+is saved), then which folder to work in. It shows once per install, existing installs included, and replaces OpenCode's own first
 launch, which created `Documents/Default Project` without asking. A practice folder, when chosen, is
 `~/AtlaraCode/practice`.
 
@@ -277,9 +277,11 @@ running service): build the baseline CLI
 ## Atlara Cloud
 
 Atlara has two halves in Atlara Code. **Offline:** install the Atlara app; its models appear as
-"Atlara (this computer)" (local profile). **Online:** connect an Atlara API key to **Atlara Cloud**
-(`packages/core/src/plugin/atlara-cloud.ts`), in Settings → Providers, by pasting the key or setting
-`ATLARA_API_KEY`. It offers every current chat model in Atlara's public catalogue that can use
+"Atlara (this computer)" (local profile). **Online:** connect **Atlara Cloud**
+(`packages/core/src/plugin/atlara-cloud.ts`), at first launch or in Settings → Providers: **Connect in
+browser** (`atlara-cloud-sign-in.ts`: OAuth code with PKCE back to a `127.0.0.1` port; the developer sets a
+monthly limit and presses Allow on cloud.atlara.ai, and Atlara Code gets an API key of its own), or paste
+an API key, or set `ATLARA_API_KEY`. It offers every current chat model in Atlara's public catalogue that can use
 tools (`GET https://api.atlara.ai/v1/model-catalogue`), plus `auto` (Atlara picks per request); calls are
 billed to the key's workspace. The address is fixed to `https://api.atlara.ai/v1`, so the key cannot be
 pointed elsewhere. Nothing is fetched until a key is connected, so offline use makes no network calls.
