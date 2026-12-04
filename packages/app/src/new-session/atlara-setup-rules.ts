@@ -13,3 +13,12 @@ export function syncedBy(directory: string): "OneDrive" | "Dropbox" | undefined 
   if (parts.some((part) => /^Dropbox($| \()/iu.test(part))) return "Dropbox"
   return undefined
 }
+
+/** "qwen3.5:2b-q4_K_M" as "Qwen3.5 2B". An id that does not read as family:size stays as it is. */
+export function modelName(id: string) {
+  const [family, tag, ...rest] = id.split(":")
+  const size = /^(e?\d+(?:\.\d+)?[bm])(?:$|-)/iu.exec(tag ?? "")?.[1]
+  if (!family || !size || rest.length > 0 || family.includes("/")) return id
+  const name = family.replaceAll("-", " ")
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${size.toUpperCase()}`
+}

@@ -1,7 +1,8 @@
-import { Splash } from "@opencode/ui/logo"
 import { Wordmark } from "@opencode/ui/wordmark"
 import type { Platform } from "@opencode/app/desktop"
 import { onCleanup, onMount, Show } from "solid-js"
+import atlaraIcon from "./atlara-code.png"
+import { AtlaraSplashNote } from "./atlara-splash"
 import "./splash.css"
 
 export function LoadingSplash(props: {
@@ -9,6 +10,7 @@ export function LoadingSplash(props: {
   firstLaunch: boolean
   platform: Platform
   drawingPaused: boolean
+  status: string
   onDrawStart: () => void
   onDrawEnd: () => void
 }) {
@@ -51,20 +53,22 @@ export function LoadingSplash(props: {
       fallback={
         <div
           data-component="startup-splash"
-          class="h-dvh w-screen flex flex-col items-center justify-center"
+          class="h-dvh w-screen flex flex-col items-center justify-center gap-8"
           classList={{
             "bg-v2-background-bg-deep": props.deep,
             "bg-v2-background-bg-base": !props.deep,
           }}
         >
-          <Splash class="w-16 h-20 opacity-50 animate-pulse" />
+          {/* ATLARA: its own icon and name, what the window waits for, and a tip, in place of OpenCode's mark. */}
+          <img src={atlaraIcon} alt="" class="size-20 motion-safe:animate-pulse" />
+          <Wordmark fade={false} muted={false} class="block h-auto w-56 text-v2-text-text-base" />
+          <AtlaraSplashNote status={props.status} />
         </div>
       }
     >
       <div
         data-component="first-launch-splash"
         data-drawing={props.drawingPaused ? "pending" : "running"}
-        aria-hidden="true"
         class="h-dvh w-screen bg-v2-background-bg-base"
         style={{
           // Match the default session's titlebar, panel insets, and wordmark position.
@@ -86,6 +90,10 @@ export function LoadingSplash(props: {
                 class="mx-auto block h-auto w-4/5 text-v2-icon-icon-faint opacity-50"
               />
             </div>
+          </div>
+          {/* ATLARA: the same status and tip on a fresh install. */}
+          <div class="absolute inset-x-0 bottom-[18%] flex justify-center">
+            <AtlaraSplashNote status={props.status} />
           </div>
         </div>
       </div>

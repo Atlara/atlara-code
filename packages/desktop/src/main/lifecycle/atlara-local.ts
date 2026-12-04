@@ -32,7 +32,12 @@ const getJSON = (url: string) =>
     return (await response.json()) as unknown
   })
 
-type InstalledModel = { readonly id: string; readonly tools: boolean | undefined; readonly size: number }
+type InstalledModel = {
+  readonly id: string
+  readonly tools: boolean | undefined
+  readonly size: number
+  readonly window?: number
+}
 
 const comparable = (id: string) =>
   id
@@ -43,14 +48,20 @@ const comparable = (id: string) =>
 /**
  * The models installed in Atlara right now: what its runtimes serve (GET /v1/models) and the files its
  * Ollama holds (with tool support and size). Undefined when neither answers, so callers can tell
- * "nothing installed" from "could not ask".
+ * "nothing installed" from "could not ask". `answered` says whether Atlara itself replied.
  */
-export const installedModels = Effect.gen(function* () {
+const askRuntimes = Effect.gen(function* () {
   const quiet = (what: string) => (error: unknown) =>
     Effect.logWarning(`Atlara model list: ${what} unavailable`, { error: String(error) }).pipe(Effect.as(undefined))
-  const served = yield* getJSON(`${ATLARA_API}/v1/models`).pipe(Effect.catch(quiet("served models")))
-  const tags = yield* getJSON(`${OLLAMA_API}/api/tags`).pipe(Effect.catch(quiet("installed models")))
-  if (served === undefined && tags === undefined) return undefined
+  const [served, tags] = yield* Effect.all(
+    [
+      getJSON(`${ATLARA_API}/v1/models`).pipe(Effect.catch(quiet("served models"))),
+      getJSON(`${OLLAMA_API}/api/tags`).pipe(Effect.catch(quiet("installed models"))),
+    ],
+    { concurrency: 2 },
+  )
+  const answered = served !== undefined
+  if (served === undefined && tags === undefined) return { answered, installed: undefined }
   const byId = new Map<string, InstalledModel>()
   for (const model of ((tags as { models?: unknown } | undefined)?.models ?? []) as Array<{
     name?: string
@@ -64,12 +75,20 @@ export const installedModels = Effect.gen(function* () {
       size: model.size ?? 0,
     })
   }
-  for (const model of ((served as { data?: unknown } | undefined)?.data ?? []) as Array<{ id?: string }>) {
-    if (typeof model.id !== "string" || byId.has(comparable(model.id))) continue
-    byId.set(comparable(model.id), { id: model.id, tools: undefined, size: 0 })
+  for (const model of ((served as { data?: unknown } | undefined)?.data ?? []) as Array<{
+    id?: string
+    context_window?: number
+  }>) {
+    if (typeof model.id !== "string") continue
+    const known = byId.get(comparable(model.id)) ?? { id: model.id, tools: undefined, size: 0 }
+    byId.set(comparable(model.id), { ...known, window: model.context_window })
   }
-  return [...byId.values()]
+  const installed: ReadonlyArray<InstalledModel> | undefined = [...byId.values()]
+  return { answered, installed }
 })
+
+/** The installed models alone. */
+export const installedModels = askRuntimes.pipe(Effect.map((asked) => asked.installed))
 
 /**
  * The model to start with: yours (ATLARA_CODE_MODEL), else the coding model Atlara chose, else the smallest
@@ -97,6 +116,34 @@ export function offeredModels(installed: ReadonlyArray<InstalledModel> | undefin
   return Object.fromEntries(all.map((id) => [id, { name: id, tool_call: true }]))
 }
 
+/** What the first launch says about the model on this computer. */
+export type ModelFacts = {
+  readonly answered: boolean
+  readonly model: string | undefined
+  readonly pickedByAtlara: boolean
+  readonly window: number | undefined
+}
+
+const factsOf = (
+  asked: { answered: boolean; installed: ReadonlyArray<InstalledModel> | undefined },
+  choice: { model: string; chosenBy: string } | undefined,
+): ModelFacts => ({
+  answered: asked.answered,
+  model: choice?.model,
+  pickedByAtlara: choice?.chosenBy === "Atlara",
+  window: asked.installed?.find((model) => choice && comparable(model.id) === comparable(choice.model))?.window,
+})
+
+// What startup found, while the window was still on its splash.
+const atStart: { facts?: ModelFacts } = {}
+
+/** What startup learned about the local model; asked again only when it found none then. */
+export const modelFacts = Effect.gen(function* () {
+  if (atStart.facts?.model) return atStart.facts
+  const asked = yield* askRuntimes
+  return factsOf(asked, yield* chooseModel(asked.installed))
+})
+
 export const applyAtlaraLocalEnvironment = Effect.gen(function* () {
   const profile = localProfilePath()
   if (!profile) {
@@ -105,9 +152,11 @@ export const applyAtlaraLocalEnvironment = Effect.gen(function* () {
   }
   // Atlara first: the model choice below asks it which model to use.
   yield* ensureAtlaraRunning
-  const installed = yield* installedModels
+  const asked = yield* askRuntimes
+  const installed = asked.installed
   if (installed !== undefined && installed.length === 0) yield* explainNoModel
   const choice = yield* chooseModel(installed)
+  atStart.facts = factsOf(asked, choice)
   const baseURL = `${ATLARA_API}/v1`
   const models = offeredModels(installed, choice?.model)
   Object.assign(process.env, {

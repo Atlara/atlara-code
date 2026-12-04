@@ -164,6 +164,7 @@ export function DesktopApp(props: { api: ElectronAPI; version: string }) {
               deep={selectSplashDeep(startup.state())}
               platform={platform}
               drawingPaused={selectDrawingPaused(startup.state())}
+              status={selectSidecar(startup.state()) ? "Opening your projects…" : "Starting the background service…"}
               onDrawStart={() => startup.dispatch({ type: "drawing.started" })}
               onDrawEnd={() => startup.dispatch({ type: "drawing.ended" })}
             />

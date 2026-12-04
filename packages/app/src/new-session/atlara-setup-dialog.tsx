@@ -1,24 +1,30 @@
-// ATLARA: the two-step first launch. Step 1: where the AI runs (this computer, or also Atlara Cloud with an API
-// key). Step 2: which folder to work in; nothing is created until the developer chooses. It replaces OpenCode's
-// own first launch, which created "Default Project" in Documents (often a synced folder) without asking.
+// ATLARA: the two-step first launch, a screen of its own over the whole window. Step 1: where the AI runs (this computer, or also Atlara Cloud, connected
+// in the browser or with a pasted API key). Step 2: which folder to work in; nothing is created until the developer
+// chooses. It replaces OpenCode's own first launch, which created "Default Project" in Documents (often a synced
+// folder) without asking.
 // Everything it does goes through its props, so the desktop app wires it (renderer/onboarding/atlara-setup.tsx).
 
 import { Button } from "@opencode/ui/button"
 import { useDialog } from "@opencode/ui/context/dialog"
-import { Dialog, DialogBody, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
+import { Dialog, DialogTitleGroup } from "@opencode/ui/dialog"
 import { TextInput } from "@opencode/ui/text-input"
-import { createSignal, Match, Show, Switch } from "solid-js"
+import { createSignal, Match, onCleanup, Show, Switch } from "solid-js"
 import { ATLARA_CLOUD_URL, ATLARA_DOWNLOAD_URL } from "./atlara-tip"
-import { hasLittleRoom, syncedBy } from "./atlara-setup-rules"
+import { hasLittleRoom, modelName, syncedBy } from "./atlara-setup-rules"
+import "./atlara-setup.css"
 
 export type AtlaraSetupProps = {
   /** The model Atlara Code starts with on this computer, if there is one. */
   readonly model?: string
+  /** Atlara chose that model for coding (not a fallback, not the developer's own setting). */
+  readonly pickedByAtlara: boolean
   /** That model's context window in tokens, when Atlara reports it. */
   readonly window?: number
   readonly appInstalled: boolean
   readonly appRunning: boolean
   readonly cloudConnected: boolean
+  /** Signs in through the browser. Resolves once connected; rejects with the reason; aborting cancels. */
+  readonly connectBrowser: (signal: AbortSignal) => Promise<void>
   readonly connectCloud: (key: string) => Promise<"connected" | "rejected" | "unreachable">
   readonly openUrl: (url: string) => void
   readonly pickFolder: () => Promise<string | undefined>
@@ -35,7 +41,36 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string>()
   const [synced, setSynced] = createSignal<{ directory: string; service: string }>()
-  const needsKey = () => cloud() && !connected()
+  const [waiting, setWaiting] = createSignal<AbortController>()
+  const [pasting, setPasting] = createSignal(false)
+  const needsCloud = () => cloud() && !connected()
+
+  const stopWaiting = () => {
+    waiting()?.abort()
+    setWaiting(undefined)
+  }
+  onCleanup(stopWaiting)
+
+  // Not `run`: the developer can still paste a key or choose this computer while the browser is open.
+  const signIn = () => {
+    if (busy() || waiting()) return
+    const attempt = new AbortController()
+    setWaiting(attempt)
+    setError(undefined)
+    void props.connectBrowser(attempt.signal).then(
+      () => {
+        if (attempt.signal.aborted) return
+        setWaiting(undefined)
+        setConnected(true)
+        setStep(2)
+      },
+      (cause: unknown) => {
+        if (attempt.signal.aborted) return
+        setWaiting(undefined)
+        setError(cause instanceof Error ? cause.message : String(cause))
+      },
+    )
+  }
 
   // One action at a time; a failure is shown in place and the developer can try again.
   const run = (work: () => Promise<void>) => {
@@ -48,7 +83,8 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
   }
 
   const next = () => {
-    if (!needsKey()) return void setStep(2)
+    stopWaiting()
+    if (!needsCloud()) return void setStep(2)
     run(async () => {
       const result = await props.connectCloud(key().trim())
       if (result === "rejected") return void setError("Atlara Cloud didn't accept this key. Check it and try again.")
@@ -76,61 +112,74 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
     })
   const choose = () => use(props.pickFolder)
 
-  const choice = (selected: boolean) => ({
-    "flex flex-col items-start gap-1 rounded-lg border p-4 text-start": true,
-    "border-v2-text-text-base": selected,
-    "border-v2-border-border-muted hover:bg-v2-overlay-simple-overlay-hover": !selected,
-  })
+  const card = (selected: boolean) => ({ "atlara-setup-card": true, "atlara-setup-card-selected": selected })
 
   return (
-    <Dialog size="large" fit preventBackdropDismiss>
-      <DialogHeader closeLabel="Skip setup">
-        <DialogTitleGroup
-          title={step() === 1 ? "Where should the AI run?" : "What do you want to work on?"}
-          description={
-            step() === 2
-              ? "Step 2 of 2. Nothing is created until you choose."
-              : props.appRunning
-                ? "Step 1 of 2. Atlara is running on this computer."
-                : props.appInstalled
-                  ? "Step 1 of 2. The Atlara app is installed but not running."
-                  : "Step 1 of 2. The Atlara app isn't running on this computer."
-          }
-        />
-      </DialogHeader>
-      <DialogBody>
-        <div class="flex flex-col gap-3 px-4 pb-4 text-[13px] text-v2-text-text-base">
+    <Dialog containerClass="atlara-setup" preventBackdropDismiss>
+      <header class="atlara-setup-bar">
+        <span class="atlara-setup-brand">Atlara Code</span>
+        <div class="atlara-setup-bar-end">
+          <span class="text-v2-text-text-muted">Step {step()} of 2</span>
+          <Button variant="ghost" disabled={busy()} onClick={() => dialog.close()}>
+            Skip setup
+          </Button>
+        </div>
+      </header>
+      <div class="atlara-setup-scroll">
+        <div class="atlara-setup-column">
+          <DialogTitleGroup
+            title={step() === 1 ? "Where should the AI run?" : "What do you want to work on?"}
+            description={
+              step() === 2
+                ? "Nothing is created until you choose."
+                : props.appRunning
+                  ? "Atlara is running on this computer."
+                  : props.appInstalled
+                    ? "The Atlara app is installed but not running."
+                    : "The Atlara app isn't running on this computer."
+            }
+          />
           <Switch>
             <Match when={step() === 1}>
-              <button type="button" aria-pressed={cloud()} classList={choice(cloud())} onClick={() => setCloud(true)}>
-                <span class="text-[14px] font-medium">This computer and Atlara Cloud (recommended)</span>
-                <span class="text-v2-text-text-muted">
-                  Local models have no charge per request. Pick a cloud model for bigger tasks; it uses your account
-                  credits.
+              <button type="button" aria-pressed={cloud()} classList={card(cloud())} onClick={() => setCloud(true)}>
+                <span class="atlara-setup-card-title">
+                  This computer and Atlara Cloud <span class="atlara-setup-pill">Recommended</span>
                 </span>
+                <span>Local models have no charge per request.</span>
+                <span>Pick a cloud model for bigger tasks. It uses your account credits.</span>
               </button>
-              <button type="button" aria-pressed={!cloud()} classList={choice(!cloud())} onClick={() => setCloud(false)}>
-                <span class="text-[14px] font-medium">Only this computer</span>
-                <span class="text-v2-text-text-muted">
+              <button
+                type="button"
+                aria-pressed={!cloud()}
+                classList={card(!cloud())}
+                onClick={() => {
+                  stopWaiting()
+                  setError(undefined)
+                  setPasting(false)
+                  setCloud(false)
+                }}
+              >
+                <span class="atlara-setup-card-title">Only this computer</span>
+                <span>
                   {connected()
                     ? "Atlara Cloud stays connected, and is used only if you pick a cloud model."
-                    : "No cloud account is connected."}
+                    : "No cloud account is connected, so no Atlara credits are used."}
                 </span>
               </button>
 
-              <div class="flex flex-col gap-1 rounded-lg bg-v2-background-bg-layer-03 p-3">
+              <div class="atlara-setup-note">
                 <Show
                   when={props.model}
                   fallback={
                     <>
-                      <span class="font-medium">No model on this computer yet</span>
+                      <span class="atlara-setup-note-title">No model on this computer yet</span>
                       <span class="text-v2-text-text-muted">
                         {props.appInstalled
                           ? "Open the Atlara app, download a model in Models, then restart Atlara Code."
                           : "The free Atlara app picks and sets up a coding model for your computer."}
                       </span>
                       <Show when={!props.appInstalled}>
-                        <div class="pt-1">
+                        <div class="pt-2">
                           <Button variant="neutral" onClick={() => props.openUrl(ATLARA_DOWNLOAD_URL)}>
                             Get the free app
                           </Button>
@@ -139,71 +188,143 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                     </>
                   }
                 >
-                  <span class="font-medium">On this computer: {props.model}</span>
-                  <span class="text-v2-text-text-muted">
-                    {hasLittleRoom(props.window)
-                      ? "This model has little room for coding here. One with a larger window will work much better."
-                      : "On a modest computer the first reply can take a few minutes."}
-                  </span>
+                  {(model) => (
+                    <>
+                      <span class="atlara-setup-note-title" title={model()}>
+                        On this computer: {modelName(model())}
+                        {props.pickedByAtlara ? ", picked by Atlara" : ""}
+                      </span>
+                      <span class="text-v2-text-text-muted">
+                        {hasLittleRoom(props.window)
+                          ? "This model has little room for coding here. One with a larger window will work much better."
+                          : "On a modest computer the first reply can take a few minutes."}
+                      </span>
+                    </>
+                  )}
                 </Show>
               </div>
 
-              <Show when={cloud()}>
-                <Show when={!connected()} fallback={<span class="text-v2-text-text-muted">Atlara Cloud is connected.</span>}>
-                  <form
-                    class="flex flex-col gap-2"
-                    onSubmit={(event) => {
-                      event.preventDefault()
-                      if (key().trim()) next()
-                    }}
-                  >
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <span class="text-v2-text-text-muted">Create an API key in your Atlara account and paste it.</span>
-                      <Button variant="ghost" onClick={() => props.openUrl(ATLARA_CLOUD_URL)}>
-                        Open cloud.atlara.ai
+              <Show when={cloud() && connected()}>
+                <span class="text-v2-text-text-muted">Atlara Cloud is connected.</span>
+              </Show>
+
+              <Show when={needsCloud() && pasting()}>
+                <form
+                  class="flex flex-col gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    if (key().trim()) next()
+                  }}
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-v2-text-text-muted">Create an API key in your Atlara account and paste it.</span>
+                    <Button variant="ghost" onClick={() => props.openUrl(ATLARA_CLOUD_URL)}>
+                      Open cloud.atlara.ai
+                    </Button>
+                  </div>
+                  <TextInput
+                    class="!w-full"
+                    appearance="large"
+                    type="password"
+                    aria-label="Atlara API key"
+                    placeholder="Atlara API key"
+                    autocomplete="off"
+                    spellcheck={false}
+                    value={key()}
+                    onInput={(event) => setKey(event.currentTarget.value)}
+                  />
+                  <div>
+                    <Button variant="neutral" disabled={busy() || !key().trim()} onClick={next}>
+                      Connect with this key
+                    </Button>
+                  </div>
+                </form>
+              </Show>
+
+              <Show when={error()}>
+                <span role="alert" class="text-v2-state-fg-danger">
+                  {error()}
+                </span>
+              </Show>
+
+              <div class="atlara-setup-actions">
+                <span class="text-v2-text-text-muted">You can change this later in Settings.</span>
+                <Show
+                  when={needsCloud()}
+                  fallback={
+                    <Button class="atlara-setup-button" variant="contrast" size="large" disabled={busy()} onClick={next}>
+                      Continue
+                    </Button>
+                  }
+                >
+                  <Show
+                    when={waiting()}
+                    fallback={
+                      <Button
+                        class="atlara-setup-button"
+                        variant="contrast"
+                        size="large"
+                        disabled={busy()}
+                        onClick={signIn}
+                      >
+                        Connect my account
                       </Button>
-                    </div>
-                    <TextInput
-                      class="!w-full"
-                      appearance="large"
-                      type="password"
-                      aria-label="Atlara API key"
-                      placeholder="Atlara API key"
-                      autocomplete="off"
-                      spellcheck={false}
-                      value={key()}
-                      onInput={(event) => setKey(event.currentTarget.value)}
-                    />
-                  </form>
+                    }
+                  >
+                    <Button class="atlara-setup-button" variant="neutral" size="large" onClick={stopWaiting}>
+                      Cancel
+                    </Button>
+                  </Show>
                 </Show>
+              </div>
+              <Show when={needsCloud()}>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span role="status" class="text-v2-text-text-muted">
+                    {waiting()
+                      ? "Waiting for you to press Allow in your browser…"
+                      : "Opens your browser: sign in, press Allow and come back. No key to copy."}
+                  </span>
+                  <Show when={!pasting()}>
+                    <Button variant="ghost" onClick={() => setPasting(true)}>
+                      Paste an API key instead
+                    </Button>
+                  </Show>
+                </div>
               </Show>
             </Match>
 
             <Match when={step() === 2}>
-              <span class="text-v2-text-text-muted">
-                Pick the folder that holds your code, or try Atlara Code in an empty practice folder in your home
-                folder.
-              </span>
-              <div class="flex flex-wrap gap-2">
-                <Button variant="contrast" size="large" disabled={busy()} onClick={choose}>
-                  Choose folder
-                </Button>
-                <Button
-                  variant="neutral"
-                  size="large"
-                  disabled={busy()}
-                  onClick={() => use(props.createPracticeFolder)}
-                >
-                  Create practice folder
-                </Button>
+              <div class="atlara-setup-card atlara-setup-card-selected">
+                <span class="atlara-setup-card-title">Open a project folder</span>
+                <span>Pick the folder that holds your code.</span>
+                <div class="pt-2">
+                  <Button class="atlara-setup-button" variant="contrast" size="large" disabled={busy()} onClick={choose}>
+                    Choose folder
+                  </Button>
+                </div>
+              </div>
+              <div class="atlara-setup-card">
+                <span class="atlara-setup-card-title">Try it in a practice folder</span>
+                <span>Creates an empty folder at AtlaraCode/practice in your home folder.</span>
+                <div class="pt-2">
+                  <Button
+                    class="atlara-setup-button"
+                    variant="neutral"
+                    size="large"
+                    disabled={busy()}
+                    onClick={() => use(props.createPracticeFolder)}
+                  >
+                    Create practice folder
+                  </Button>
+                </div>
               </div>
               <Show when={synced()}>
                 {(folder) => (
-                  <div role="alert" class="flex flex-col gap-2 rounded-lg border border-v2-border-border-muted p-3">
+                  <div role="alert" class="atlara-setup-note">
                     <span>
                       {folder().directory} is synced by {folder().service}. Files the agent creates there are synced too.
                     </span>
-                    <div class="flex flex-wrap gap-2">
+                    <div class="flex flex-wrap gap-2 pt-2">
                       <Button variant="neutral" disabled={busy()} onClick={() => run(() => open(folder().directory))}>
                         Use it anyway
                       </Button>
@@ -214,39 +335,32 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                   </div>
                 )}
               </Show>
+
+              <Show when={error()}>
+                <span role="alert" class="text-v2-state-fg-danger">
+                  {error()}
+                </span>
+              </Show>
+
+              <div class="atlara-setup-actions">
+                <Button
+                  class="atlara-setup-button"
+                  variant="neutral"
+                  size="large"
+                  disabled={busy()}
+                  onClick={() => {
+                    setError(undefined)
+                    setStep(1)
+                  }}
+                >
+                  Back
+                </Button>
+                <span class="text-v2-text-text-muted">A OneDrive or Dropbox folder is pointed out before it opens.</span>
+              </div>
             </Match>
           </Switch>
-
-          <Show when={error()}>
-            <span role="alert" class="text-v2-state-fg-danger">
-              {error()}
-            </span>
-          </Show>
-
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <Show
-              when={step() === 2}
-              fallback={<span class="text-v2-text-text-faint">You can change this later in Settings.</span>}
-            >
-              <Button variant="ghost" disabled={busy()} onClick={() => setStep(1)}>
-                Back
-              </Button>
-            </Show>
-            <Show
-              when={step() === 1}
-              fallback={
-                <Button variant="ghost" disabled={busy()} onClick={() => dialog.close()}>
-                  Skip for now
-                </Button>
-              }
-            >
-              <Button variant="contrast" size="large" disabled={busy() || (needsKey() && !key().trim())} onClick={next}>
-                {needsKey() ? "Connect and continue" : "Continue"}
-              </Button>
-            </Show>
-          </div>
         </div>
-      </DialogBody>
+      </div>
     </Dialog>
   )
 }
