@@ -27,6 +27,7 @@ export type ElectronAPI = {
     appInstalled: boolean
     appRunning: boolean
     cloudKeyProvided: boolean
+    pickedByAtlara: boolean
     model: string | null
     window: number | null
   }>

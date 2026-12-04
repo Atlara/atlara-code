@@ -78,6 +78,11 @@ project or a new day no longer invalidates the system text and tool list.
 
 ## First launch
 
+The splash shows the Atlara Code icon and name, what the window is waiting for, and a tip
+(`packages/desktop/src/renderer/startup/atlara-splash.tsx`). The setup is a screen over the whole window; it
+reuses what startup already learned about the local model and is prepared behind the splash, so it appears
+complete.
+
 The desktop app's first launch is two steps (`packages/app/src/new-session/atlara-setup-dialog.tsx`,
 wired in `packages/desktop/src/renderer/onboarding/atlara-setup.tsx`): where the AI runs (this
 computer, or also Atlara Cloud, connected in the browser or with an API key that is checked before it

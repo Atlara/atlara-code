@@ -5,46 +5,29 @@ import path from "node:path"
 import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { app } from "electron"
 import { Effect } from "effect"
-import { chooseModel, installedModels } from "./atlara-local"
+import { modelFacts } from "./atlara-local"
 import { installedAtlara } from "./atlara-needed"
 import { atlaraSetupDone } from "./atlara-setup-state"
 
-const ATLARA_API = "http://127.0.0.1:27734"
 const CLOUD_MODELS = "https://api.atlara.ai/v1/models"
 
 // Only one window shows setup in a run.
 const claim = { taken: false }
 
-const comparable = (id: string) =>
-  id
-    .trim()
-    .toLowerCase()
-    .replace(/:latest$/u, "")
-
-const agentModels = Effect.tryPromise(async () => {
-  const response = await fetch(`${ATLARA_API}/v1/models`, { signal: AbortSignal.timeout(2_000) })
-  if (!response.ok) return undefined
-  return (await response.json()) as { data?: ReadonlyArray<{ id?: string; context_window?: number }> }
-}).pipe(Effect.orElseSucceed(() => undefined))
-
 export const atlaraSetupInfo = Effect.gen(function* () {
   const show = !atlaraSetupDone() && !claim.taken
   const cloudKeyProvided = Boolean(DeviceCredential.key())
   const appInstalled = installedAtlara() !== undefined
-  if (!show) return { show, appInstalled, appRunning: false, cloudKeyProvided, model: null, window: null }
+  const none = { show, appInstalled, cloudKeyProvided, appRunning: false, pickedByAtlara: false }
+  if (!show) return { ...none, model: null, window: null }
   claim.taken = true
-  const served = yield* agentModels
-  const choice = yield* chooseModel(yield* installedModels)
-  const window = served?.data?.find(
-    (model) => choice && typeof model.id === "string" && comparable(model.id) === comparable(choice.model),
-  )?.context_window
+  const facts = yield* modelFacts
   return {
-    show,
-    appInstalled,
-    appRunning: served !== undefined,
-    cloudKeyProvided,
-    model: choice?.model ?? null,
-    window: window ?? null,
+    ...none,
+    appRunning: facts.answered,
+    pickedByAtlara: facts.pickedByAtlara,
+    model: facts.model ?? null,
+    window: facts.window ?? null,
   }
 })
 
