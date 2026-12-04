@@ -25,7 +25,9 @@ export const make = Effect.fn("Updater.platform")(function* (channel: string) {
   updateClient.channel = "latest"
   updateClient.requestHeaders = { "User-Agent": userAgent }
   updateClient.allowPrerelease = false
-  updateClient.allowDowngrade = true
+  // ATLARA: a beta (0.1.6-beta.1) stays a GitHub pre-release, so "latest" is older than the beta itself: it is not
+  // offered that, only a newer release. A plain release still follows "latest" back if a bad one is withdrawn.
+  updateClient.allowDowngrade = !app.getVersion().includes("-")
   updateClient.autoDownload = false
   updateClient.autoInstallOnAppQuit = process.platform === "darwin"
   yield* Effect.logInfo("auto updater configured", {
