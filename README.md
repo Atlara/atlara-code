@@ -48,7 +48,11 @@ agent, desktop app and terminal interface, and adds:
 [latest release](https://github.com/Atlara/atlara-code/releases) and run it. The installer is not
 signed yet, so Windows shows "Windows protected your PC": click **More info**, then **Run anyway**.
 
-**macOS:** build it on your Mac (needs [Bun](https://bun.sh) and the Xcode command line tools):
+**macOS (Apple silicon):** download `atlara-code-desktop-mac-arm64.dmg` from the
+[latest release](https://github.com/Atlara/atlara-code/releases), open it and drag **Atlara Code** to
+Applications.
+
+**macOS (Intel), or to build it yourself:** needs [Bun](https://bun.sh) and the Xcode command line tools:
 
 ```sh
 git clone https://github.com/Atlara/atlara-code.git
