@@ -8,8 +8,10 @@ export * as AtlaraCursorRulesPlugin from "./atlara-cursor-rules.js"
 //       description only         -> listed; the agent reads it when relevant ("agent requested")
 //       none of these (manual)   -> listed; read only when the developer names it
 // Only the always-applied rules are inlined; the rest are a short index, which keeps the
-// standing prompt small for local models. Project root only for now (Cursor also reads nested
-// `.cursor/rules` folders).
+// standing prompt small for local models.
+//   - Nested `.cursor/rules` folders (e.g. `packages/web/.cursor/rules/`), as Cursor reads them: their
+//     rules are scoped to that folder, so they are never inlined; they are listed with their folder,
+//     and their globs are made relative to the project root.
 
 import { define } from "@opencode/plugin/effect/plugin"
 import { FSUtil } from "@opencode/util/fs-util"
@@ -22,6 +24,8 @@ import { Location } from "../location.js"
 export type Rule = {
   /** Path relative to the project root, with `/` separators. */
   readonly path: string
+  /** Folder the rule applies to, relative to the project root; "" for the root's own `.cursor/rules`. */
+  readonly scope?: string
   readonly description?: string
   readonly globs: ReadonlyArray<string>
   readonly alwaysApply: boolean
@@ -62,6 +66,7 @@ export function parseMdc(rulePath: string, text: string): Rule {
   const description = unquote(fields.get("description") ?? "")
   return {
     path: rulePath,
+    ...(scopeOf(rulePath) ? { scope: scopeOf(rulePath) } : {}),
     ...(description ? { description } : {}),
     globs,
     alwaysApply: unquote(fields.get("alwaysApply") ?? "").toLowerCase() === "true",
@@ -69,20 +74,40 @@ export function parseMdc(rulePath: string, text: string): Rule {
   }
 }
 
+/** The folder a rule file belongs to: the part of its path before `.cursor/rules/` ("" at the root). */
+export function scopeOf(rulePath: string): string {
+  const index = rulePath.lastIndexOf(".cursor/rules/")
+  return index <= 0 ? "" : rulePath.slice(0, index).replace(/\/$/u, "")
+}
+
+/** A glob from a nested rule, made relative to the project root. */
+const scopedGlob = (scope: string, glob: string) => {
+  if (scope === "") return glob
+  return `${scope}/${glob.replace(/^\.?\//u, "")}`
+}
+
 /** The instruction text for a project's Cursor rules, or undefined when there are none. */
 export function renderRules(rules: ReadonlyArray<Rule>): string | undefined {
   const sorted = rules.toSorted((a, b) => a.path.localeCompare(b.path))
-  const always = sorted.filter((rule) => rule.alwaysApply && rule.body !== "")
-  const indexed = sorted.filter((rule) => !rule.alwaysApply)
+  // Only the root's always-apply rules go in the standing prompt; a nested folder's rules matter only there.
+  const always = sorted.filter((rule) => rule.alwaysApply && rule.body !== "" && !rule.scope)
+  const indexed = sorted.filter((rule) => !rule.alwaysApply || (rule.scope && rule.body !== ""))
   if (always.length === 0 && indexed.length === 0) return undefined
   const sections: string[] = []
   for (const rule of always) sections.push(`Cursor rule ${rule.path} (always applies):\n${rule.body}`)
   if (indexed.length > 0) {
     const lines = indexed.map((rule) => {
+      const scope = rule.scope ?? ""
       const when =
         rule.globs.length > 0
-          ? `applies when working on files matching ${rule.globs.join(", ")}`
-          : rule.description
+          ? `applies when working on files matching ${rule.globs.map((glob) => scopedGlob(scope, glob)).join(", ")}`
+          : scope !== "" && rule.alwaysApply
+            ? `applies to all work in ${scope}/`
+            : scope !== ""
+              ? rule.description
+                ? `read it when it is relevant to work in ${scope}/`
+                : `read it only when the developer mentions it, for work in ${scope}/`
+              : rule.description
             ? "read it when it is relevant to the task"
             : "read it only when the developer mentions it"
       return `- ${rule.path}${rule.description ? `: ${rule.description}` : ""} (${when})`
@@ -108,7 +133,7 @@ export const Plugin = define({
     const root = yield* fs.resolve(location.project.directory)
     const legacyPath = path.join(root, ".cursorrules")
     const rulesDirectory = path.join(root, ".cursor", "rules")
-    const loaded: { files: InstructionDiscovery.File[] } = { files: [] }
+    const loaded: { files: InstructionDiscovery.File[]; rootRules: Rule[] } = { files: [], rootRules: [] }
 
     const readText = (file: string) => fs.readFileString(file).pipe(Effect.orElseSucceed(() => undefined))
 
@@ -126,9 +151,26 @@ export const Plugin = define({
           if (text === undefined) continue
           rules.push(parseMdc(path.relative(root, file).split(path.sep).join("/"), text))
         }
-        const content = renderRules(rules)
-        if (content) files.push(new InstructionDiscovery.File({ path: rulesDirectory, content }))
+        loaded.rootRules = rules
+      } else loaded.rootRules = []
+      // Nested `.cursor/rules` folders, skipping dependency and build folders.
+      const nested = yield* fs
+        .scan("**/.cursor/rules/**/*.mdc", {
+          cwd: root,
+          absolute: true,
+          include: "file",
+          dot: true,
+          ignore: [...FSUtil.ignoreGlobs, ".cursor/**"],
+        })
+        .pipe(Effect.orElseSucceed(() => [] as string[]))
+      const nestedRules: Rule[] = []
+      for (const file of nested.toSorted()) {
+        const text = yield* readText(file)
+        if (text === undefined) continue
+        nestedRules.push(parseMdc(path.relative(root, file).split(path.sep).join("/"), text))
       }
+      const content = renderRules([...loaded.rootRules, ...nestedRules])
+      if (content) files.push(new InstructionDiscovery.File({ path: rulesDirectory, content }))
       loaded.files = files
     })
 
