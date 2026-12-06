@@ -16,7 +16,9 @@ test("marks GPU memory of 24 GB and more as high-end", () => {
   expect(Events.vramBucket(0)).toBe("none")
   expect(Events.vramBucket(8 * 1024)).toBe("le8")
   expect(Events.vramBucket(16 * 1024)).toBe("le16")
-  expect(Events.vramBucket(24 * 1024)).toBe("le24")
+  expect(Events.vramBucket(20 * 1024)).toBe("le24")
+  expect(Events.vramBucket(24564)).toBe("gt24")
+  expect(Events.vramBucket(24 * 1024)).toBe("gt24")
   expect(Events.vramBucket(48 * 1024)).toBe("gt24")
 })
 
