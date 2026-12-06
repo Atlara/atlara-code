@@ -85,3 +85,17 @@ test("shows Atlara's reason when the code is refused", async () => {
   )
   expect(String(Exit.isFailure(result.exit) && result.exit.cause)).toContain("This sign-in has expired.")
 })
+
+test("names the person next to the workspace, falling back to their email", async () => {
+  const named = await attempt(
+    () => Response.json({ api_key: "sk-ng-test-key", workspace: "Saara", email: "a@b.co", name: "Sachin Garg" }),
+    async (callback, state) => void (await fetch(`${callback}?code=c&state=${state}`)),
+  )
+  expect(Exit.isSuccess(named.exit)).toBe(true)
+  if (Exit.isSuccess(named.exit)) expect(SignIn.label(named.exit.value)).toBe("Sachin Garg · Saara")
+  const unnamed = await attempt(
+    () => Response.json({ api_key: "sk-ng-test-key", workspace: "Saara", email: "a@b.co" }),
+    async (callback, state) => void (await fetch(`${callback}?code=c&state=${state}`)),
+  )
+  if (Exit.isSuccess(unnamed.exit)) expect(SignIn.label(unnamed.exit.value)).toBe("a@b.co · Saara")
+})

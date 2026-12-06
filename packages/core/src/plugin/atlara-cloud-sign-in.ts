@@ -25,13 +25,22 @@ const CLIENT_ID = "atlara-code"
 const Token = Schema.Struct({
   api_key: Schema.String.check(Schema.isPattern(/^\S+$/)),
   workspace: Schema.optional(Schema.String),
+  email: Schema.optional(Schema.String),
+  name: Schema.optional(Schema.String),
 })
 const Refusal = Schema.Struct({ error: Schema.Struct({ message: Schema.String }) })
 
-/** The workspace the key belongs to, as the connection's name. */
+/** Who is connected: the person's name (else their email) and the workspace, e.g. "Sachin Garg · Saara". */
+export function who(credential: Credential.OAuth) {
+  const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
+  const person = text(credential.metadata?.name) || text(credential.metadata?.email)
+  const workspace = text(credential.metadata?.workspace)
+  return { person, workspace, text: [person, workspace].filter(Boolean).join(" · ") }
+}
+
+/** The connection's name: who is connected, or just the workspace for a connection made before names were kept. */
 export function label(credential: Credential.OAuth) {
-  const workspace = credential.metadata?.workspace
-  return typeof workspace === "string" && workspace ? workspace : undefined
+  return who(credential).text || undefined
 }
 
 export const authorize = (endpoints = ENDPOINTS) =>
@@ -130,7 +139,15 @@ function exchange(url: string, body: Record<string, string>) {
       access: token.api_key,
       refresh: "",
       expires: 0,
-      ...(token.workspace ? { metadata: { workspace: token.workspace } } : {}),
+      ...(token.workspace || token.email || token.name
+        ? {
+            metadata: {
+              ...(token.workspace ? { workspace: token.workspace } : {}),
+              ...(token.email ? { email: token.email } : {}),
+              ...(token.name ? { name: token.name } : {}),
+            },
+          }
+        : {}),
     })
   })
 }

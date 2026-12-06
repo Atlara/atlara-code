@@ -78,6 +78,8 @@ export type HomeProjectsViewProps = {
   onRevealProject: (server: ServerConnection.Any, project: LocalProject) => void
   onClearNotifications: (server: ServerConnection.Any, project: LocalProject) => void
   onHideProject: (server: ServerConnection.Any, project: LocalProject) => void
+  account?: { label: string | undefined }
+  onSignUp?: () => void
   onOpenSettings: () => void
   onOpenHelp: () => void
   /** With `dropdown`, opens the panel from a compact picker at the end of Home's search field. */
@@ -351,6 +353,8 @@ function HomeProjectsPanel(props: HomeProjectsViewProps) {
       <HomeUtilityNav
         class="mb-8 mt-4 hidden shrink-0 lg:flex"
         classList={{ "!hidden": !!props.dropdown }}
+        account={props.account}
+        onSignUp={props.onSignUp}
         onOpenSettings={props.onOpenSettings}
         onOpenHelp={props.onOpenHelp}
         language={props.language}
@@ -362,6 +366,9 @@ function HomeProjectsPanel(props: HomeProjectsViewProps) {
 export function HomeUtilityNav(props: {
   class?: string
   classList?: Record<string, boolean>
+  /** undefined while loading; `label` undefined = not connected to Atlara Cloud. */
+  account?: { label: string | undefined }
+  onSignUp?: () => void
   onOpenSettings: () => void
   onOpenHelp: () => void
   language: ReturnType<typeof useLanguage>
@@ -371,6 +378,19 @@ export function HomeUtilityNav(props: {
       class={`${props.class ?? ""} min-w-0 flex-row justify-between gap-1 lg:flex-col lg:justify-start lg:pr-3 [&>button]:w-auto lg:[&>button]:w-full`}
       classList={props.classList}
     >
+      <Show when={props.account}>
+        {(account) => (
+          <HomeProjectNavButton
+            type="button"
+            class="text-v2-text-text-faint [&>[data-slot=icon-svg]]:text-v2-icon-icon-muted"
+            title={account().label ?? "Sign up for free credits"}
+            onClick={account().label ? props.onOpenSettings : props.onSignUp}
+          >
+            <Icon name={account().label ? "circle-check" : "cloud-upload"} />
+            <span class={`${HOME_PROJECT_NAV_LABEL} truncate`}>{account().label ?? "Sign up for free credits"}</span>
+          </HomeProjectNavButton>
+        )}
+      </Show>
       <HomeProjectNavButton
         type="button"
         class="text-v2-text-text-faint [&>[data-slot=icon-svg]]:text-v2-icon-icon-muted"
