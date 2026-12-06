@@ -57,6 +57,7 @@ export function DesktopAtlaraSetup(props: { api: ElectronAPI; revealed: boolean 
         <AtlaraSetupDialog
           model={info.model ?? undefined}
           pickedByAtlara={info.pickedByAtlara}
+          lowEnd={info.lowEnd}
           window={info.window ?? undefined}
           appInstalled={info.appInstalled}
           appRunning={info.appRunning}
