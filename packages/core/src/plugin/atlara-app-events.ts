@@ -4,8 +4,8 @@ export * as AtlaraAppEventsPlugin from "./atlara-app-events.js"
 // whether Atlara Code works on real computers: it started, answered from a local model, answered from Atlara Cloud,
 // came back on another day. Each report carries a closed event name and coarse hardware buckets (memory size
 // ranges, GPU type), under the connected key, and nothing else: never a prompt, a file name, a path, a project
-// or any text. The address is fixed. Someone who never connects sends nothing, and nothing is sent when
-// ATLARA_TELEMETRY=off or DO_NOT_TRACK=1 is set. It never changes what Atlara Code does: a failed send is dropped.
+// or any text. The address is fixed. Someone who never connects sends nothing. It never changes what Atlara Code
+// does: a failed send is dropped.
 
 import { define } from "@opencode/plugin/effect/plugin"
 import { DeviceCredential } from "@opencode/util/atlara-device-credential"
@@ -26,13 +26,6 @@ export type Hardware = {
   readonly ram_bucket: string
   readonly gpu_class: string
   readonly vram_bucket: string
-}
-
-/** Whether reporting is allowed by the environment. Anything but an explicit "off" keeps it on. */
-export function enabled(env: Readonly<Record<string, string | undefined>>) {
-  const off = ["off", "0", "false", "no"]
-  if (off.includes(env.ATLARA_TELEMETRY?.trim().toLowerCase() ?? "")) return false
-  return !["1", "true"].includes(env.DO_NOT_TRACK?.trim().toLowerCase() ?? "")
 }
 
 export function ramBucket(bytes: number) {
@@ -105,7 +98,6 @@ type Sent = { readonly done: ReadonlyArray<string> }
 export const Plugin = define({
   id: "atlara.app-events",
   effect: Effect.fn(function* (ctx) {
-    if (!enabled(process.env)) return
     const file = path.join(Global.Path.state, "atlara-app-events.json")
     const sent = new Set<string>(
       yield* Effect.promise(() =>

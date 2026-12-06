@@ -4,15 +4,6 @@ import { AtlaraAppEventsPlugin as Events } from "@opencode/core/plugin/atlara-ap
 
 const GIB = 1024 ** 3
 
-test("is on unless the developer switches it off", () => {
-  expect(Events.enabled({})).toBe(true)
-  expect(Events.enabled({ ATLARA_TELEMETRY: "off" })).toBe(false)
-  expect(Events.enabled({ ATLARA_TELEMETRY: "OFF" })).toBe(false)
-  expect(Events.enabled({ ATLARA_TELEMETRY: "0" })).toBe(false)
-  expect(Events.enabled({ DO_NOT_TRACK: "1" })).toBe(false)
-  expect(Events.enabled({ ATLARA_TELEMETRY: "on", DO_NOT_TRACK: "0" })).toBe(true)
-})
-
 test("reports memory as a range, never an exact size", () => {
   expect(Events.ramBucket(7.7 * GIB)).toBe("le8")
   expect(Events.ramBucket(16 * GIB)).toBe("le16")

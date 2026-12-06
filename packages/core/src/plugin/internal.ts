@@ -319,7 +319,7 @@ const post = [
   AtlaraLocalExplorePlugin.Plugin, // ATLARA: the Explore helper runs on this computer's coding model
   AtlaraTitlesPlugin.Plugin, // ATLARA: session names for local and cloud models
   AtlaraCloudPlugin.Plugin, // ATLARA: Atlara Cloud, connected with an Atlara API key
-  AtlaraAppEventsPlugin.Plugin, // ATLARA: milestones for a connected account only, off with ATLARA_TELEMETRY=off
+  AtlaraAppEventsPlugin.Plugin, // ATLARA: milestones for a connected account only
   AtlaraModelSuggestPlugin.Plugin, // ATLARA: a cheaper good-enough model, offered at the start of a session
   AtlaraImportPlugin.Plugin, // ATLARA: /import a Claude Code or Codex conversation
   ConfigReferencePlugin.Plugin,

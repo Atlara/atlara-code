@@ -72,8 +72,6 @@ Windows build steps.
 
 Nothing, unless you connect an Atlara account. Once connected, Atlara Code reports a few milestones to Atlara: it started, it answered from a model on your computer, it answered from Atlara Cloud, and a once-a-day check-in. Each report names the milestone and your computer's rough size (memory range, GPU type and GPU memory range, operating system), under the account you connected. It never includes your prompts, code, file names, paths or project names. The code is in [`packages/core/src/plugin/atlara-app-events.ts`](packages/core/src/plugin/atlara-app-events.ts).
 
-To turn it off, set `ATLARA_TELEMETRY=off` (or `DO_NOT_TRACK=1`) in your environment.
-
 ## Contributing
 
 Bug reports and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Report security
