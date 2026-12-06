@@ -20,6 +20,8 @@ export type AtlaraSetupProps = {
   readonly pickedByAtlara: boolean
   /** That model's context window in tokens, when Atlara reports it. */
   readonly window?: number
+  /** Under 16 GB of memory and no dedicated card: lead with signing up for Atlara Cloud credits. */
+  readonly lowEnd?: boolean
   readonly appInstalled: boolean
   readonly appRunning: boolean
   readonly cloudConnected: boolean
@@ -132,7 +134,9 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
             description={
               step() === 2
                 ? "Nothing is created until you choose."
-                : props.appRunning
+                : props.lowEnd && !props.model
+                  ? "This computer is modest, so models in Atlara Cloud will work much better here."
+                  : props.appRunning
                   ? "Atlara is running on this computer."
                   : props.appInstalled
                     ? "The Atlara app is installed but not running."
@@ -145,8 +149,18 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                 <span class="atlara-setup-card-title">
                   This computer and Atlara Cloud <span class="atlara-setup-pill">Recommended</span>
                 </span>
-                <span>Local models have no charge per request.</span>
-                <span>Pick a cloud model for bigger tasks. It uses your account credits.</span>
+                <Show
+                  when={props.lowEnd && !props.model}
+                  fallback={
+                    <>
+                      <span>Local models have no charge per request.</span>
+                      <span>Pick a cloud model for bigger tasks. It uses your account credits.</span>
+                    </>
+                  }
+                >
+                  <span>Sign up free and get credits to start: no card needed, and it is fast on any computer.</span>
+                  <span>You can add a model on this computer later.</span>
+                </Show>
               </button>
               <button
                 type="button"
@@ -174,11 +188,13 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                     <>
                       <span class="atlara-setup-note-title">No model on this computer yet</span>
                       <span class="text-v2-text-text-muted">
-                        {props.appInstalled
-                          ? "Open the Atlara app, download a model in Models, then restart Atlara Code."
-                          : "The free Atlara app picks and sets up a coding model for your computer."}
+                        {props.lowEnd
+                          ? "This computer has limited memory, so a local model would be slow. Atlara Cloud is the better start."
+                          : props.appInstalled
+                            ? "Open the Atlara app, download a model in Models, then restart Atlara Code."
+                            : "The free Atlara app picks and sets up a coding model for your computer."}
                       </span>
-                      <Show when={!props.appInstalled}>
+                      <Show when={!props.appInstalled && !props.lowEnd}>
                         <div class="pt-2">
                           <Button variant="neutral" onClick={() => props.openUrl(ATLARA_DOWNLOAD_URL)}>
                             Get the free app
@@ -267,7 +283,7 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                         disabled={busy()}
                         onClick={signIn}
                       >
-                        Connect my account
+                        {props.lowEnd ? "Sign up and get free credits" : "Connect my account"}
                       </Button>
                     }
                   >
@@ -282,7 +298,9 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                   <span role="status" class="text-v2-text-text-muted">
                     {waiting()
                       ? "Waiting for you to press Allow in your browser…"
-                      : "Opens your browser: sign in, press Allow and come back. No key to copy."}
+                      : props.lowEnd
+                        ? "Opens your browser: create a free account or sign in, press Allow and come back."
+                        : "Opens your browser: sign in, press Allow and come back. No key to copy."}
                   </span>
                   <Show when={!pasting()}>
                     <Button variant="ghost" onClick={() => setPasting(true)}>

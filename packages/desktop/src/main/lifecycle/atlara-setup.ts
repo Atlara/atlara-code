@@ -3,9 +3,12 @@
 import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { DeviceCredential } from "@opencode/util/atlara-device-credential"
+import { execFile } from "node:child_process"
+import os from "node:os"
 import { app } from "electron"
 import { Effect } from "effect"
 import { modelFacts } from "./atlara-local"
+import { isLowEnd } from "./atlara-low-end"
 import { installedAtlara } from "./atlara-needed"
 import { atlaraSetupDone } from "./atlara-setup-state"
 
@@ -14,16 +17,27 @@ const CLOUD_MODELS = "https://api.atlara.ai/v1/models"
 // Only one window shows setup in a run.
 const claim = { taken: false }
 
+/** A dedicated NVIDIA card answers nvidia-smi; anything else counts as no dedicated card. */
+const hasNvidiaCard = () =>
+  new Promise<boolean>((resolve) => {
+    if (process.platform === "darwin") return resolve(false)
+    execFile("nvidia-smi", ["-L"], { timeout: 3_000, windowsHide: true }, (error, stdout) =>
+      resolve(!error && stdout.includes("GPU")),
+    )
+  })
+
 export const atlaraSetupInfo = Effect.gen(function* () {
   const show = !atlaraSetupDone() && !claim.taken
   const cloudKeyProvided = Boolean(DeviceCredential.key())
   const appInstalled = installedAtlara() !== undefined
-  const none = { show, appInstalled, cloudKeyProvided, appRunning: false, pickedByAtlara: false }
+  const none = { show, appInstalled, cloudKeyProvided, appRunning: false, pickedByAtlara: false, lowEnd: false }
   if (!show) return { ...none, model: null, window: null }
   claim.taken = true
   const facts = yield* modelFacts
+  const discreteGpu = yield* Effect.promise(hasNvidiaCard)
   return {
     ...none,
+    lowEnd: isLowEnd({ platform: process.platform, arch: process.arch, totalMemory: os.totalmem(), discreteGpu }),
     appRunning: facts.answered,
     pickedByAtlara: facts.pickedByAtlara,
     model: facts.model ?? null,

@@ -33,6 +33,7 @@ export const AppGetAtlaraSetup = Rpc.make("AppGetAtlaraSetup", {
     appRunning: Schema.Boolean,
     cloudKeyProvided: Schema.Boolean,
     pickedByAtlara: Schema.Boolean,
+    lowEnd: Schema.Boolean,
     model: Schema.NullOr(Schema.String),
     window: Schema.NullOr(Schema.Number),
   }),

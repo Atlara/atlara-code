@@ -1,9 +1,10 @@
-// ATLARA: what the splash shows under the Atlara Code name: what the window is waiting for, and one thing
-// Atlara Code can do.
+// ATLARA: what the splash shows under the Atlara Code name: what Atlara Code is for, what the window is waiting
+// for, and one thing Atlara Code can do.
 
 import { createSignal, onCleanup } from "solid-js"
 
 const TIPS = [
+  "Your code stays on your computer unless you choose a cloud model.",
   "With a model on your computer, Atlara Code works offline.",
   "New sessions start in Plan: nothing is changed until you approve.",
   "Type /import to carry on a conversation from Claude Code or Codex.",
@@ -18,6 +19,10 @@ export function AtlaraSplashNote(props: { status: string }) {
 
   return (
     <div class="flex flex-col items-center gap-6 px-6 text-center">
+      <div class="flex flex-col items-center gap-1">
+        <span class="text-[18px] font-medium text-v2-text-text-base">Local-first AI coding</span>
+        <span class="text-[14px] text-v2-text-text-muted">Private by default. Works offline. Cloud when you need more power.</span>
+      </div>
       <span role="status" class="text-[14px] text-v2-text-text-muted">
         {props.status}
       </span>
