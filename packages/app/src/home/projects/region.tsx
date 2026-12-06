@@ -41,7 +41,7 @@ export function HomeProjects(props: {
       onRevealProject={props.projects.project.reveal}
       onClearNotifications={props.projects.project.clearNotifications}
       onHideProject={props.projects.project.hide}
-      account={props.projects.utility.account()}
+      accountServer={props.projects.utility.accountServer()}
       onSignUp={props.projects.utility.signUp}
       onOpenSettings={props.projects.utility.settings}
       onOpenHelp={props.projects.utility.help}

@@ -208,7 +208,7 @@ function HomeStory(props: HomeArgs) {
           ...navigation,
           utility: {
             settings: () => setActivity("Opened settings"),
-            account: () => ({ label: "Sachin Garg · Saara" }),
+            accountServer: () => undefined,
             signUp: () => setActivity("Opened sign up"),
             help: () => setActivity("Opened help"),
           },
