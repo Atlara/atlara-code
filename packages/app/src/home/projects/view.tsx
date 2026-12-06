@@ -1,3 +1,6 @@
+import { ServerProvider } from "@/runtime/server/current"
+import { useIntegrations } from "@/providers/catalog/integrations"
+import { activeProviderAccount } from "@/settings/providers/accounts"
 import { createMemo, For, type JSX, onCleanup, Show, splitProps } from "solid-js"
 import { createStore } from "solid-js/store"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
@@ -78,7 +81,7 @@ export type HomeProjectsViewProps = {
   onRevealProject: (server: ServerConnection.Any, project: LocalProject) => void
   onClearNotifications: (server: ServerConnection.Any, project: LocalProject) => void
   onHideProject: (server: ServerConnection.Any, project: LocalProject) => void
-  account?: { label: string | undefined }
+  accountServer?: ServerConnection.Any
   onSignUp?: () => void
   onOpenSettings: () => void
   onOpenHelp: () => void
@@ -353,7 +356,7 @@ function HomeProjectsPanel(props: HomeProjectsViewProps) {
       <HomeUtilityNav
         class="mb-8 mt-4 hidden shrink-0 lg:flex"
         classList={{ "!hidden": !!props.dropdown }}
-        account={props.account}
+        accountServer={props.accountServer}
         onSignUp={props.onSignUp}
         onOpenSettings={props.onOpenSettings}
         onOpenHelp={props.onOpenHelp}
@@ -366,8 +369,7 @@ function HomeProjectsPanel(props: HomeProjectsViewProps) {
 export function HomeUtilityNav(props: {
   class?: string
   classList?: Record<string, boolean>
-  /** undefined while loading; `label` undefined = not connected to Atlara Cloud. */
-  account?: { label: string | undefined }
+  accountServer?: ServerConnection.Any
   onSignUp?: () => void
   onOpenSettings: () => void
   onOpenHelp: () => void
@@ -378,17 +380,11 @@ export function HomeUtilityNav(props: {
       class={`${props.class ?? ""} min-w-0 flex-row justify-between gap-1 lg:flex-col lg:justify-start lg:pr-3 [&>button]:w-auto lg:[&>button]:w-full`}
       classList={props.classList}
     >
-      <Show when={props.account}>
-        {(account) => (
-          <HomeProjectNavButton
-            type="button"
-            class="text-v2-text-text-faint [&>[data-slot=icon-svg]]:text-v2-icon-icon-muted"
-            title={account().label ?? "Sign up for free credits"}
-            onClick={account().label ? props.onOpenSettings : props.onSignUp}
-          >
-            <Icon name={account().label ? "circle-check" : "cloud-upload"} />
-            <span class={`${HOME_PROJECT_NAV_LABEL} truncate`}>{account().label ?? "Sign up for free credits"}</span>
-          </HomeProjectNavButton>
+      <Show when={props.accountServer}>
+        {(server) => (
+          <ServerProvider conn={server()}>
+            <HomeAccountRow onOpenSettings={props.onOpenSettings} onSignUp={props.onSignUp} />
+          </ServerProvider>
         )}
       </Show>
       <HomeProjectNavButton
@@ -753,5 +749,30 @@ function HomeProjectAvatar(props: { project: LocalProject; outline?: boolean }) 
       variant={props.outline ? "outline" : getProjectAvatarVariant(props.project.icon?.color)}
       generated={props.outline ? undefined : getProjectAvatarGenerated(props.project)}
     />
+  )
+}
+
+// ATLARA: who Atlara Code is connected to, like the account at the bottom of other assistants.
+function HomeAccountRow(props: { onOpenSettings: () => void; onSignUp?: () => void }) {
+  const integrations = useIntegrations(() => undefined)
+  const label = createMemo(() => {
+    if (!integrations.ready()) return undefined
+    const connected = activeProviderAccount(integrations.list().find((item) => item.id === "atlara-cloud"))
+    return { text: connected?.label }
+  })
+  return (
+    <Show when={label()}>
+      {(account) => (
+        <HomeProjectNavButton
+          type="button"
+          class="text-v2-text-text-faint [&>[data-slot=icon-svg]]:text-v2-icon-icon-muted"
+          title={account().text ?? "Sign up for free credits"}
+          onClick={account().text ? props.onOpenSettings : props.onSignUp}
+        >
+          <Icon name={account().text ? "circle-check" : "cloud-upload"} />
+          <span class={`${HOME_PROJECT_NAV_LABEL} truncate`}>{account().text ?? "Sign up for free credits"}</span>
+        </HomeProjectNavButton>
+      )}
+    </Show>
   )
 }

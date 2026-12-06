@@ -12,8 +12,6 @@ import { Schema } from "effect"
 import { Persistence } from "@/runtime/persistence/schema"
 import type { HomeController } from "../model"
 import { createProjectActions } from "./actions"
-import { useIntegrations } from "@/providers/catalog/integrations"
-import { activeProviderAccount } from "@/settings/providers/accounts"
 import { ATLARA_CLOUD_URL } from "@/new-session/atlara-tip"
 
 export const HomeServersSchema = Schema.Struct({
@@ -29,13 +27,9 @@ export function createHomeProjectsController(home: HomeController) {
 
   const openSettings = useSettingsCommand()
 
-  // ATLARA: who this app is connected to, shown at the bottom of the sidebar like other assistants do.
-  const integrations = useIntegrations(() => undefined)
-  const account = () => {
-    if (!integrations.ready()) return undefined
-    const connected = activeProviderAccount(integrations.list().find((item) => item.id === "atlara-cloud"))
-    return connected ? { label: connected.label } : { label: undefined }
-  }
+  // ATLARA: the server whose Atlara Cloud connection the sidebar shows. Home sits outside any server's
+  // context, so the row provides it itself.
+  const accountServer = (): ServerConnection.Any | undefined => home.server.list()[0]
 
   const serverManagement = useServerActionsController()
 
@@ -112,7 +106,7 @@ export function createHomeProjectsController(home: HomeController) {
     },
     utility: {
       settings: openSettings,
-      account,
+      accountServer,
       signUp: () => platform.openExternal(ATLARA_CLOUD_URL),
       help: () => platform.openExternal("https://github.com/Atlara/atlara-code/issues"),
     },
