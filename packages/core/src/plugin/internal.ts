@@ -32,6 +32,7 @@ import { AtlaraTitlesPlugin } from "./atlara-titles.js"
 import { AtlaraModelGuardPlugin } from "./atlara-model-guard.js" // ATLARA
 import { AtlaraContextGuardPlugin } from "./atlara-context-guard.js" // ATLARA
 import { AtlaraCloudPlugin } from "./atlara-cloud.js" // ATLARA
+import { AtlaraAppEventsPlugin } from "./atlara-app-events.js" // ATLARA
 import { AtlaraModelSuggestPlugin } from "./atlara-model-suggest.js" // ATLARA
 import { AtlaraLocalExplorePlugin } from "./atlara-local-explore.js" // ATLARA
 import { ConfigLocationWatcherPlugin } from "../config/plugin/location-watcher.js"
@@ -318,6 +319,7 @@ const post = [
   AtlaraLocalExplorePlugin.Plugin, // ATLARA: the Explore helper runs on this computer's coding model
   AtlaraTitlesPlugin.Plugin, // ATLARA: session names for local and cloud models
   AtlaraCloudPlugin.Plugin, // ATLARA: Atlara Cloud, connected with an Atlara API key
+  AtlaraAppEventsPlugin.Plugin, // ATLARA: milestones for a connected account only, off with ATLARA_TELEMETRY=off
   AtlaraModelSuggestPlugin.Plugin, // ATLARA: a cheaper good-enough model, offered at the start of a session
   AtlaraImportPlugin.Plugin, // ATLARA: /import a Claude Code or Codex conversation
   ConfigReferencePlugin.Plugin,
