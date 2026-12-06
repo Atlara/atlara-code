@@ -112,6 +112,8 @@ export function HomeView(props: {
       <div class="hidden shrink-0 px-3 py-2 md:block lg:hidden" classList={{ "!hidden": props.projectScope }}>
         <HomeUtilityNav
           class="flex"
+          account={props.projects.utility.account()}
+          onSignUp={props.projects.utility.signUp}
           onOpenSettings={props.projects.utility.settings}
           onOpenHelp={props.projects.utility.help}
           language={props.projects.copy.language}
