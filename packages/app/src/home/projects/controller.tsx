@@ -29,7 +29,7 @@ export function createHomeProjectsController(home: HomeController) {
 
   // ATLARA: the server whose Atlara Cloud connection the sidebar shows. Home sits outside any server's
   // context, so the row provides it itself.
-  const accountServer = () => home.server.list()[0]
+  const accountServer = (): ServerConnection.Any | undefined => home.server.list()[0]
 
   const serverManagement = useServerActionsController()
 
