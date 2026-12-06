@@ -39,7 +39,7 @@ export function ramBucket(bytes: number) {
 
 /**
  * GPU memory range; a 24 GB card and up (gt24) is what Atlara counts as a high-end machine. Cards report a little
- * under their nominal size (a 24 GB RTX 4090 says 24564 MiB, a 16 GB card about 16376), so the top edge is 23.5 GiB.
+ * under their nominal size (a 24 GB RTX 4090 says 24564 MiB, a 16 GB card about 16376), so the top edge is 23.5 GiB. */
 export function vramBucket(mib: number) {
   const gib = mib / 1024
   if (gib <= 0) return "none"
