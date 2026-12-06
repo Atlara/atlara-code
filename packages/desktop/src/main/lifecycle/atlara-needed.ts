@@ -77,9 +77,11 @@ const waitForAtlara = Effect.gen(function* () {
 export const ensureAtlaraRunning = Effect.gen(function* () {
   if (yield* answering()) return
   const app = installedAtlara()
-  // Installed but stopped: always offer to open it. Not installed: at most once a week after "continue".
-  // Until the two-step first launch is done, it makes this offer itself (atlara-setup-dialog.tsx).
-  if (!app && (!atlaraSetupDone() || !shouldAskForAtlara(readContinuedAt(), Date.now()))) return
+  // Until the two-step first launch is done, it makes this offer itself, after the terms
+  // (atlara-setup-dialog.tsx): asking here would put a system box in front of the first screen.
+  // After that: installed but stopped, always offer to open it. Not installed: at most once a week after "continue".
+  if (!atlaraSetupDone()) return
+  if (!app && !shouldAskForAtlara(readContinuedAt(), Date.now())) return
   const choice = yield* Effect.promise(() =>
     dialog.showMessageBox({
       type: "info",
