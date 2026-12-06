@@ -1,7 +1,15 @@
 // ATLARA: shows the two-step first launch once per install, over the app, and wires it to this window. What it
 // shows is gathered while the splash is still up, so it appears complete as the splash lifts.
 
-import { AtlaraSetupDialog, ServerConnection, useGlobal, useTabs } from "@opencode/app/desktop"
+import {
+  acceptTerms,
+  AtlaraSetupDialog,
+  AtlaraTermsDialog,
+  ServerConnection,
+  termsAccepted,
+  useGlobal,
+  useTabs,
+} from "@opencode/app/desktop"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { createEffect, createSignal, untrack } from "solid-js"
 import type { ElectronAPI } from "../api-types"
@@ -16,6 +24,9 @@ export function DesktopAtlaraSetup(props: { api: ElectronAPI; revealed: boolean 
   const sidecar = ServerConnection.Key.make("sidecar")
   let asked = false
   let shown = false
+  let termsShown = false
+  // Asked before anything else on a first launch, and once on an update that adds it. The setup waits for it.
+  const [accepted, setAccepted] = createSignal(termsAccepted(localStorage))
 
   const prepare = async () => {
     // Asked first: main shows setup to one window per run, so only a window that can show it should ask.
@@ -93,8 +104,26 @@ export function DesktopAtlaraSetup(props: { api: ElectronAPI; revealed: boolean 
   })
 
   createEffect(() => {
+    if (accepted() || termsShown || !props.revealed || !tabs.ready()) return
+    termsShown = true
+    untrack(() =>
+      dialog.show(() => (
+        <AtlaraTermsDialog
+          openUrl={(url) => props.api.openExternal(url)}
+          accept={() => {
+            acceptTerms(localStorage)
+            // Closed first: accepting lets the setup dialog show, and it must not be the one that gets closed.
+            dialog.close()
+            setAccepted(true)
+          }}
+        />
+      )),
+    )
+  })
+
+  createEffect(() => {
     const ready = prepared()
-    if (shown || !ready || !props.revealed || !tabs.ready()) return
+    if (shown || !ready || !accepted() || !props.revealed || !tabs.ready()) return
     shown = true
     untrack(() => show(ready))
   })

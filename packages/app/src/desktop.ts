@@ -24,3 +24,5 @@ export { usePluginServers } from "./runtime/plugin/servers"
 
 // ATLARA: the two-step first launch, wired by the desktop app.
 export { AtlaraSetupDialog } from "./new-session/atlara-setup-dialog"
+export { AtlaraTermsDialog } from "./new-session/atlara-terms-dialog"
+export { acceptTerms, termsAccepted } from "./new-session/atlara-terms"
