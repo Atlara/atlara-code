@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { MAX_CHECKS, appliedPlanToCheck, checkPrompt, findChecks } from "../src/plugin/atlara-check-after-apply"
-import { APPLY_PROMPT } from "../src/plugin/atlara-plan-approval"
+import { APPLY_PROMPT, SWITCH_PROMPT } from "../src/plugin/atlara-plan-approval"
 
 const project = (files: Record<string, string>) => ({ read: async (name: string) => files[name] })
 const pkg = (scripts: Record<string, string>) => JSON.stringify({ scripts })
@@ -70,6 +70,7 @@ describe("appliedPlanToCheck", () => {
 
   test("the turn that implemented an approved plan, once it has finished", () => {
     expect(appliedPlanToCheck([user("u1", "add a counter"), reply("a1"), user("u2", APPLY_PROMPT), reply("a2")])).toBe("u2")
+    expect(appliedPlanToCheck([user("u1", "build it"), reply("a1"), user("u2", SWITCH_PROMPT), reply("a2")])).toBe("u2")
   })
 
   test("not while the apply turn is still the last message, and not for ordinary chat", () => {

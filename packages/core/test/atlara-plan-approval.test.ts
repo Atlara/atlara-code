@@ -118,6 +118,13 @@ test("a reply that says to switch to Build is recognised", () => {
   expect(Approval.asksToSwitch("Plan mode is active, so you need to switch to Build mode first.")).toBe(true)
   expect(Approval.asksToSwitch("Change to the build agent and I will apply it.")).toBe(true)
   expect(Approval.asksToSwitch("Exit plan mode and I'll make the change.")).toBe(true)
+  expect(
+    Approval.asksToSwitch(
+      "One note: I'm in Plan mode, so I can't create the file yet. If this looks right, switch me to a normal agent (or tell me to proceed) and I'll build it.",
+    ),
+  ).toBe(true)
+  expect(Approval.asksToSwitch("Switch to an implementation agent when you're ready.")).toBe(true)
+  expect(Approval.asksToSwitch("Move the logger to the default mode handler.")).toBe(false)
   expect(Approval.asksToSwitch("1. Change the webpack build mode to production.")).toBe(false)
   expect(Approval.asksToSwitch("The build agent runs after you approve.")).toBe(false)
   expect(Approval.asksToSwitch(explanation)).toBe(false)

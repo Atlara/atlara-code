@@ -58,6 +58,14 @@ export function sessionPermissionRequest(
   return sessionTreeRequest(session, request, sessionID, include)
 }
 
+// ATLARA: Atlara's own questions (plan approval, model suggestion, context guard, /import) are plain choice forms
+// tagged `atlara.*`. They use the agent question dock; without this the app never showed them and the agent waited
+// on a question nobody could see.
+export function isQuestionForm(form: { readonly metadata?: { readonly [key: string]: unknown } }) {
+  const kind = form.metadata?.kind
+  return kind === "question" || (typeof kind === "string" && kind.startsWith("atlara."))
+}
+
 export function sessionFormRequest(
   session: SessionInfo[],
   request: Record<string, FormInfo[] | undefined> | ((sessionID: string) => FormInfo[] | undefined),
@@ -68,7 +76,7 @@ export function sessionFormRequest(
     request,
     sessionID,
     (item) =>
-      item.metadata?.kind === "question" ||
+      isQuestionForm(item) ||
       item.metadata?.kind === "websearch.provider" ||
       item.metadata?.kind === "mcp-elicitation",
   )

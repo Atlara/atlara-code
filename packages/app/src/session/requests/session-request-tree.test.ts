@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test"
 import type { FormInfo, PermissionRequest, SessionInfo } from "@opencode/client/promise"
-import { sessionPermissionRequest, sessionFormRequest, sessionTreeIDs } from "@/session/requests/session-request-tree"
+import {
+  isQuestionForm,
+  sessionPermissionRequest,
+  sessionFormRequest,
+  sessionTreeIDs,
+} from "@/session/requests/session-request-tree"
 
 // SAFETY: the request tree reads only a session's id and parentID.
 const session = (input: { id: string; parentID?: string }) =>
@@ -115,5 +120,28 @@ describe("sessionFormRequest", () => {
     ],
   ])("%s", (_name, forms, id) => {
     expect(sessionFormRequest(tree, forms, "root")?.id).toBe(id)
+  })
+})
+
+// ATLARA: Atlara's own questions are shown in the question dock; unknown kinds still are not.
+describe("isQuestionForm", () => {
+  const form = (kind: unknown) => ({ metadata: { kind } })
+
+  test("agent questions and atlara.* questions are shown", () => {
+    expect(isQuestionForm(form("question"))).toBe(true)
+    expect(isQuestionForm(form("atlara.plan-approval"))).toBe(true)
+    expect(isQuestionForm(form("atlara.model-suggest"))).toBe(true)
+  })
+
+  test("other kinds are not", () => {
+    expect(isQuestionForm(form("websearch.provider"))).toBe(false)
+    expect(isQuestionForm(form("mcp-elicitation"))).toBe(false)
+    expect(isQuestionForm(form(undefined))).toBe(false)
+    expect(isQuestionForm({})).toBe(false)
+  })
+
+  test("a pending plan approval is the session's form request", () => {
+    const approval = { ...question("f1", "root"), metadata: { kind: "atlara.plan-approval" } } as FormInfo
+    expect(sessionFormRequest([session({ id: "root" })], { root: [approval] }, "root")?.id).toBe("f1")
   })
 })
