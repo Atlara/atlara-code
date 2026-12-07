@@ -36,11 +36,23 @@ agent, desktop app and terminal interface, and adds:
 - **Understand what it does.** When you approve plans faster than you could read them, or a plan
   touches risky areas (data, security, deletes), Atlara Code asks a quick question about the plan
   first. You can skip it.
+- **Suggests a cheaper model.** At the start of an Atlara Cloud session, when a model costing half as
+  much or less is good enough for your task, it offers to switch. You decide.
 - **Bring your Claude Code or Codex conversation.** Type `/import` to pick one of this project's
   conversations from Claude Code or Codex (or `/import <file>`) and carry on where you left off. Atlara Code
   reads a condensed record of it from your computer; nothing is uploaded.
 - **Your project's rules.** Cursor rules (`.cursor/rules/`, `.cursorrules`) are followed as well
   as `AGENTS.md`.
+
+## See it
+
+**It asks before you approve** a plan that touches something risky:
+
+<img src=".github/assets/atlara-code-plan-question.png" alt="Atlara Code asking what changes for yearly plans before a line of checkout code is removed" width="700" />
+
+**It suggests a cheaper model** when one is good enough:
+
+<img src=".github/assets/atlara-code-model-suggestion.png" alt="Atlara Code suggesting a cheaper model for the task, with options to switch or keep the current one" width="700" />
 
 ## Install
 
