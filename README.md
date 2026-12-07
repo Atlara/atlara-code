@@ -44,20 +44,14 @@ agent, desktop app and terminal interface, and adds:
 
 ## Install
 
-**Windows:** download `atlara-code-desktop-win-x64.exe` from the
-[latest release](https://github.com/Atlara/atlara-code/releases) and run it. The installer is not
-signed yet, so Windows shows "Windows protected your PC": click **More info**, then **Run anyway**.
+**Windows:** download
+[`atlara-code-desktop-win-x64.exe`](https://github.com/Atlara/atlara-code/releases/latest/download/atlara-code-desktop-win-x64.exe)
+and run it. It is signed by Saara Inc. A newly released installer can still show "Windows protected your
+PC" for a while: click **More info**, check the publisher, then **Run anyway**.
 
-**macOS:** build it on your Mac (needs [Bun](https://bun.sh) and the Xcode command line tools):
-
-```sh
-git clone https://github.com/Atlara/atlara-code.git
-cd atlara-code
-bun install
-sh atlara/build-mac.sh
-```
-
-The app is written to `dist/desktop/Atlara Code.app`.
+**macOS (Apple silicon):** download
+[`atlara-code-desktop-mac-arm64.dmg`](https://github.com/Atlara/atlara-code/releases/latest/download/atlara-code-desktop-mac-arm64.dmg),
+open it and drag Atlara Code to Applications. It is signed and notarised by Apple.
 
 **For local models**, install the [Atlara app](https://atlara.ai/download) and download a model in
 it. Atlara Code asks you to start Atlara if it is not running, or carries on without it with
