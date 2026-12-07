@@ -107,3 +107,42 @@ test("library names and versions are not listed as files", () => {
     Approval.summarizePlan("Plan:\n1. Upgrade Node.js and Vue.js to v1.0 in package.json.\n2. Run it.").files,
   ).toEqual(["package.json"])
 })
+
+const switchReply =
+  "I'm in **Plan mode**, so I haven't changed any files. To proceed with Part 1 (the Shiprocket cancel PR), " +
+  "switch me to a build/implement agent and I'll create the branch, make the edits, and raise the PR.\n\n" +
+  "A couple of questions before I build:"
+
+test("a reply that says to switch to Build is recognised", () => {
+  expect(Approval.asksToSwitch(switchReply)).toBe(true)
+  expect(Approval.asksToSwitch("Plan mode is active, so you need to switch to Build mode first.")).toBe(true)
+  expect(Approval.asksToSwitch("Change to the build agent and I will apply it.")).toBe(true)
+  expect(Approval.asksToSwitch("Exit plan mode and I'll make the change.")).toBe(true)
+  expect(Approval.asksToSwitch("1. Change the webpack build mode to production.")).toBe(false)
+  expect(Approval.asksToSwitch("The build agent runs after you approve.")).toBe(false)
+  expect(Approval.asksToSwitch(explanation)).toBe(false)
+})
+
+test("a switch request is offered even when it is not a list of steps, and after the agent's questions", () => {
+  expect(Approval.replyToOffer([{ id: "u1", type: "user" }, assistant("a1", switchReply)])).toEqual({
+    messageID: "a1",
+    switchRequested: true,
+  })
+  // The agent asked questions (tool calls) after proposing the work, then replied briefly.
+  const afterQuestions = [
+    { id: "u1", type: "user" },
+    assistant("a1", switchReply),
+    { id: "a2", type: "assistant", content: [{ type: "tool" }] },
+    assistant("a3", "Thanks, that settles it."),
+  ]
+  expect(Approval.replyToOffer(afterQuestions)).toEqual({ messageID: "a1", switchRequested: true })
+  expect(Approval.replyToOffer([...afterQuestions, { id: "u2", type: "user" }])).toBeUndefined()
+  expect(Approval.replyToOffer([{ id: "u1", type: "user" }, assistant("a1", plan)])).toEqual({
+    messageID: "a1",
+    switchRequested: false,
+  })
+})
+
+test("switching answers apply without the plan prompt", () => {
+  expect(Approval.decide(Approval.SWITCH)).toEqual({ kind: "apply", switchOnly: true })
+})
