@@ -1,7 +1,8 @@
 export * as AtlaraCheckAfterApplyPlugin from "./atlara-check-after-apply.js"
 
 // ATLARA: check the work after an applied plan. When the Build agent finishes the turn that
-// implemented an approved plan (the plan-approval plugin's APPLY_PROMPT), the app asks it, in one
+// implemented an approved plan (the plan-approval plugin's APPLY_PROMPT, or SWITCH_PROMPT after "Switch to
+// Build and start"), the app asks it, in one
 // visible message, to run the project's own checks (type check, lint, tests, found from the
 // project's files, never guessed by the model) and report in plain words what it changed and why,
 // what each check showed, and what the developer should look at. Answers "almost right": the
@@ -18,7 +19,7 @@ import { define } from "@opencode/plugin/effect/plugin"
 import { Agent } from "@opencode/schema/agent"
 import { Effect } from "effect"
 import { Agent as Agents } from "../agent.js"
-import { APPLY_PROMPT } from "./atlara-plan-approval.js"
+import { APPLY_PROMPT, SWITCH_PROMPT } from "./atlara-plan-approval.js"
 
 const build = Agent.ID.make("build")
 
@@ -100,7 +101,8 @@ type ContextMessage = { readonly id: string; readonly type: string; readonly tex
 export function appliedPlanToCheck(messages: ReadonlyArray<ContextMessage>): string | undefined {
   if (messages.at(-1)?.type === "user") return undefined
   const lastUser = messages.findLast((message) => message.type === "user")
-  return lastUser?.text?.trim() === APPLY_PROMPT ? lastUser.id : undefined
+  const text = lastUser?.text?.trim()
+  return text === APPLY_PROMPT || text === SWITCH_PROMPT ? lastUser?.id : undefined
 }
 
 export const Plugin = define({

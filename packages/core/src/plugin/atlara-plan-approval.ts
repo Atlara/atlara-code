@@ -56,11 +56,12 @@ export function looksLikePlan(text: string): boolean {
   return text.split(/\r?\n/u).filter((line) => STEP_LINE.test(line)).length >= MIN_PLAN_STEPS
 }
 
-// "switch to Build mode", "switch me to a build/implement agent", "change to the build agent",
-// "exit Plan mode": the reply says the work needs Build. Within one sentence, and "to ... build" so a
-// plan step such as "change the webpack build mode to production" does not count.
+// "switch to Build mode", "switch me to a build/implement agent", "switch me to a normal agent (or tell
+// me to proceed)", "exit Plan mode": the reply says the work needs Build. Within one sentence, and
+// "to ... <kind of> agent/mode" so a plan step such as "change the webpack build mode to production"
+// does not count.
 const SWITCH_TO_BUILD =
-  /\b(?:switch|swap|change|move|toggle|flip|go)\b[^.!?\n]{0,40}?\bto\s+(?:an?\s+|the\s+)?build(?:\s*\/\s*implement(?:ation)?)?\s+(?:mode|agent)\b|\b(?:exit|leave|turn off|get out of)\s+(?:the\s+)?plan\s+mode\b/iu
+  /\b(?:switch|swap|change|move|toggle|flip|go)\b[^.!?\n]{0,40}?\bto\s+(?:an?\s+|the\s+)?(?:build|implement(?:ation)?|normal|regular|edit(?:ing)?|coding)(?:\s*\/\s*(?:build|implement(?:ation)?))?\s+(?:mode|agent)\b|\b(?:exit|leave|turn off|get out of)\s+(?:the\s+)?plan\s+mode\b/iu
 
 /** Whether a Plan reply tells the developer to switch to Build before it can do the work. */
 export function asksToSwitch(text: string): boolean {

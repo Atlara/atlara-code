@@ -7,7 +7,12 @@ import { useServerSDK } from "@/runtime/server/client"
 import { useLanguage } from "@/runtime/i18n/language"
 import { projectSettingsKey, useSettings } from "@/settings/model"
 import { useWorkspaceLocation } from "@/workspaces/location"
-import { sessionPermissionRequest, sessionFormRequest, sessionTreeIDs } from "@/session/requests/session-request-tree"
+import {
+  isQuestionForm,
+  sessionPermissionRequest,
+  sessionFormRequest,
+  sessionTreeIDs,
+} from "@/session/requests/session-request-tree"
 import { createWebSearchRequest } from "./websearch"
 import { createSessionBackground } from "@/session/requests/background"
 import { createSteerBackground } from "@/session/requests/steer-background"
@@ -113,7 +118,7 @@ export function createSessionRequestModel() {
     if (websearch.request()) return
     const form = formRequest()
 
-    return form?.metadata?.kind === "question" ? form : undefined
+    return form && isQuestionForm(form) ? form : undefined
   })
 
   const elicitationRequest = createMemo(() => {

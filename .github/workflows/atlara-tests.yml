@@ -26,7 +26,7 @@ jobs:
         run: bun run typecheck
       - name: Test
         working-directory: packages/core
-        run: bun run test test/session-compaction.test.ts test/atlara-cloud.test.ts test/atlara-cloud-sign-in.test.ts test/atlara-model-suggest.test.ts test/atlara-local-explore.test.ts test/atlara-device-credential.test.ts test/atlara-app-events.test.ts test/session-environment.test.ts test/atlara-plan-approval.test.ts
+        run: bun run test test/session-compaction.test.ts test/atlara-cloud.test.ts test/atlara-cloud-sign-in.test.ts test/atlara-model-suggest.test.ts test/atlara-local-explore.test.ts test/atlara-device-credential.test.ts test/atlara-app-events.test.ts test/session-environment.test.ts test/atlara-plan-approval.test.ts test/atlara-check-after-apply.test.ts
       - name: Device credential reaches the CLI's server
         working-directory: packages/cli
         run: bun test --timeout 30000 test/atlara-device-credential.test.ts
@@ -42,6 +42,9 @@ jobs:
       - name: First launch rules
         working-directory: packages/app
         run: bun test src/new-session/atlara-setup-rules.test.ts src/new-session/atlara-terms.test.ts
+      - name: Atlara questions are shown
+        working-directory: packages/app
+        run: bun test src/session/requests/session-request-tree.test.ts
       - name: Desktop onboarding tests
         working-directory: packages/desktop
         run: bun test src/renderer/onboarding src/main/lifecycle
