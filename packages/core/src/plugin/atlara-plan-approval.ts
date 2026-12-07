@@ -9,6 +9,11 @@ export * as AtlaraPlanApprovalPlugin from "./atlara-plan-approval.js"
 //   - A typed answer: sent to the Plan agent as the developer's next message.
 // A new message from the developer interrupts the pending question (Form.ask cancels it).
 //
+// The same one-click offer appears when a Plan reply tells the developer to switch to Build ("I'm in
+// Plan mode... switch me to a build agent and I'll make the edits"), even if it is not laid out as
+// steps or answers a question: the agent said what it would do, so the developer should not have to
+// switch by hand and type the request again.
+//
 // Challenge mode (atlara-challenge.ts) runs first when its rules say so: a per-turn note asks the
 // agent for one grounded question about the plan's riskiest part; the approval form follows on the
 // next idle, with an extra "stop challenging me here" option.
@@ -29,6 +34,10 @@ const build = Agent.ID.make("build")
 export const APPLY = "Apply the plan"
 export const KEEP = "Keep planning"
 export const APPLY_AND_STOP = "Apply, and stop challenging me here"
+export const SWITCH = "Switch to Build and start"
+export const SWITCH_PROMPT =
+  "Switched to Build mode. Go ahead with the work you proposed above, using any answers I gave to your questions. " +
+  "When you finish, list the files you changed."
 export const CHALLENGE_SOURCE = "atlara.challenge"
 export const APPLY_PROMPT =
   "The plan above is approved. Implement it now, step by step, and keep to the plan. " +
@@ -45,6 +54,17 @@ const STEP_LINE = /^\s*(?:\d+[.)]|[-*•]|\[[ x]\])\s+\S/u
 export function looksLikePlan(text: string): boolean {
   if (text.trim().length < MIN_PLAN_CHARACTERS) return false
   return text.split(/\r?\n/u).filter((line) => STEP_LINE.test(line)).length >= MIN_PLAN_STEPS
+}
+
+// "switch to Build mode", "switch me to a build/implement agent", "change to the build agent",
+// "exit Plan mode": the reply says the work needs Build. Within one sentence, and "to ... build" so a
+// plan step such as "change the webpack build mode to production" does not count.
+const SWITCH_TO_BUILD =
+  /\b(?:switch|swap|change|move|toggle|flip|go)\b[^.!?\n]{0,40}?\bto\s+(?:an?\s+|the\s+)?build(?:\s*\/\s*implement(?:ation)?)?\s+(?:mode|agent)\b|\b(?:exit|leave|turn off|get out of)\s+(?:the\s+)?plan\s+mode\b/iu
+
+/** Whether a Plan reply tells the developer to switch to Build before it can do the work. */
+export function asksToSwitch(text: string): boolean {
+  return SWITCH_TO_BUILD.test(text)
 }
 
 // Words that ask for a change. A request containing one is a change request even when phrased as a
@@ -129,17 +149,31 @@ const assistantText = (message: ContextMessage | undefined) =>
     .flatMap((part) => (part.type === "text" && typeof part.text === "string" ? [part.text] : []))
     .join("\n")
 
-/** The id of the Plan reply worth approving, or undefined when there is nothing to ask about. */
-export function planToApprove(messages: ReadonlyArray<ContextMessage>): string | undefined {
+/**
+ * The Plan reply to offer, or undefined when there is nothing to ask about. `switchRequested`: the
+ * reply itself says to switch to Build, so it is offered even after a question.
+ */
+export function replyToOffer(
+  messages: ReadonlyArray<ContextMessage>,
+): { readonly messageID: string; readonly switchRequested: boolean } | undefined {
   if (messages.at(-1)?.type === "user") return undefined
   // The latest plan since the developer last spoke, not only the very last reply: OpenCode can add
   // its Plan mode note just after the first request, and the model then replies to that note too.
+  // The same holds when the agent asked questions after proposing the work: the proposal counts.
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index]
     if (message.type === "user") return undefined
-    if (message.type === "assistant" && looksLikePlan(assistantText(message))) return message.id
+    if (message.type !== "assistant") continue
+    const text = assistantText(message)
+    const switchRequested = asksToSwitch(text)
+    if (switchRequested || looksLikePlan(text)) return { messageID: message.id, switchRequested }
   }
   return undefined
+}
+
+/** The id of the Plan reply worth approving, or undefined when there is nothing to ask about. */
+export function planToApprove(messages: ReadonlyArray<ContextMessage>): string | undefined {
+  return replyToOffer(messages)?.messageID
 }
 
 /** The plan's text and the developer request that led to it. */
@@ -160,7 +194,7 @@ export function developerSpokeAfterChallenge(messages: ReadonlyArray<ContextMess
 }
 
 export type Decision =
-  | { readonly kind: "apply"; readonly stopChallenging?: boolean }
+  | { readonly kind: "apply"; readonly stopChallenging?: boolean; readonly switchOnly?: boolean }
   | { readonly kind: "keep" }
   | { readonly kind: "reply"; readonly text: string }
 
@@ -170,6 +204,7 @@ export function decide(answer: unknown): Decision {
   const text = typeof value === "string" ? value.trim() : ""
   if (text === APPLY_AND_STOP) return { kind: "apply", stopChallenging: true }
   if (text === APPLY) return { kind: "apply" }
+  if (text === SWITCH) return { kind: "apply", switchOnly: true }
   if (text === "" || text === KEEP) return { kind: "keep" }
   return { kind: "reply", text }
 }
@@ -219,25 +254,40 @@ export const Plugin = define({
       messageID: string,
       afterChallenge: boolean,
     ) {
-      const options = [
-        { value: APPLY, label: APPLY, description: "Switch to Build and implement the plan" },
-        ...(afterChallenge
-          ? [{ value: APPLY_AND_STOP, label: APPLY_AND_STOP, description: "Apply, and no more checks in this project" }]
-          : []),
-        { value: KEEP, label: KEEP, description: "Stay in Plan mode; type what to change" },
-      ]
       const planText = planAndRequest(yield* ctx.session.context({ sessionID }), messageID).plan
+      // A reply that asks to switch but is not a list of steps gets the plain Plan-mode question.
+      const switchOnly = !afterChallenge && !looksLikePlan(planText)
+      const options = switchOnly
+        ? [
+            { value: SWITCH, label: SWITCH, description: "Switch to Build and do what the agent proposed" },
+            { value: KEEP, label: KEEP, description: "Stay in Plan mode; type what to change" },
+          ]
+        : [
+            { value: APPLY, label: APPLY, description: "Switch to Build and implement the plan" },
+            ...(afterChallenge
+              ? [
+                  {
+                    value: APPLY_AND_STOP,
+                    label: APPLY_AND_STOP,
+                    description: "Apply, and no more checks in this project",
+                  },
+                ]
+              : []),
+            { value: KEEP, label: KEEP, description: "Stay in Plan mode; type what to change" },
+          ]
       const shownAt = Date.now()
       const state = yield* Effect.ensuring(
         forms.ask({
           sessionID,
-          title: "Plan ready",
+          title: switchOnly ? "Plan mode" : "Plan ready",
           metadata: { kind: "atlara.plan-approval", messageID },
           fields: [
             {
               key: "choice",
-              title: "Apply this plan?",
-              description: describePlan(planText),
+              title: switchOnly ? "This chat is in Plan mode. Switch to Build and start?" : "Apply this plan?",
+              description: switchOnly
+                ? "Build lets the agent edit files. You can roll back everything it changes with /undo."
+                : describePlan(planText),
               type: "string",
               options,
               custom: true,
@@ -257,13 +307,16 @@ export const Plugin = define({
         yield* setRubberStamps(0)
         return yield* ctx.session.prompt({ sessionID, text: decision.text })
       }
-      const unread = !afterChallenge && Challenge.rubberStamped(planText, (Date.now() - shownAt) / 1000)
-      yield* setRubberStamps(unread ? (yield* rubberStamps) + 1 : 0)
+      // Only a plan can be approved without reading it; a plain switch leaves the streak alone.
+      if (!decision.switchOnly) {
+        const unread = !afterChallenge && Challenge.rubberStamped(planText, (Date.now() - shownAt) / 1000)
+        yield* setRubberStamps(unread ? (yield* rubberStamps) + 1 : 0)
+      }
       // Stays on this device: only the developer's own choice, never an answer or a score.
       if (decision.stopChallenging) yield* ctx.storage.set(optOutKey, true)
       const session = yield* ctx.session.get({ sessionID })
       if ((yield* effectiveAgent(session.agent)) !== build) yield* ctx.session.switchAgent({ sessionID, agent: build })
-      yield* ctx.session.prompt({ sessionID, text: APPLY_PROMPT })
+      yield* ctx.session.prompt({ sessionID, text: decision.switchOnly ? SWITCH_PROMPT : APPLY_PROMPT })
     })
 
     const offer = (sessionID: Session.ID, messageID: string, afterChallenge: boolean) => {
@@ -293,16 +346,19 @@ export const Plugin = define({
         const challenged = challenging.get(event.sessionID)
         challenging.delete(event.sessionID)
         const afterChallenge = challenged !== undefined && !developerSpokeAfterChallenge(messages, challenged)
-        const messageID = afterChallenge ? challenged : planToApprove(messages)
+        const offered = afterChallenge ? undefined : replyToOffer(messages)
+        const messageID = afterChallenge ? challenged : offered?.messageID
         if (messageID === undefined) return
         if (!afterChallenge) {
           if (asked.get(event.sessionID) === messageID) return
           asked.set(event.sessionID, messageID)
           const { plan: planText, request } = planAndRequest(messages, messageID)
-          // An answer to a question is not a plan to apply, however it is laid out.
-          if (isQuestion(request)) return
+          // An answer to a question is not a plan to apply, however it is laid out, unless the
+          // agent itself says the work needs Build.
+          if (isQuestion(request) && !offered?.switchRequested) return
           const askedInSession = challenges.get(event.sessionID) ?? 0
           if (
+            looksLikePlan(planText) &&
             Challenge.shouldChallenge({
               level: yield* level(),
               plan: planText,
