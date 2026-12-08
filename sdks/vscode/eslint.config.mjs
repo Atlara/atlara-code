@@ -28,7 +28,8 @@ export default [
       curly: "warn",
       eqeqeq: "warn",
       "no-throw-literal": "warn",
-      semi: "warn",
+      // The repository is formatted without semicolons (prettier semi: false at the root).
+      semi: "off",
     },
   },
 ]
