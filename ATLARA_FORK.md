@@ -146,7 +146,9 @@ Besides OpenCode's own `AGENTS.md` / `CLAUDE.md`, the agent reads Cursor's proje
 (`packages/core/src/plugin/atlara-cursor-rules.ts`), so nobody has to rewrite them:
 `.cursorrules` and `.cursor/rules/*.mdc` rules with `alwaysApply: true` are included in full;
 glob, description-only and manual rules are listed in a short index that tells the agent when to
-`read` each one. Project root only for now (Cursor also reads nested `.cursor/rules` folders).
+`read` each one. Nested `.cursor/rules` folders (`packages/web/.cursor/rules/`, skipping `node_modules` and
+the like) are read too, as Cursor does: their rules apply only to work in that folder, so they are listed (globs
+made relative to the project root), never inlined. Changes in a nested folder are picked up on the next rescan.
 
 ## Importing Claude Code and Codex conversations
 
