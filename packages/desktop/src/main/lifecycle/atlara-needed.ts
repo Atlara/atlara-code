@@ -2,7 +2,7 @@
 // the model for the device). At start, before the background service and the model choice, make sure
 // Atlara is answering; if not, say so plainly and offer the next step:
 //   - installed but not running: Open Atlara (start it and wait until it answers), or continue;
-//   - not installed: Get the free app (atlara.ai/download), Use Atlara Cloud (cloud.atlara.ai, for an API key),
+//   - not installed: Download Atlara (the installer), Use Atlara Cloud (cloud.atlara.ai, for an API key),
 //     or not now. After "Not now" it is not asked again for a week (the new-session screen keeps a quiet tip).
 // Continuing is always possible: other model providers can be connected without Atlara.
 
@@ -15,7 +15,13 @@ import { atlaraSetupDone } from "./atlara-setup-state"
 import { Effect } from "effect"
 
 const ATLARA_HEALTH = "http://127.0.0.1:27734/health"
-const DOWNLOAD_URL = "https://atlara.ai/download"
+// The installer itself, so one click downloads it (same addresses as app/src/new-session/atlara-tip.ts).
+const DOWNLOAD_URL =
+  process.platform === "win32"
+    ? "https://cloud.atlara.ai/downloads/Atlara_latest_x64-setup.exe"
+    : process.platform === "darwin" && process.arch === "arm64"
+      ? "https://cloud.atlara.ai/downloads/Atlara_latest_aarch64.pkg"
+      : "https://atlara.ai/download"
 const CLOUD_URL = "https://cloud.atlara.ai"
 
 const promptStatePath = () => path.join(electronApp.getPath("userData"), "atlara-prompt.json")
@@ -103,7 +109,7 @@ export const ensureAtlaraRunning = Effect.gen(function* () {
             "You can use both, or connect another provider.",
             "After choosing Cloud, add your key under Settings, Providers, Atlara Cloud.",
           ].join("\n"),
-      buttons: app ? ["Open Atlara", "Continue without local models"] : ["Get the free app", "Use Atlara Cloud", "Not now"],
+      buttons: app ? ["Open Atlara", "Continue without local models"] : ["Download Atlara", "Use Atlara Cloud", "Not now"],
       defaultId: 0,
       cancelId: app ? 1 : 2,
       noLink: true,

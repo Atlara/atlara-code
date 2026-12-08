@@ -9,7 +9,7 @@ import { useDialog } from "@opencode/ui/context/dialog"
 import { Dialog, DialogTitleGroup } from "@opencode/ui/dialog"
 import { TextInput } from "@opencode/ui/text-input"
 import { createSignal, Match, onCleanup, Show, Switch } from "solid-js"
-import { ATLARA_CLOUD_URL, ATLARA_DOWNLOAD_URL } from "./atlara-tip"
+import { ATLARA_CLOUD_URL, atlaraInstallerUrl } from "./atlara-tip"
 import { hasLittleRoom, modelName, syncedBy } from "./atlara-setup-rules"
 import "./atlara-setup.css"
 
@@ -174,6 +174,7 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                 }}
               >
                 <span class="atlara-setup-card-title">Only this computer</span>
+                <span>Works offline, with a model run by the free Atlara app.</span>
                 <span>
                   {connected()
                     ? "Atlara Cloud stays connected, and is used only if you pick a cloud model."
@@ -186,18 +187,26 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                   when={props.model}
                   fallback={
                     <>
-                      <span class="atlara-setup-note-title">No model on this computer yet</span>
-                      <span class="text-v2-text-text-muted">
-                        {props.lowEnd
-                          ? "This computer has limited memory, so a local model would be slow. Atlara Cloud is the better start."
-                          : props.appInstalled
-                            ? "Open the Atlara app, download a model in Models, then restart Atlara Code."
-                            : "The free Atlara app picks and sets up a coding model for your computer."}
+                      <span class="atlara-setup-note-title">
+                        {props.appInstalled ? "No model on this computer yet" : "To code offline, get the Atlara app"}
                       </span>
-                      <Show when={!props.appInstalled && !props.lowEnd}>
+                      <span class="text-v2-text-text-muted">
+                        {props.appInstalled
+                          ? "Open the Atlara app, download a model in Models, then restart Atlara Code."
+                          : "It's free. Install it, download the model it recommends, then restart Atlara Code. Atlara Code runs local models through it, including if you already use Ollama."}
+                      </span>
+                      <Show when={props.lowEnd}>
+                        <span class="text-v2-text-text-muted">
+                          This computer has limited memory, so a local model will be slow. Use Atlara Cloud while online.
+                        </span>
+                      </Show>
+                      <Show when={!props.appInstalled}>
                         <div class="pt-2">
-                          <Button variant="neutral" onClick={() => props.openUrl(ATLARA_DOWNLOAD_URL)}>
-                            Get the free app
+                          <Button
+                            variant={cloud() ? "neutral" : "contrast"}
+                            onClick={() => props.openUrl(atlaraInstallerUrl(navigator.userAgent, true))}
+                          >
+                            Download Atlara
                           </Button>
                         </div>
                       </Show>
