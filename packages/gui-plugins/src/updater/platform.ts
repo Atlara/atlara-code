@@ -29,7 +29,14 @@ export const make = Effect.fn("Updater.platform")(function* (channel: string) {
   // offered that, only a newer release. A plain release still follows "latest" back if a bad one is withdrawn.
   updateClient.allowDowngrade = !app.getVersion().includes("-")
   updateClient.autoDownload = false
-  updateClient.autoInstallOnAppQuit = process.platform === "darwin"
+  // ATLARA: Windows installs a downloaded update on quit too, so someone who never presses Update still gets it.
+  // Windows shutdown and sign-out emit no quit event, so no install starts while the system is going down.
+  updateClient.autoInstallOnAppQuit = process.platform === "darwin" || process.platform === "win32"
+  // A relaunch opens the app again at once, and the silent installer would then close that new copy.
+  if (process.platform === "win32")
+    (app as NodeJS.EventEmitter).once("atlara-relaunch", () => {
+      updateClient.autoInstallOnAppQuit = false
+    })
   yield* Effect.logInfo("auto updater configured", {
     channel: updateClient.channel,
     allowPrerelease: updateClient.allowPrerelease,
