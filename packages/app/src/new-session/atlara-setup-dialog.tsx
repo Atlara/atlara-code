@@ -204,7 +204,7 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                         <div class="pt-2">
                           <Button
                             variant={cloud() ? "neutral" : "contrast"}
-                            onClick={() => props.openUrl(atlaraInstallerUrl(navigator.userAgent))}
+                            onClick={() => props.openUrl(atlaraInstallerUrl(navigator.userAgent, true))}
                           >
                             Download Atlara
                           </Button>

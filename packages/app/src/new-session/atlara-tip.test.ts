@@ -9,18 +9,18 @@ describe("Atlara tip on the new-session screen", () => {
   test("no local model: offer the Atlara app", () => {
     expect(atlaraTip({ connected: [], dismissedAt: 0, now })).toBe("app")
     expect(atlaraTip({ connected: [{ id: "atlara", models: {} }, cloud], dismissedAt: 0, now })).toBe("app")
-    expect(atlaraTipUrl("app", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")).toBe(
+    expect(atlaraTipUrl("app", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", false)).toBe(
       "https://cloud.atlara.ai/downloads/Atlara_latest_x64-setup.exe",
     )
-    expect(atlaraTipUrl("app", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)")).toBe(
-      "https://cloud.atlara.ai/downloads/Atlara_latest_aarch64.pkg",
-    )
-    expect(atlaraTipUrl("app", "Mozilla/5.0 (X11; Linux x86_64)")).toBe("https://atlara.ai/download")
+    const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"
+    expect(atlaraTipUrl("app", mac, true)).toBe("https://cloud.atlara.ai/downloads/Atlara_latest_aarch64.pkg")
+    expect(atlaraTipUrl("app", mac, false)).toBe("https://atlara.ai/download")
+    expect(atlaraTipUrl("app", "Mozilla/5.0 (X11; Linux x86_64)", true)).toBe("https://atlara.ai/download")
   })
 
   test("local models but no cloud key: offer Atlara Cloud", () => {
     expect(atlaraTip({ connected: [local], dismissedAt: 0, now })).toBe("cloud")
-    expect(atlaraTipUrl("cloud", "")).toBe("https://cloud.atlara.ai")
+    expect(atlaraTipUrl("cloud", "", false)).toBe("https://cloud.atlara.ai")
   })
 
   test("both: nothing to offer", () => {

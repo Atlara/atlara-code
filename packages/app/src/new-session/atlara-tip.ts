@@ -6,10 +6,10 @@ export const ATLARA_DOWNLOAD_URL = "https://atlara.ai/download"
 const ATLARA_INSTALLERS = "https://cloud.atlara.ai/downloads"
 
 /** The Atlara app's installer for this computer, so one click downloads it; the download page elsewhere. */
-export function atlaraInstallerUrl(userAgent: string): string {
+export function atlaraInstallerUrl(userAgent: string, desktop: boolean): string {
   if (/Windows/u.test(userAgent)) return `${ATLARA_INSTALLERS}/Atlara_latest_x64-setup.exe`
-  // Atlara Code ships for Apple silicon only, as does this package.
-  if (/Mac OS X|Macintosh/u.test(userAgent)) return `${ATLARA_INSTALLERS}/Atlara_latest_aarch64.pkg`
+  // Every Mac browser says "Intel". Only the desktop app, which ships for Apple silicon alone, knows this package runs.
+  if (desktop && /Mac OS X|Macintosh/u.test(userAgent)) return `${ATLARA_INSTALLERS}/Atlara_latest_aarch64.pkg`
   return ATLARA_DOWNLOAD_URL
 }
 export const ATLARA_CLOUD_URL = "https://cloud.atlara.ai"
@@ -22,8 +22,8 @@ export const ATLARA_TIP_TEXT: Readonly<Record<AtlaraTip, string>> = {
   cloud: "Larger models when you need them: add an Atlara Cloud key",
 }
 
-export const atlaraTipUrl = (tip: AtlaraTip, userAgent: string) =>
-  tip === "app" ? atlaraInstallerUrl(userAgent) : ATLARA_CLOUD_URL
+export const atlaraTipUrl = (tip: AtlaraTip, userAgent: string, desktop: boolean) =>
+  tip === "app" ? atlaraInstallerUrl(userAgent, desktop) : ATLARA_CLOUD_URL
 
 /** Providers as the catalog lists them: an id and its models. */
 type Connected = ReadonlyArray<{ readonly id: string; readonly models?: Readonly<Record<string, unknown>> }>

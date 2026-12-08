@@ -213,7 +213,7 @@ function NewSessionTips(props: { selection: ComposerModel["model"]["selection"];
   const open = () => {
     if (!tip()) return
     const offer = atlara()
-    if (offer) return platform.openExternal(atlaraTipUrl(offer, navigator.userAgent))
+    if (offer) return platform.openExternal(atlaraTipUrl(offer, navigator.userAgent, platform.platform === "desktop"))
 
     void import("@/providers/connect/dialog").then(({ DialogConnectProvider }) => {
       void dialog.show(() => (

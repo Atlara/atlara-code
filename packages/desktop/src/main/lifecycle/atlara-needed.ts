@@ -19,7 +19,7 @@ const ATLARA_HEALTH = "http://127.0.0.1:27734/health"
 const DOWNLOAD_URL =
   process.platform === "win32"
     ? "https://cloud.atlara.ai/downloads/Atlara_latest_x64-setup.exe"
-    : process.platform === "darwin"
+    : process.platform === "darwin" && process.arch === "arm64"
       ? "https://cloud.atlara.ai/downloads/Atlara_latest_aarch64.pkg"
       : "https://atlara.ai/download"
 const CLOUD_URL = "https://cloud.atlara.ai"
