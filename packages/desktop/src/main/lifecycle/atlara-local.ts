@@ -47,7 +47,7 @@ const comparable = (id: string) =>
 
 /**
  * The models installed in Atlara right now: what its runtimes serve (GET /v1/models) and the files its
- * Ollama holds (with tool support and size). Undefined when neither answers, so callers can tell
+ * Ollama holds (with tool support and size). Undefined when Atlara does not answer, so callers can tell
  * "nothing installed" from "could not ask". `answered` says whether Atlara itself replied.
  */
 const askRuntimes = Effect.gen(function* () {
@@ -61,7 +61,9 @@ const askRuntimes = Effect.gen(function* () {
     { concurrency: 2 },
   )
   const answered = served !== undefined
-  if (served === undefined && tags === undefined) return { answered, installed: undefined }
+  // Local models are only reachable through Atlara (the profile turns the plain Ollama provider off), so an
+  // Ollama running on its own has nothing usable here: listing its models hid the offer to get Atlara.
+  if (served === undefined) return { answered, installed: undefined }
   const byId = new Map<string, InstalledModel>()
   for (const model of ((tags as { models?: unknown } | undefined)?.models ?? []) as Array<{
     name?: string

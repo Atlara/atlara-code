@@ -43,7 +43,7 @@ import { BaseBranchPicker } from "./workspace/selector"
 import { NewSessionBrickBreaker } from "./brick-breaker"
 import { NewSessionPinBoard } from "./pin-board"
 import { NewSessionWordmark } from "./wordmark"
-import { ATLARA_TIP_TEXT, ATLARA_TIP_URL, atlaraTip } from "./atlara-tip"
+import { ATLARA_TIP_TEXT, atlaraTip, atlaraTipUrl } from "./atlara-tip"
 import { usePlatform } from "@/runtime/platform/platform"
 import {
   createWordmarkState,
@@ -213,7 +213,7 @@ function NewSessionTips(props: { selection: ComposerModel["model"]["selection"];
   const open = () => {
     if (!tip()) return
     const offer = atlara()
-    if (offer) return platform.openExternal(ATLARA_TIP_URL[offer])
+    if (offer) return platform.openExternal(atlaraTipUrl(offer, navigator.userAgent))
 
     void import("@/providers/connect/dialog").then(({ DialogConnectProvider }) => {
       void dialog.show(() => (

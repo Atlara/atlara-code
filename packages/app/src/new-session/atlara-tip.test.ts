@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { ATLARA_TIP_DISMISSAL_MS, ATLARA_TIP_URL, atlaraTip } from "./atlara-tip"
+import { ATLARA_TIP_DISMISSAL_MS, atlaraTip, atlaraTipUrl } from "./atlara-tip"
 
 const now = Date.UTC(2026, 11, 1)
 const local = { id: "atlara", models: { "qwen3.5:4b": {} } }
@@ -9,12 +9,18 @@ describe("Atlara tip on the new-session screen", () => {
   test("no local model: offer the Atlara app", () => {
     expect(atlaraTip({ connected: [], dismissedAt: 0, now })).toBe("app")
     expect(atlaraTip({ connected: [{ id: "atlara", models: {} }, cloud], dismissedAt: 0, now })).toBe("app")
-    expect(ATLARA_TIP_URL.app).toBe("https://atlara.ai/download")
+    expect(atlaraTipUrl("app", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")).toBe(
+      "https://cloud.atlara.ai/downloads/Atlara_latest_x64-setup.exe",
+    )
+    expect(atlaraTipUrl("app", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)")).toBe(
+      "https://cloud.atlara.ai/downloads/Atlara_latest_aarch64.pkg",
+    )
+    expect(atlaraTipUrl("app", "Mozilla/5.0 (X11; Linux x86_64)")).toBe("https://atlara.ai/download")
   })
 
   test("local models but no cloud key: offer Atlara Cloud", () => {
     expect(atlaraTip({ connected: [local], dismissedAt: 0, now })).toBe("cloud")
-    expect(ATLARA_TIP_URL.cloud).toBe("https://cloud.atlara.ai")
+    expect(atlaraTipUrl("cloud", "")).toBe("https://cloud.atlara.ai")
   })
 
   test("both: nothing to offer", () => {
