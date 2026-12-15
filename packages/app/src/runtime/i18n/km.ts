@@ -606,7 +606,7 @@ export const dict = {
   "command.project.copyID": "ចម្លង ID គម្រោង",
   "command.session.copyID": "ចម្លង ID សម័យ",
   "server.row.incompatible":
-    "ម៉ាស៊ីនមេនេះកំពុងដំណើរការ Atlara Code {{version}} ដែលមិនត្រូវគ្នាជាមួយកម្មវិធីនេះទេ។ ដំឡើងកំណែទៅ OpenCode V2 ដើម្បីបន្ត។",
+    "ម៉ាស៊ីនមេនេះកំពុងដំណើរការ Atlara Code {{version}} ដែលមិនត្រូវគ្នាជាមួយកម្មវិធីនេះទេ។ ដំឡើងកំណែទៅ Atlara Code ដើម្បីបន្ត។",
   "toast.session.copyID.failed.title": "មិនអាចចម្លង ID សម័យបានទេ",
   "toast.session.copyID.failed.description": "មានកំហុសកើតឡើង ខណៈពេលចម្លង ID សម័យ",
   "toast.project.copyID.failed.title": "មិនអាចចម្លង ID គម្រោងបានទេ",
@@ -616,7 +616,7 @@ export const dict = {
   "error.page.action.reload": "ផ្ទុកឡើងវិញ",
   "session.error.incompatible": "កំណែម៉ាស៊ីនមេនេះមិនត្រូវបានគាំទ្រទេ",
   "session.error.incompatible.description":
-    "{{server}} កំពុងដំណើរការ Atlara Code {{version}} ដែលមិនត្រូវគ្នាជាមួយកម្មវិធីនេះទេ។ ដំឡើងកំណែម៉ាស៊ីនមេទៅ OpenCode V2 ដើម្បីបន្ត។",
+    "{{server}} កំពុងដំណើរការ Atlara Code {{version}} ដែលមិនត្រូវគ្នាជាមួយកម្មវិធីនេះទេ។ ដំឡើងកំណែម៉ាស៊ីនមេទៅ Atlara Code ដើម្បីបន្ត។",
   "session.background.moveInline": "ចុច {{keybind}} ដើម្បីផ្លាស់ទីការងារដែលកំពុងដំណើរការទៅផ្ទៃខាងក្រោយ",
   "dialog.server.menu.hide": "លាក់ពីបញ្ជីគម្រោង",
   "dialog.server.menu.show": "បង្ហាញក្នុងបញ្ជីគម្រោង",

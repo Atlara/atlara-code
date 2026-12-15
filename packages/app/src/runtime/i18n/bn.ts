@@ -609,7 +609,7 @@ export const dict = {
   "command.project.copyID": "প্রকল্পের ID কপি করুন",
   "command.session.copyID": "সেশনের ID কপি করুন",
   "server.row.incompatible":
-    "এই সার্ভারে Atlara Code {{version}} চলছে, যা এই অ্যাপের সঙ্গে সামঞ্জস্যপূর্ণ নয়। চালিয়ে যেতে এটিকে OpenCode V2-এ আপগ্রেড করুন।",
+    "এই সার্ভারে Atlara Code {{version}} চলছে, যা এই অ্যাপের সঙ্গে সামঞ্জস্যপূর্ণ নয়। চালিয়ে যেতে এটিকে Atlara Code-এ আপগ্রেড করুন।",
   "toast.session.copyID.failed.title": "সেশন ID কপি করা যায়নি",
   "toast.session.copyID.failed.description": "সেশন ID কপি করার সময় একটি ত্রুটি ঘটেছে",
   "toast.project.copyID.failed.title": "প্রকল্প ID কপি করা যায়নি",
@@ -619,7 +619,7 @@ export const dict = {
   "error.page.action.reload": "পুনরায় লোড করুন",
   "session.error.incompatible": "এই সার্ভার সংস্করণটি সমর্থিত নয়",
   "session.error.incompatible.description":
-    "{{server}}-এ Atlara Code {{version}} চলছে, যা এই অ্যাপের সঙ্গে সামঞ্জস্যপূর্ণ নয়। চালিয়ে যেতে সার্ভারটি OpenCode V2-এ আপগ্রেড করুন।",
+    "{{server}}-এ Atlara Code {{version}} চলছে, যা এই অ্যাপের সঙ্গে সামঞ্জস্যপূর্ণ নয়। চালিয়ে যেতে সার্ভারটি Atlara Code-এ আপগ্রেড করুন।",
   "session.background.moveInline": "চলমান কাজটি পটভূমিতে সরাতে {{keybind}} চাপুন",
   "dialog.server.menu.hide": "প্রকল্পের তালিকা থেকে লুকান",
   "dialog.server.menu.show": "প্রকল্পের তালিকায় দেখান",

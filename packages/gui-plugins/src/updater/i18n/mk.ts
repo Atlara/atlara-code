@@ -4,10 +4,10 @@ export default {
   "action.checking": "Се проверува…",
   "action.downloading": "Се презема…",
   "action.installRestart": "Инсталирајте и рестартирајте",
-  "action.download": "Преземи OpenCode",
+  "action.download": "Преземи Atlara Code",
   "action.installing": "Се инсталира…",
   "toast.latest.title": "Ажуриран си",
-  "toast.latest.description": "Ја извршувате најновата верзија на OpenCode.",
+  "toast.latest.description": "Ја извршувате најновата верзија на Atlara Code.",
   "migration.title": "Премини од Beta на Stable",
   "migration.description":
     "Засега OpenCode Beta преминува на OpenCode Stable. Преземете ја верзијата {{version}}, а потоа инсталирајте го OpenCode од сликата на дискот за да продолжите да добивате ажурирања.",
@@ -33,7 +33,7 @@ export default {
   "action.reloading": "Се превчитува…",
   "web.ready.title": "Ажурирањето е подготвено",
   "web.ready.message":
-    "Нова верзија на OpenCode е подготвена. Превчитајте за да ја користите во секој отворен прозорец.",
+    "Нова верзија на Atlara Code е подготвена. Превчитајте за да ја користите во секој отворен прозорец.",
   "web.reload": "Превчитај",
   "web.reset.title": "Превчитај од серверот",
   "web.reset.description": "Избриши ја зачуваната копија на апликацијата и вчитај ја тековната верзија од серверот",

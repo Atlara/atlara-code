@@ -4,9 +4,9 @@
   content.
 -->
 
-# Report an opencode Issue
+# Report an Atlara Code Issue
 
-Use this skill when the user wants to report an opencode issue or bug. Your job
+Use this skill when the user wants to report an Atlara Code issue or bug. Your job
 is to turn the user's problem into a useful GitHub issue with standard
 diagnostics plus the context needed to reproduce and resolve it.
 
@@ -16,7 +16,9 @@ diagnostics plus the context needed to reproduce and resolve it.
 2. Ask only for missing details that are necessary to reproduce or understand
    impact.
 3. Draft the issue in the standard format below.
-4. Publish it with GitHub CLI after the user confirms the title and body.
+4. Publish it with GitHub CLI in the Atlara Code repository
+   (`gh issue create --repo Atlara/atlara-code`) after the user confirms the
+   title and body.
 
 Do not publish an issue without user confirmation. If GitHub CLI is not
 installed or not authenticated, explain the blocker and provide the exact issue
@@ -26,7 +28,7 @@ title/body for the user.
 
 Collect these values when possible:
 
-- opencode version: run `opencode --version`.
+- Atlara Code version: run `atlara-code --version`.
 - Operating system: run `uname -a` on Unix-like systems, or `ver` on Windows.
 - Terminal: inspect `$TERM`, `$TERM_PROGRAM`, `$COLORTERM`, and any obvious
   terminal app context the user provides.
@@ -34,7 +36,7 @@ Collect these values when possible:
   Windows when relevant.
 - Install/channel context: include whether this appears to be local, dev, beta,
   or release if the version output or environment reveals it.
-- Active plugins: inspect opencode config for configured plugins when possible.
+- Active plugins: inspect Atlara Code config for configured plugins when possible.
   Check likely config locations such as `opencode.json`, `opencode.jsonc`,
   `.opencode/opencode.json`, and `~/.config/opencode/opencode.json`. Record
   configured plugin entries, local plugin files under `.opencode/plugin/` or
@@ -53,7 +55,7 @@ Capture the details that make the issue actionable:
 - Reproduction steps, ideally minimal and numbered.
 - Relevant logs, stack traces, screenshots, terminal output, or config snippets.
 - Whether the issue is reproducible consistently, intermittently, or only once.
-- Recent changes that may be related, such as updating opencode, changing
+- Recent changes that may be related, such as updating Atlara Code, changing
   config, installing a plugin, changing terminal, or switching workspace.
 - Workarounds tried and whether they helped.
 
@@ -72,7 +74,7 @@ otherwise:
 
 ## Environment
 
-- opencode version: <!-- value or Unavailable: reason -->
+- Atlara Code version: <!-- value or Unavailable: reason -->
 - OS: <!-- value or Unavailable: reason -->
 - Terminal: <!-- value or Unavailable: reason -->
 - Shell: <!-- value or Unavailable: reason -->

@@ -605,7 +605,7 @@ export const dict = {
   "command.project.copyID": "העתק מזהה פרויקט",
   "command.session.copyID": "העתק מזהה הפעלה",
   "server.row.incompatible":
-    "שרת זה מריץ את Atlara Code \u2068{{version}}\u2069, שאינו תואם ליישום זה. יש לשדרג אותו ל-OpenCode V2 כדי להמשיך.",
+    "שרת זה מריץ את Atlara Code \u2068{{version}}\u2069, שאינו תואם ליישום זה. יש לשדרג אותו ל-Atlara Code כדי להמשיך.",
   "toast.session.copyID.failed.title": "העתקת מזהה ההפעלה נכשלה",
   "toast.session.copyID.failed.description": "אירעה שגיאה בעת העתקת מזהה ההפעלה",
   "toast.project.copyID.failed.title": "העתקת מזהה הפרויקט נכשלה",
@@ -615,7 +615,7 @@ export const dict = {
   "error.page.action.reload": "טען מחדש",
   "session.error.incompatible": "גרסת השרת הזו אינה נתמכת",
   "session.error.incompatible.description":
-    "\u2068{{server}}\u2069 מריץ את Atlara Code \u2068{{version}}\u2069, שאינו תואם ליישום זה. יש לשדרג את השרת ל-OpenCode V2 כדי להמשיך.",
+    "\u2068{{server}}\u2069 מריץ את Atlara Code \u2068{{version}}\u2069, שאינו תואם ליישום זה. יש לשדרג את השרת ל-Atlara Code כדי להמשיך.",
   "session.background.moveInline": "יש ללחוץ על \u2068{{keybind}}\u2069 כדי להעביר עבודה פעילה לרקע",
   "session.background.runningCount.two": "{{count}} פריטים פועלים ברקע",
   "desktop.menu.installCli": "התקנת CLI...",

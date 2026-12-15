@@ -606,7 +606,7 @@ export const dict = {
   "command.project.copyID": "პროექტის ID-ის კოპირება",
   "command.session.copyID": "სესიის ID-ის კოპირება",
   "server.row.incompatible":
-    "ამ სერვერზე გაშვებულია Atlara Code {{version}}, რომელიც ამ აპთან თავსებადი არ არის. გასაგრძელებლად განაახლეთ OpenCode V2-მდე.",
+    "ამ სერვერზე გაშვებულია Atlara Code {{version}}, რომელიც ამ აპთან თავსებადი არ არის. გასაგრძელებლად განაახლეთ Atlara Code-მდე.",
   "toast.session.copyID.failed.title": "სესიის ID-ის კოპირება ვერ მოხერხდა",
   "toast.session.copyID.failed.description": "სესიის ID-ის კოპირებისას შეცდომა მოხდა",
   "toast.project.copyID.failed.title": "პროექტის ID-ის კოპირება ვერ მოხერხდა",
@@ -616,7 +616,7 @@ export const dict = {
   "error.page.action.reload": "ხელახლა ჩატვირთვა",
   "session.error.incompatible": "სერვერის ეს ვერსია მხარდაჭერილი არ არის",
   "session.error.incompatible.description":
-    "{{server}}-ზე გაშვებულია Atlara Code {{version}}, რომელიც ამ აპთან თავსებადი არ არის. გასაგრძელებლად განაახლეთ სერვერი OpenCode V2-მდე.",
+    "{{server}}-ზე გაშვებულია Atlara Code {{version}}, რომელიც ამ აპთან თავსებადი არ არის. გასაგრძელებლად განაახლეთ სერვერი Atlara Code-მდე.",
   "session.background.moveInline": "მიმდინარე სამუშაოს ფონურ რეჟიმში გადასატანად დააჭირეთ {{keybind}}-ს",
   "dialog.server.menu.hide": "პროექტების სიიდან დამალვა",
   "dialog.server.menu.show": "პროექტების სიაში ჩვენება",

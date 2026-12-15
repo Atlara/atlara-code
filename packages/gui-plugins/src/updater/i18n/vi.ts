@@ -4,10 +4,10 @@ export default {
   "action.checking": "Đang kiểm tra…",
   "action.downloading": "Đang tải xuống…",
   "action.installRestart": "Cài đặt và khởi động lại",
-  "action.download": "Tải OpenCode xuống",
+  "action.download": "Tải Atlara Code xuống",
   "action.installing": "Đang cài đặt…",
   "toast.latest.title": "Đã cập nhật",
-  "toast.latest.description": "Bạn đang chạy phiên bản mới nhất của OpenCode.",
+  "toast.latest.description": "Bạn đang chạy phiên bản mới nhất của Atlara Code.",
   "migration.title": "Chuyển từ Beta sang bản ổn định",
   "migration.description":
     "Hiện tại, OpenCode Beta đang chuyển sang OpenCode ổn định. Hãy tải phiên bản {{version}} xuống, sau đó cài đặt OpenCode từ ảnh đĩa để tiếp tục nhận bản cập nhật.",
@@ -33,7 +33,7 @@ export default {
   "action.reloading": "Đang tải lại…",
   "web.ready.title": "Bản cập nhật đã sẵn sàng",
   "web.ready.message":
-    "Phiên bản mới của OpenCode đã sẵn sàng. Tải lại để dùng phiên bản này trong mọi cửa sổ đang mở.",
+    "Phiên bản mới của Atlara Code đã sẵn sàng. Tải lại để dùng phiên bản này trong mọi cửa sổ đang mở.",
   "web.reload": "Tải lại",
   "web.reset.title": "Tải lại từ máy chủ",
   "web.reset.description": "Xóa bản sao đã lưu của ứng dụng và tải phiên bản hiện tại từ máy chủ",

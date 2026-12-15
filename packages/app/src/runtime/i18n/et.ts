@@ -602,7 +602,7 @@ export const dict = {
   "command.project.copyID": "Kopeeri projekti ID",
   "command.session.copyID": "Kopeeri seansi ID",
   "server.row.incompatible":
-    "See server käitab Atlara Code'i versiooni {{version}}, mis ei ühildu selle rakendusega. Jätkamiseks uuenda server OpenCode V2-le.",
+    "See server käitab Atlara Code'i versiooni {{version}}, mis ei ühildu selle rakendusega. Jätkamiseks uuenda server Atlara Code-le.",
   "toast.session.copyID.failed.title": "Seansi ID kopeerimine ebaõnnestus",
   "toast.session.copyID.failed.description": "Seansi ID kopeerimisel tekkis viga",
   "toast.project.copyID.failed.title": "Projekti ID kopeerimine ebaõnnestus",
@@ -612,7 +612,7 @@ export const dict = {
   "error.page.action.reload": "Laadi uuesti",
   "session.error.incompatible": "Seda serveriversiooni ei toetata",
   "session.error.incompatible.description":
-    "{{server}} käitab Atlara Code'i versiooni {{version}}, mis ei ühildu selle rakendusega. Jätkamiseks uuenda server OpenCode V2-le.",
+    "{{server}} käitab Atlara Code'i versiooni {{version}}, mis ei ühildu selle rakendusega. Jätkamiseks uuenda server Atlara Code-le.",
   "session.background.moveInline": "Vajuta {{keybind}}, et teisaldada käimasolev töö taustale",
   "dialog.server.menu.hide": "Peida projektide loendist",
   "dialog.server.menu.show": "Kuva projektide loendis",

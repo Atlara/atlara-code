@@ -620,7 +620,7 @@ export const dict = {
   "command.project.copyID": "Kopijuoti projekto ID",
   "command.session.copyID": "Kopijuoti seanso ID",
   "server.row.incompatible":
-    "Šiame serveryje veikia Atlara Code {{version}}, nesuderinama su šia programa. Norėdami tęsti, atnaujinkite serverį į OpenCode V2.",
+    "Šiame serveryje veikia Atlara Code {{version}}, nesuderinama su šia programa. Norėdami tęsti, atnaujinkite serverį į Atlara Code.",
   "toast.session.copyID.failed.title": "Nepavyko nukopijuoti seanso ID",
   "toast.session.copyID.failed.description": "Kopijuojant seanso ID įvyko klaida",
   "toast.project.copyID.failed.title": "Nepavyko nukopijuoti projekto ID",
@@ -630,7 +630,7 @@ export const dict = {
   "error.page.action.reload": "Įkelti iš naujo",
   "session.error.incompatible": "Ši serverio versija nepalaikoma",
   "session.error.incompatible.description":
-    "Serveryje {{server}} veikia Atlara Code {{version}}, nesuderinama su šia programa. Norėdami tęsti, atnaujinkite serverį į OpenCode V2.",
+    "Serveryje {{server}} veikia Atlara Code {{version}}, nesuderinama su šia programa. Norėdami tęsti, atnaujinkite serverį į Atlara Code.",
   "session.background.moveInline": "Paspauskite {{keybind}}, kad perkeltumėte vykdomą darbą į foną",
   "session.background.runningCount.few": "{{count}} elementai vykdomi fone",
   "session.background.runningCount.many": "{{count}} elementų vykdoma fone",

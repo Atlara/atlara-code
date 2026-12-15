@@ -613,7 +613,7 @@ export const dict = {
   "command.project.copyID": "Layihə ID-sini kopyala",
   "command.session.copyID": "Sessiya ID-sini kopyala",
   "server.row.incompatible":
-    "Bu server bu tətbiqlə uyğun olmayan Atlara Code {{version}} versiyasını işlədir. Davam etmək üçün onu OpenCode V2-yə yeniləyin.",
+    "Bu server bu tətbiqlə uyğun olmayan Atlara Code {{version}} versiyasını işlədir. Davam etmək üçün onu Atlara Code-yə yeniləyin.",
   "toast.session.copyID.failed.title": "Sessiya ID-sini kopyalamaq mümkün olmadı",
   "toast.session.copyID.failed.description": "Sessiya ID-si kopyalanarkən xəta baş verdi",
   "toast.project.copyID.failed.title": "Layihə ID-sini kopyalamaq mümkün olmadı",
@@ -623,7 +623,7 @@ export const dict = {
   "error.page.action.reload": "Yenidən yüklə",
   "session.error.incompatible": "Bu server versiyası dəstəklənmir",
   "session.error.incompatible.description":
-    "{{server}} bu tətbiqlə uyğun olmayan Atlara Code {{version}} versiyasını işlədir. Davam etmək üçün serveri OpenCode V2-yə yeniləyin.",
+    "{{server}} bu tətbiqlə uyğun olmayan Atlara Code {{version}} versiyasını işlədir. Davam etmək üçün serveri Atlara Code-yə yeniləyin.",
   "session.background.moveInline": "İşləyən işi arxa plana keçirmək üçün {{keybind}} basın",
   "dialog.server.menu.hide": "Layihə siyahısından gizlət",
   "dialog.server.menu.show": "Layihə siyahısında göstər",

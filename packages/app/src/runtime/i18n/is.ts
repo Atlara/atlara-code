@@ -610,7 +610,7 @@ export const dict = {
   "command.project.copyID": "Afrita auðkenni verkefnis",
   "command.session.copyID": "Afrita auðkenni setu",
   "server.row.incompatible":
-    "Þessi netþjónn keyrir Atlara Code {{version}}, sem er ekki samhæft þessu forriti. Uppfærðu hann í OpenCode V2 til að halda áfram.",
+    "Þessi netþjónn keyrir Atlara Code {{version}}, sem er ekki samhæft þessu forriti. Uppfærðu hann í Atlara Code til að halda áfram.",
   "toast.session.copyID.failed.title": "Ekki tókst að afrita auðkenni setu",
   "toast.session.copyID.failed.description": "Villa kom upp við að afrita auðkenni setu",
   "toast.project.copyID.failed.title": "Ekki tókst að afrita auðkenni verkefnis",
@@ -620,7 +620,7 @@ export const dict = {
   "error.page.action.reload": "Endurhlaða",
   "session.error.incompatible": "Þessi útgáfa netþjónsins er ekki studd",
   "session.error.incompatible.description":
-    "{{server}} keyrir Atlara Code {{version}}, sem er ekki samhæft þessu forriti. Uppfærðu netþjóninn í OpenCode V2 til að halda áfram.",
+    "{{server}} keyrir Atlara Code {{version}}, sem er ekki samhæft þessu forriti. Uppfærðu netþjóninn í Atlara Code til að halda áfram.",
   "session.background.moveInline": "Ýttu á {{keybind}} til að færa verk sem er í gangi í bakgrunn",
   "dialog.server.menu.hide": "Fela á verkefnalista",
   "dialog.server.menu.show": "Sýna á verkefnalista",

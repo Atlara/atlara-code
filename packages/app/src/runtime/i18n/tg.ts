@@ -609,7 +609,7 @@ export const dict = {
   "command.project.copyID": "Нусхабардории ID-и лоиҳа",
   "command.session.copyID": "Нусхабардории ID-и сессия",
   "server.row.incompatible":
-    "Ин сервер Atlara Code {{version}}-ро иҷро мекунад, ки бо ин барнома мувофиқ нест. Барои идома онро ба OpenCode V2 навсозӣ кунед.",
+    "Ин сервер Atlara Code {{version}}-ро иҷро мекунад, ки бо ин барнома мувофиқ нест. Барои идома онро ба Atlara Code навсозӣ кунед.",
   "toast.session.copyID.failed.title": "Нусхабардории ID-и сессия муяссар нашуд",
   "toast.session.copyID.failed.description": "Ҳангоми нусхабардории ID-и сессия хато рӯй дод",
   "toast.project.copyID.failed.title": "Нусхабардории ID-и лоиҳа муяссар нашуд",
@@ -619,7 +619,7 @@ export const dict = {
   "error.page.action.reload": "Аз нав бор кардан",
   "session.error.incompatible": "Ин версияи сервер дастгирӣ намешавад",
   "session.error.incompatible.description":
-    "{{server}} Atlara Code {{version}}-ро иҷро мекунад, ки бо ин барнома мувофиқ нест. Барои идома серверро ба OpenCode V2 навсозӣ кунед.",
+    "{{server}} Atlara Code {{version}}-ро иҷро мекунад, ки бо ин барнома мувофиқ нест. Барои идома серверро ба Atlara Code навсозӣ кунед.",
   "session.background.moveInline": "Барои ба замина гузаронидани кори иҷрошаванда {{keybind}}-ро пахш кунед",
   "dialog.server.menu.hide": "Аз рӯйхати лоиҳаҳо пинҳон кунед",
   "dialog.server.menu.show": "Дар рӯйхати лоиҳаҳо нишон диҳед",

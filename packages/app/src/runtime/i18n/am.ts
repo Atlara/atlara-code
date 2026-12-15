@@ -594,7 +594,7 @@ export const dict = {
   "command.project.copyID": "የፕሮጀክት IDን ቅዳ",
   "command.session.copyID": "የክፍለ ጊዜ IDን ቅዳ",
   "server.row.incompatible":
-    "ይህ አገልጋይ Atlara Code {{version}}ን እያስኬደ ነው፣ ይህም ከዚህ መተግበሪያ ጋር ተኳሃኝ አይደለም። ለመቀጠል ወደ OpenCode V2 ያሻሽሉት።",
+    "ይህ አገልጋይ Atlara Code {{version}}ን እያስኬደ ነው፣ ይህም ከዚህ መተግበሪያ ጋር ተኳሃኝ አይደለም። ለመቀጠል ወደ Atlara Code ያሻሽሉት።",
   "toast.session.copyID.failed.title": "የክፍለ ጊዜ IDን መቅዳት አልተሳካም",
   "toast.session.copyID.failed.description": "የክፍለ ጊዜ IDን ሲቀዳ ስህተት ተፈጥሯል",
   "toast.project.copyID.failed.title": "የፕሮጀክት IDን መቅዳት አልተሳካም",
@@ -604,7 +604,7 @@ export const dict = {
   "error.page.action.reload": "ዳግም ጫን",
   "session.error.incompatible": "ይህ የአገልጋይ ስሪት አይደገፍም",
   "session.error.incompatible.description":
-    "{{server}} Atlara Code {{version}}ን እያስኬደ ነው፣ ይህም ከዚህ መተግበሪያ ጋር ተኳሃኝ አይደለም። ለመቀጠል አገልጋዩን ወደ OpenCode V2 ያሻሽሉት።",
+    "{{server}} Atlara Code {{version}}ን እያስኬደ ነው፣ ይህም ከዚህ መተግበሪያ ጋር ተኳሃኝ አይደለም። ለመቀጠል አገልጋዩን ወደ Atlara Code ያሻሽሉት።",
   "session.background.moveInline": "እየሄደ ያለውን ሥራ ወደ ዳራ ለማንቀሳቀስ {{keybind}}ን ይጫኑ",
   "dialog.server.menu.hide": "ከፕሮጀክት ዝርዝር ደብቅ",
   "dialog.server.menu.show": "በፕሮጀክት ዝርዝር ውስጥ አሳይ",
