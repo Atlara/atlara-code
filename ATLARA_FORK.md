@@ -305,17 +305,25 @@ full price, and developers cannot see that. One formula, `packages/util/src/atla
 from the session's own replies (when the latest finished, its prompt size, the model's prices and `cache.ttl`,
 5 minutes when unset). It is an estimate: the provider decides how long it keeps a cache.
 
-- **Chip** (`packages/app/src/composer/atlara-cache-chip.tsx`): beside the model, "Cached · 4:12" or "Cache
-  expired", with the prompt size and the share read from the cache. Hidden for models on this computer (their
-  cache is kept by memory, not time) and for providers that never report cache reads.
+- **Chip** (`packages/app/src/composer/atlara-cache-chip.tsx`): beside the model, "Cached · 4:12" or "Cache likely
+  expired · safe to switch". A click opens a short panel (a hover tooltip was easy to miss) with the prompt size,
+  the share read from the cache, and that it is an estimate. Hidden for models on this computer (their cache is
+  kept by memory, not time) and for providers that never report cache reads.
+- **Keep warm** (`packages/core/src/plugin/atlara-keep-warm.ts`): while the cache is warm the panel offers to keep it
+  warm for 15 minutes. It pings like upstream's `warming` (`ctx.session.generate` with the same keep-alive prompt,
+  shortly before the cache would expire, never during a request), only for that Session and only when asked; the
+  chip then reads "Kept warm · 12:30". It stops at the end, on Stop, or after a ping that rebuilt the cache instead
+  of reading it.
 - **Before a costly switch** (`packages/core/src/plugin/atlara-cache.ts`): when the new model would re-read the
   conversation for at least 25 credits AND 3 times the session's average turn, the request waits for a form:
   switch now, or stay on the cached model. Same provider only (only then can the request still go to the previous
   model). Size alone is no signal: most coding prompts are far over 20K tokens.
 - **After an expiry** (same plugin): the free moment to switch. On Atlara Cloud the model advisor judges the new
   message (as the start-of-session suggestion does) and a good-enough model at least half the price is offered.
-- Forms wait at most 2 minutes; no answer keeps the developer's own choice. Sub-agent sessions never ask.
-- Keeping a cache warm on purpose is upstream's `warming` setting (`packages/core/src/plugin/warming.ts`).
+- The switch question waits at most 2 minutes. Model suggestions (this one and the start-of-session one) are offers,
+  not questions: they close by themselves after 6 seconds. No answer keeps the developer's own choice. Sub-agent
+  sessions never ask.
+- Keeping every session warm from config is upstream's `warming` setting (`packages/core/src/plugin/warming.ts`).
 
 ## Working rules
 

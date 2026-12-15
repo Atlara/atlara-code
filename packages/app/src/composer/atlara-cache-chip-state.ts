@@ -58,37 +58,65 @@ export function stepsFromMessages(messages: ReadonlyArray<unknown>): Step[] {
 export type CacheChip = {
   readonly warm: boolean
   readonly label: string
+  /** One-line headline of the panel the chip opens. */
+  readonly headline: string
   readonly detail: string
+  /** Cached tokens, for the keep-warm offer. */
+  readonly tokens: number
   /** When the chip next needs redrawing (epoch ms), or undefined when it no longer changes on its own. */
   readonly expiresAt?: number
+  /** Keep-warm is running until this time (epoch ms). */
+  readonly keptUntil?: number
 }
+
+/** What the keep-warm plugin reports for the Session (`AtlaraKeepWarm.State`), the fields used here. */
+export type KeepWarm = { readonly until?: number; readonly warmUntil?: number }
+
+const ESTIMATE =
+  "This is an estimate: the provider decides how long it keeps a cache, and Atlara Code cannot ask it."
 
 /**
  * What the chip shows, or undefined when there is nothing to say: no reply yet, a model on this computer, or a
  * provider that never reported reading anything from a cache.
  */
-export function cacheChip(messages: ReadonlyArray<unknown>, now: number, ttl?: string): CacheChip | undefined {
+export function cacheChip(
+  messages: ReadonlyArray<unknown>,
+  now: number,
+  ttl?: string,
+  keepWarm?: KeepWarm,
+): CacheChip | undefined {
   const steps = stepsFromMessages(messages)
   const state = cacheState(steps, now, () => cacheLifetimeMs(ttl), () => undefined)
   if (!state) return undefined
   if (LOCAL_PROVIDERS.has(state.model.slice(0, state.model.indexOf("/")))) return undefined
   if (!steps.some((step) => step.model === state.model && (step.tokens?.cache.read ?? 0) > 0)) return undefined
   const size = formatTokens(state.promptTokens)
-  if (state.warm)
+  const running = keepWarm?.until !== undefined && keepWarm.until > now ? keepWarm.until : undefined
+  // A keep-warm refresh reads the cache without adding a message, so its clock can run past the replies' one.
+  const expiresAt = Math.max(state.warm ? state.expiresAt : 0, keepWarm?.warmUntil ?? 0)
+  if (expiresAt > now)
     return {
       warm: true,
-      label: `Cached · ${formatRemaining(state.expiresAt - now)}`,
+      label: running ? `Kept warm · ${formatRemaining(running - now)}` : `Cached · ${formatRemaining(expiresAt - now)}`,
+      headline: running
+        ? `Keeping the cache warm for ${formatRemaining(running - now)} more`
+        : `Cache warm for about ${formatRemaining(expiresAt - now)}`,
       detail:
-        `About ${size} tokens of this conversation are cached (${Math.round(state.hitRate * 100)}% of the last ` +
-        "request was read from the cache). Switching model now reads it all again at full price. " +
-        "The time left is an estimate: the provider decides how long it keeps a cache.",
-      expiresAt: state.expiresAt,
+        `About ${size} tokens of this conversation are cached` +
+        (state.warm ? ` (${Math.round(state.hitRate * 100)}% of the last request was read from the cache)` : "") +
+        ". Your next message reads them at the cheap cached price. Switching model now reads them all again at full " +
+        `price. ${ESTIMATE}`,
+      tokens: state.promptTokens,
+      expiresAt: running ? Math.min(expiresAt, running) : expiresAt,
+      ...(running ? { keptUntil: running } : {}),
     }
   return {
     warm: false,
-    label: "Cache expired",
+    label: "Cache likely expired · safe to switch",
+    headline: "Safe to switch model now",
     detail:
-      `The cache has probably expired, so your next message reads the whole conversation (${size} tokens) again ` +
-      "whichever model answers. Switching model now costs nothing extra.",
+      `The cache has most likely expired, so your next message reads the whole conversation (${size} tokens) again ` +
+      `at full price whichever model answers. Switching model now costs nothing extra. ${ESTIMATE}`,
+    tokens: state.promptTokens,
   }
 }

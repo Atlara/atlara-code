@@ -17,11 +17,14 @@ import { define, type Context } from "@opencode/plugin/effect/plugin"
 import { Model } from "@opencode/schema/model"
 import type { Session } from "@opencode/schema/session"
 import { DeviceCredential } from "@opencode/util/atlara-device-credential"
-import { Effect, FiberMap } from "effect"
+import { Duration, Effect, FiberMap, Option } from "effect"
 import { Form } from "../form.js"
 import { Provider } from "../provider.js"
 import { BASE_URL, PROVIDER_ID } from "./atlara-cloud.js"
 import { remember } from "./atlara-titles.js"
+
+/** A model suggestion is an offer, not a question: it closes by itself, keeping the developer's model, unless answered. */
+export const SUGGESTION_TIMEOUT = Duration.seconds(6)
 
 const ADVICE_URL = `${BASE_URL}/model-advice`
 /** Only a model at least this many times cheaper for the request is worth interrupting the developer for. */
@@ -136,7 +139,8 @@ export const Plugin = define({
       if (!key) return
       const found = suggestion(yield* advise(key, chosen, text))
       if (!found || kept.has(chosen)) return
-      const state = yield* forms.ask({
+      // Closes by itself after SUGGESTION_TIMEOUT (interrupting the ask cancels the form): an offer, not a question.
+      const answered = yield* forms.ask({
         sessionID,
         title: "A cheaper model fits this task",
         metadata: { kind: "atlara.model-suggest", model: chosen, suggested: found.model },
@@ -161,9 +165,9 @@ export const Plugin = define({
             custom: false,
           },
         ],
-      })
-      if (state.status !== "answered") return
-      const raw = state.answer["choice"]
+      }).pipe(Effect.timeoutOption(SUGGESTION_TIMEOUT))
+      if (Option.isNone(answered) || answered.value.status !== "answered") return
+      const raw = answered.value.answer["choice"]
       const choice = Array.isArray(raw) ? raw[0] : raw
       if (choice === SWITCH_PREFIX + found.model) {
         return yield* ctx.session.switchModel({

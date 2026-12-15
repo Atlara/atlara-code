@@ -37,6 +37,7 @@ import { AtlaraAppEventsPlugin } from "./atlara-app-events.js" // ATLARA
 import { AtlaraModelSuggestPlugin } from "./atlara-model-suggest.js" // ATLARA
 import { AtlaraCachePlugin } from "./atlara-cache.js" // ATLARA
 import { AtlaraFeedbackPlugin } from "./atlara-feedback.js" // ATLARA
+import { AtlaraKeepWarmPlugin } from "./atlara-keep-warm.js" // ATLARA
 import { AtlaraLocalExplorePlugin } from "./atlara-local-explore.js" // ATLARA
 import { ConfigLocationWatcherPlugin } from "../config/plugin/location-watcher.js"
 import { ConfigMcpPlugin } from "../config/plugin/mcp.js"
@@ -327,6 +328,7 @@ const post = [
   AtlaraModelSuggestPlugin.Plugin, // ATLARA: a cheaper good-enough model, offered at the start of a session
   AtlaraCachePlugin.Plugin, // ATLARA: ask before a switch drops a warm cache; suggest a model once it expired
   AtlaraFeedbackPlugin.Plugin, // ATLARA: thumbs on a turn, sent to the router for the requests it made
+  AtlaraKeepWarmPlugin.Plugin, // ATLARA: keeps a prompt cache warm for a while, when the developer asks
   AtlaraImportPlugin.Plugin, // ATLARA: /import a Claude Code or Codex conversation
   ConfigReferencePlugin.Plugin,
   ConfigAgentPlugin.Plugin,
