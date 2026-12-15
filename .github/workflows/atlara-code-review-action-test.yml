@@ -1,0 +1,21 @@
+# Test of the Atlara Code Review Action (CODE-22). Not for merging.
+name: Atlara Code Review Action (test)
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  review:
+    # Only pull requests from this repository: forks get no secrets.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Atlara/code-review-action@v1
+        with:
+          atlara_api_key: ${{ secrets.ATLARA_API_KEY }}
