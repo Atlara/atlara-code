@@ -9,7 +9,7 @@ import { define } from "@opencode/plugin/effect/plugin"
 import { AtlaraFeedback } from "@opencode/schema/atlara-feedback"
 import { Session } from "@opencode/schema/session"
 import type { SessionMessage } from "@opencode/schema/session-message"
-import { DateTime, Effect, Option, Schema } from "effect"
+import { DateTime, Effect, Option, Schema, Semaphore } from "effect"
 import { BASE_URL, PROVIDER_ID } from "./atlara-cloud.js"
 import { atlaraKey } from "./atlara-model-suggest.js"
 
@@ -70,7 +70,7 @@ export const Plugin = define({
   id: "atlara.feedback",
   effect: Effect.fn(function* (ctx) {
     // One writer at a time: responses of parallel requests would otherwise drop each other's ids.
-    const lock = yield* Effect.makeSemaphore(1)
+    const lock = Semaphore.makeUnsafe(1)
 
     const requests = (sessionID: string) =>
       ctx.storage.get(REQUESTS + sessionID).pipe(Effect.map((value) => Option.getOrElse(decodeRequests(value), () => [])))
@@ -83,7 +83,7 @@ export const Plugin = define({
         const id = event.response.headers.get("x-request-id")
         if (!id || !event.response.ok) return
         const at = Date.now()
-        yield* lock.withPermits(1)(
+        yield* lock.withPermit(
           requests(event.sessionID).pipe(
             Effect.flatMap((kept) => ctx.storage.set(REQUESTS + event.sessionID, keep(kept, [id, at]).map(([rid, rat]) => [rid, rat]))),
           ),
@@ -104,10 +104,10 @@ export const Plugin = define({
             const results = yield* Effect.forEach(ids, (id) => sendRating(key, id, input.rating), { concurrency: 4 })
             const sent = results.filter(Boolean).length
             if (sent === 0) return { rating: "" as const, sent }
-            yield* lock.withPermits(1)(
+            yield* lock.withPermit(
               ratings(input.sessionID).pipe(
                 Effect.flatMap((current) => {
-                  const next: AtlaraFeedback.Ratings = { ...current }
+                  const next: Record<string, AtlaraFeedback.Rating> = { ...current }
                   if (input.rating) next[input.messageID] = input.rating
                   else delete next[input.messageID]
                   return ctx.storage.set(RATINGS + input.sessionID, next)
