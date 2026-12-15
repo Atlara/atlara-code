@@ -35,6 +35,7 @@ import { AtlaraCloudPlugin } from "./atlara-cloud.js" // ATLARA
 import { AtlaraAppEventsPlugin } from "./atlara-app-events.js" // ATLARA
 import { AtlaraModelSuggestPlugin } from "./atlara-model-suggest.js" // ATLARA
 import { AtlaraCachePlugin } from "./atlara-cache.js" // ATLARA
+import { AtlaraFeedbackPlugin } from "./atlara-feedback.js" // ATLARA
 import { AtlaraLocalExplorePlugin } from "./atlara-local-explore.js" // ATLARA
 import { ConfigLocationWatcherPlugin } from "../config/plugin/location-watcher.js"
 import { ConfigMcpPlugin } from "../config/plugin/mcp.js"
@@ -323,6 +324,7 @@ const post = [
   AtlaraAppEventsPlugin.Plugin, // ATLARA: milestones for a connected account only
   AtlaraModelSuggestPlugin.Plugin, // ATLARA: a cheaper good-enough model, offered at the start of a session
   AtlaraCachePlugin.Plugin, // ATLARA: ask before a switch drops a warm cache; suggest a model once it expired
+  AtlaraFeedbackPlugin.Plugin, // ATLARA: thumbs on a turn, sent to the router for the requests it made
   AtlaraImportPlugin.Plugin, // ATLARA: /import a Claude Code or Codex conversation
   ConfigReferencePlugin.Plugin,
   ConfigAgentPlugin.Plugin,

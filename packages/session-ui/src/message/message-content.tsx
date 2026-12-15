@@ -30,6 +30,7 @@ import {
 import { useMarkdown } from "../context/markdown"
 import { useSources } from "../context/sources"
 import { SourcesChip } from "../sources/sources-chip"
+import { TurnRatingButtons } from "./turn-rating-buttons" // ATLARA
 import type { TurnSources } from "../sources/sources"
 import { ImagePreview } from "@opencode/ui/image-preview"
 import { getFilename } from "@opencode/util/path"
@@ -1246,6 +1247,10 @@ export function AssistantTextContent(props: {
           onClick={() => copy.copy(props.text)}
           aria-label={copy.copied() ? i18n.t("ui.message.copied") : i18n.t("ui.message.copyResponse")}
         />
+        {/* ATLARA: thumbs on a finished turn (CODE-21); the host decides where ratings go. */}
+        <Show when={props.message.time.completed !== undefined}>
+          <TurnRatingButtons messageID={props.message.id} providerID={props.message.model.providerID} />
+        </Show>
         <Show when={meta().length > 0}>
           <span data-slot="text-part-meta">
             <MetaItems items={meta()} slot="text-part" />
