@@ -297,6 +297,18 @@ All of Atlara Cloud's models, `auto` included, are listed in the model picker by
 `packages/app/src/providers/models/models.tsx`): the catalogue has no release dates, and the picker otherwise
 hides models older than six months.
 
+### Credits: running low, run out, own key refused
+
+On Auto, a workspace whose credits ran out keeps getting answers from Atlara's free tier (free models, slower and
+less capable) instead of an error. Atlara's responses say so in headers, and `packages/core/src/plugin/atlara-credits.ts`
+turns them into a short form shown like the model suggestion: free tier (`X-Atlara-Service-Tier: best-effort-free`,
+with the reason: credits, monthly budget or this computer's cloud limit), credits running low
+(`X-Atlara-Credits-Low`), or the workspace's own provider key saved in Atlara was refused and Atlara's provider
+answered on credits (`X-Atlara-Fallback-Reason: byok-failed`). Choices open Billing, the Atlara app download or
+Model APIs on cloud.atlara.ai; the text also points at Settings > Providers. It never blocks the reply, closes by
+itself after 90 s, and shows once per session (low credits once per run), never in sub-agent sessions. A request
+refused outright (402) still shows the existing Add credits error.
+
 ## Prompt cache: what it is worth, at the moments it is lost
 
 A coding session re-sends the whole conversation on every request; while the provider holds it in its prompt

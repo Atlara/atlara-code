@@ -33,6 +33,7 @@ import { AtlaraModelGuardPlugin } from "./atlara-model-guard.js" // ATLARA
 import { AtlaraContextGuardPlugin } from "./atlara-context-guard.js" // ATLARA
 import { AtlaraCloudPlugin } from "./atlara-cloud.js" // ATLARA
 import { AtlaraCloudKeyPlugin } from "./atlara-cloud-key.js" // ATLARA
+import { AtlaraCreditsPlugin } from "./atlara-credits.js" // ATLARA
 import { AtlaraAppEventsPlugin } from "./atlara-app-events.js" // ATLARA
 import { AtlaraModelSuggestPlugin } from "./atlara-model-suggest.js" // ATLARA
 import { AtlaraCachePlugin } from "./atlara-cache.js" // ATLARA
@@ -324,6 +325,7 @@ const post = [
   AtlaraTitlesPlugin.Plugin, // ATLARA: session names for local and cloud models
   AtlaraCloudPlugin.Plugin, // ATLARA: Atlara Cloud, connected with an Atlara API key
   AtlaraCloudKeyPlugin.Plugin, // ATLARA: a revoked or unknown key shows "Needs sign-in" and says how to fix it
+  AtlaraCreditsPlugin.Plugin, // ATLARA: say it when credits run low or out (free tier), or an own key was refused
   AtlaraAppEventsPlugin.Plugin, // ATLARA: milestones for a connected account only
   AtlaraModelSuggestPlugin.Plugin, // ATLARA: a cheaper good-enough model, offered at the start of a session
   AtlaraCachePlugin.Plugin, // ATLARA: ask before a switch drops a warm cache; suggest a model once it expired
