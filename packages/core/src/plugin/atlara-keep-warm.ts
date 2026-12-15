@@ -14,7 +14,7 @@ import type { SessionHooks } from "@opencode/plugin/effect/session"
 import { AtlaraKeepWarm } from "@opencode/schema/atlara-keep-warm"
 import { Session } from "@opencode/schema/session"
 import { cacheLifetimeMs } from "@opencode/util/atlara-cache-state"
-import { Cause, Duration, Effect, FiberMap, Stream } from "effect"
+import { Duration, Effect, FiberMap, Stream } from "effect"
 
 /** How long a developer can ask for; longer than this is better served by sending the next message. */
 export const MAX_MINUTES = 60
@@ -46,7 +46,7 @@ type Running = { until: number; refreshes: number }
 export const Plugin = define({
   id: "atlara.keep-warm",
   effect: Effect.fn(function* (ctx) {
-    const lifetime = cacheLifetimeMs()
+    const lifetime = cacheLifetimeMs(undefined)
     /** When each Session last sent a request or ping (epoch ms): when its cache's lifetime started. */
     const lastSent = new Map<string, number>()
     /** Sessions with a request in flight; a ping would compete with it. */
@@ -81,10 +81,11 @@ export const Plugin = define({
           }
           lastSent.set(sessionID, Date.now())
           const result = yield* ctx.session.generate({ sessionID: Session.ID.make(sessionID), prompt: PROMPT }).pipe(
-            Effect.catchCause((cause) =>
-              Cause.hasInterruptsOnly(cause)
-                ? Effect.failCause(cause)
-                : Effect.logWarning("atlara keep-warm: ping failed", { sessionID, cause }).pipe(Effect.as(undefined)),
+            // A failure ends keep-warm; an interrupt (Stop) still interrupts.
+            Effect.catch((error) =>
+              Effect.logWarning("atlara keep-warm: ping failed", { sessionID, error: String(error) }).pipe(
+                Effect.as(undefined),
+              ),
             ),
           )
           if (!result || !kept(result.tokens)) break
