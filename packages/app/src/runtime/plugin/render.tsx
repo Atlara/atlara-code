@@ -22,6 +22,8 @@ import {
   type MarkdownCodeBlocks,
 } from "@opencode/session-ui/context/markdown"
 import { SourcesProvider } from "@opencode/session-ui/context/sources"
+import { TurnRatingProvider } from "@opencode/session-ui/context/turn-rating" // ATLARA
+import { createTurnRatingHost } from "@/session/atlara-turn-rating" // ATLARA
 import { sourcesExperiment } from "@opencode/session-ui/sources/experiment"
 import { useTheme } from "@opencode/ui/theme/context"
 import type { DesktopTheme } from "@opencode/ui/theme/types"
@@ -173,6 +175,8 @@ export function PluginLinks(props: ParentProps<{ session: MountedSession; active
   )
 
   const codeBlocks = createCodeBlocks(() => props.session, Links)
+  // ATLARA: thumbs on turns answered through Atlara Cloud (CODE-21).
+  const rating = createTurnRatingHost(() => props.session)
 
   return (
     <Links codeBlocks={codeBlocks}>
@@ -181,7 +185,7 @@ export function PluginLinks(props: ParentProps<{ session: MountedSession; active
         icons={sourcesExperiment.icons}
         onOpen={(from) => void host.links.open({ href: from, origin: "sources", session: props.session })}
       >
-        {props.children}
+        <TurnRatingProvider host={rating}>{props.children}</TurnRatingProvider>
       </SourcesProvider>
     </Links>
   )
