@@ -11,7 +11,8 @@ export * as AtlaraCachePlugin from "./atlara-cache.js"
 //    asked about the new message (the same call as the start-of-session suggestion), and a good-enough model that is
 //    at least half the price is offered before the request goes out.
 //
-// Both forms wait at most `ASK_TIMEOUT`; no answer keeps what the developer already chose. Everything is an estimate
+// The switch question waits at most `ASK_TIMEOUT`, the expiry suggestion `SUGGESTION_TIMEOUT`; no answer keeps what the
+// developer already chose. Everything is an estimate
 // from the session's own replies (`@opencode/util/atlara-cache-state`): providers decide how long they keep a cache.
 // Local models are free and have no price, so they never ask. Sub-agent sessions never ask.
 
@@ -33,7 +34,7 @@ import {
 import { Clock, DateTime, Duration, Effect, Option } from "effect"
 import { Form } from "../form.js"
 import { PROVIDER_ID } from "./atlara-cloud.js"
-import { advise, atlaraKey, KEEP_PREFIX, SWITCH_PREFIX, suggestion } from "./atlara-model-suggest.js"
+import { advise, atlaraKey, KEEP_PREFIX, SUGGESTION_TIMEOUT, SWITCH_PREFIX, suggestion } from "./atlara-model-suggest.js"
 import { remember } from "./atlara-titles.js"
 
 /** A form left unanswered this long keeps the developer's own choice, so a request never waits for an empty room. */
@@ -151,9 +152,9 @@ export const Plugin = define({
     // Models the developer chose to keep after an expiry suggestion, until Atlara Code restarts.
     const kept = new Set<string>()
 
-    const choose = (input: Parameters<typeof forms.ask>[0]) =>
+    const choose = (input: Parameters<typeof forms.ask>[0], wait: Duration.Duration = ASK_TIMEOUT) =>
       forms.ask(input).pipe(
-        Effect.timeoutOption(ASK_TIMEOUT),
+        Effect.timeoutOption(wait),
         Effect.map((state) => {
           if (Option.isNone(state) || state.value.status !== "answered") return undefined
           const raw = state.value.answer["choice"]
@@ -257,7 +258,7 @@ export const Plugin = define({
               custom: false,
             },
           ],
-        })
+        }, SUGGESTION_TIMEOUT)
         if (choice === SWITCH_PREFIX + found.model) {
           const model = Model.Ref.make({ providerID: event.model.providerID, id: Model.ID.make(found.model) })
           event.model = model
