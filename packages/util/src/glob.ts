@@ -9,6 +9,10 @@ export namespace Glob {
     dot?: boolean
     symlink?: boolean
     ignore?: string[]
+    /** How many folders below `cwd` to look; unlimited when unset. */
+    maxDepth?: number
+    /** Stops the scan (it then fails) when aborted. */
+    signal?: AbortSignal
   }
 
   function toGlobOptions(options: Options): GlobOptionsWithFileTypesFalse {
@@ -19,6 +23,8 @@ export namespace Glob {
       follow: options.symlink ?? false,
       nodir: options.include !== "all",
       ignore: options.ignore,
+      ...(options.maxDepth !== undefined ? { maxDepth: options.maxDepth } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
     }
   }
 

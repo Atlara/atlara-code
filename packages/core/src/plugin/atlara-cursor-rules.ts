@@ -12,9 +12,14 @@ export * as AtlaraCursorRulesPlugin from "./atlara-cursor-rules.js"
 //   - Nested `.cursor/rules` folders (e.g. `packages/web/.cursor/rules/`), as Cursor reads them: their
 //     rules are scoped to that folder, so they are never inlined; they are listed with their folder,
 //     and their globs are made relative to the project root.
+//   - The nested search is bounded: never in a home folder, a folder above it or a whole drive (a session opened
+//     there would crawl everything under it: 0.1.11 froze for minutes in a home folder), at most
+//     `NESTED_MAX_DEPTH` folders deep, at most `NESTED_BUDGET_MS`, and in the background, so it never holds up the
+//     session: the root's rules are there at once and nested ones join when found.
 
 import { define } from "@opencode/plugin/effect/plugin"
 import { FSUtil } from "@opencode/util/fs-util"
+import os from "os"
 import path from "path"
 import { Effect, PubSub, Stream } from "effect"
 import { Watcher } from "../filesystem/watcher.js"
@@ -86,6 +91,24 @@ const scopedGlob = (scope: string, glob: string) => {
   return `${scope}/${glob.replace(/^\.?\//u, "")}`
 }
 
+/** How deep a nested `.cursor/rules` folder may sit below the project root (the rule files may sit a little deeper). */
+export const NESTED_MAX_DEPTH = 8
+/** The nested search gives up after this long and keeps the root's rules only. */
+export const NESTED_BUDGET_MS = 3_000
+
+/**
+ * Whether to look for nested `.cursor/rules` folders under `root`: not in the home folder or any folder above it
+ * (`C:\\Users`, a drive), where a project-wide search would crawl everything the person has.
+ */
+export function searchNested(root: string, home: string | undefined): boolean {
+  const at = path.resolve(root)
+  if (path.parse(at).root === at) return false // a whole drive, or "/"
+  if (!home) return true
+  const fromRoot = path.relative(at, path.resolve(home))
+  // "" = the home folder itself; a path that does not climb out = home sits inside root.
+  return fromRoot.startsWith("..") || path.isAbsolute(fromRoot)
+}
+
 /** The instruction text for a project's Cursor rules, or undefined when there are none. */
 export function renderRules(rules: ReadonlyArray<Rule>): string | undefined {
   const sorted = rules.toSorted((a, b) => a.path.localeCompare(b.path))
@@ -133,7 +156,11 @@ export const Plugin = define({
     const root = yield* fs.resolve(location.project.directory)
     const legacyPath = path.join(root, ".cursorrules")
     const rulesDirectory = path.join(root, ".cursor", "rules")
-    const loaded: { files: InstructionDiscovery.File[]; rootRules: Rule[] } = { files: [], rootRules: [] }
+    const loaded: { files: InstructionDiscovery.File[]; rootRules: Rule[]; nestedRules: Rule[] } = {
+      files: [],
+      rootRules: [],
+      nestedRules: [],
+    }
 
     const readText = (file: string) => fs.readFileString(file).pipe(Effect.orElseSucceed(() => undefined))
 
@@ -153,7 +180,17 @@ export const Plugin = define({
         }
         loaded.rootRules = rules
       } else loaded.rootRules = []
-      // Nested `.cursor/rules` folders, skipping dependency and build folders.
+      loaded.files = compose(files)
+    })
+
+    const compose = (files: InstructionDiscovery.File[]) => {
+      const content = renderRules([...loaded.rootRules, ...loaded.nestedRules])
+      return content ? [...files, new InstructionDiscovery.File({ path: rulesDirectory, content })] : files
+    }
+
+    // Nested `.cursor/rules` folders, skipping dependency and build folders; bounded (see the top of this file).
+    const scanNested = Effect.fn("AtlaraCursorRules.scanNested")(function* () {
+      if (!searchNested(root, os.homedir())) return false
       const nested = yield* fs
         .scan("**/.cursor/rules/**/*.mdc", {
           cwd: root,
@@ -161,6 +198,8 @@ export const Plugin = define({
           include: "file",
           dot: true,
           ignore: [...FSUtil.ignoreGlobs, ".cursor/**"],
+          maxDepth: NESTED_MAX_DEPTH + 3,
+          signal: AbortSignal.timeout(NESTED_BUDGET_MS),
         })
         .pipe(Effect.orElseSucceed(() => [] as string[]))
       const nestedRules: Rule[] = []
@@ -169,9 +208,10 @@ export const Plugin = define({
         if (text === undefined) continue
         nestedRules.push(parseMdc(path.relative(root, file).split(path.sep).join("/"), text))
       }
-      const content = renderRules([...loaded.rootRules, ...nestedRules])
-      if (content) files.push(new InstructionDiscovery.File({ path: rulesDirectory, content }))
-      loaded.files = files
+      if (nestedRules.length === 0 && loaded.nestedRules.length === 0) return false
+      loaded.nestedRules = nestedRules
+      loaded.files = compose(loaded.files.filter((file) => file.path !== rulesDirectory))
+      return true
     })
 
     // Editors save in bursts; settle, then rescan once and let discovery re-render.
@@ -195,5 +235,11 @@ export const Plugin = define({
     yield* discovery.transform((editor) => {
       for (const file of loaded.files) editor.add(file)
     })
+    // Nested folders are searched once, in the background; found rules re-render the instructions.
+    yield* scanNested().pipe(
+      Effect.flatMap((changed) => (changed ? discovery.reload() : Effect.void)),
+      Effect.catchCause((cause) => Effect.logDebug("nested Cursor rules search skipped", { cause })),
+      Effect.forkScoped({ startImmediately: true }),
+    )
   }),
 })

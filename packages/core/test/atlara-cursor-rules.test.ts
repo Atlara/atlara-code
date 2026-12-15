@@ -1,4 +1,8 @@
 // ATLARA: Cursor rules parsing and rendering.
+import fs from "fs/promises"
+import os from "os"
+import path from "path"
+import { Glob } from "@opencode/util/glob"
 import { expect, test } from "bun:test"
 import { AtlaraCursorRulesPlugin as Rules } from "@opencode/core/plugin/atlara-cursor-rules"
 
@@ -86,4 +90,30 @@ test("nested rules are scoped to their folder and never inlined", () => {
 
 test("an empty nested always-apply rule is left out", () => {
   expect(Rules.renderRules([Rules.parseMdc("app/.cursor/rules/empty.mdc", "---\nalwaysApply: true\n---\n")])).toBeUndefined()
+})
+
+test("nested rules are never searched for in a home folder, above it, or across a whole drive", () => {
+  const home = path.resolve(os.homedir())
+  expect(Rules.searchNested(home, home)).toBe(false)
+  expect(Rules.searchNested(path.dirname(home), home)).toBe(false)
+  expect(Rules.searchNested(path.parse(home).root, home)).toBe(false)
+  expect(Rules.searchNested(path.join(home, "code", "app"), home)).toBe(true)
+  expect(Rules.searchNested(path.join(path.parse(home).root, "srv", "app"), home)).toBe(true)
+  expect(Rules.searchNested(path.join(home, "code"), undefined)).toBe(true)
+})
+
+test("the scan honours maxDepth and an aborted signal", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "cursor-rules-depth-"))
+  try {
+    const deep = path.join(root, "a", "b", "c", "d", ".cursor", "rules")
+    await fs.mkdir(deep, { recursive: true })
+    await fs.writeFile(path.join(deep, "x.mdc"), "---\nalwaysApply: true\n---\nbody")
+    const options = { cwd: root, include: "file" as const, dot: true }
+    expect(await Glob.scan("**/.cursor/rules/**/*.mdc", options)).toHaveLength(1)
+    expect(await Glob.scan("**/.cursor/rules/**/*.mdc", { ...options, maxDepth: 3 })).toHaveLength(0)
+    const aborted = AbortSignal.abort()
+    await expect(Glob.scan("**/*.mdc", { ...options, signal: aborted })).rejects.toBeDefined()
+  } finally {
+    await fs.rm(root, { recursive: true, force: true })
+  }
 })
