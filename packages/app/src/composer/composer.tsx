@@ -13,6 +13,7 @@ import { DialogSelectModelUnpaid } from "@/providers/models/unpaid"
 import { formatKeybind, useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import type { ComposerModel } from "./model"
+import { AtlaraCacheChip } from "./atlara-cache-chip" // ATLARA
 import type { ComposerModelLabel } from "./model-label"
 import {
   createModelChipState,
@@ -82,6 +83,12 @@ export function Composer(props: {
             label={modelLabel()}
             onClose={props.model.restoreFocus}
             onUnpaidClick={() => dialog.show(() => <DialogSelectModelUnpaid model={props.model.model.selection} />)}
+          />
+        }
+        // ATLARA: the prompt cache's state beside the model, for a session that has replies (CODE-21).
+        cacheControl={
+          <AtlaraCacheChip
+            sessionID={props.model.adapter.kind === "active-session" ? props.model.adapter.session().id : undefined}
           />
         }
       />

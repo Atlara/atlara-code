@@ -91,6 +91,8 @@ export type ComposerEditorProps = {
   borderUnderlay?: boolean
   class?: string
   modelControl?: JSX.Element
+  /** ATLARA: the prompt cache's state, beside the model control (CODE-21). */
+  cacheControl?: JSX.Element
   modelControlsVisible?: boolean
   attachKeybind?: string[]
   attachShortcut?: string
@@ -507,6 +509,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                     </Show>
                   )}
                 </Show>
+                {props.cacheControl}
               </Show>
             </div>
           </div>

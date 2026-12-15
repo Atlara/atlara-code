@@ -295,6 +295,26 @@ All of Atlara Cloud's models, `auto` included, are listed in the model picker by
 `packages/app/src/providers/models/models.tsx`): the catalogue has no release dates, and the picker otherwise
 hides models older than six months.
 
+## Prompt cache: what it is worth, at the moments it is lost
+
+A coding session re-sends the whole conversation on every request; while the provider holds it in its prompt
+cache it is read at the cache price. A model switch, or a pause past the cache's lifetime, re-reads all of it at
+full price, and developers cannot see that. One formula, `packages/util/src/atlara-cache-state.ts`, estimates it
+from the session's own replies (when the latest finished, its prompt size, the model's prices and `cache.ttl`,
+5 minutes when unset). It is an estimate: the provider decides how long it keeps a cache.
+
+- **Chip** (`packages/app/src/composer/atlara-cache-chip.tsx`): beside the model, "Cached · 4:12" or "Cache
+  expired", with the prompt size and the share read from the cache. Hidden for models on this computer (their
+  cache is kept by memory, not time) and for providers that never report cache reads.
+- **Before a costly switch** (`packages/core/src/plugin/atlara-cache.ts`): when the new model would re-read the
+  conversation for at least 25 credits AND 3 times the session's average turn, the request waits for a form:
+  switch now, or stay on the cached model. Same provider only (only then can the request still go to the previous
+  model). Size alone is no signal: most coding prompts are far over 20K tokens.
+- **After an expiry** (same plugin): the free moment to switch. On Atlara Cloud the model advisor judges the new
+  message (as the start-of-session suggestion does) and a good-enough model at least half the price is offered.
+- Forms wait at most 2 minutes; no answer keeps the developer's own choice. Sub-agent sessions never ask.
+- Keeping a cache warm on purpose is upstream's `warming` setting (`packages/core/src/plugin/warming.ts`).
+
 ## Working rules
 
 - `main` tracks upstream's `dev` branch plus our changes. Bring in new upstream
