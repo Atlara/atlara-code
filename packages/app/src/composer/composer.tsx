@@ -86,11 +86,7 @@ export function Composer(props: {
           />
         }
         // ATLARA: the prompt cache's state beside the model, for a session that has replies (CODE-21).
-        cacheControl={
-          <AtlaraCacheChip
-            sessionID={props.model.adapter.kind === "active-session" ? props.model.adapter.session().id : undefined}
-          />
-        }
+        cacheControl={<AtlaraCacheChip />}
       />
     </div>
   )

@@ -3,17 +3,29 @@
 
 import { Show, createMemo, createSignal, onCleanup, createEffect } from "solid-js"
 import { Tooltip } from "@opencode/ui/tooltip"
+import { useParams } from "@solidjs/router"
 import { useData } from "@/runtime/server/current"
 import { cacheChip } from "./atlara-cache-chip-state"
 
 type SessionID = Parameters<ReturnType<typeof useData>["session"]["message"]["list"]>[0]
 
-export function AtlaraCacheChip(props: { sessionID: SessionID | undefined }) {
+/** The routed session; composers outside a router (stories) have none and show no chip. */
+function useRoutedSession(): () => SessionID | undefined {
+  try {
+    const params = useParams()
+    return () => params.id as SessionID | undefined
+  } catch {
+    return () => undefined
+  }
+}
+
+export function AtlaraCacheChip() {
   const data = useData()
+  const sessionID = useRoutedSession()
   const [now, setNow] = createSignal(Date.now())
 
   const chip = createMemo(() => {
-    const id = props.sessionID
+    const id = sessionID()
     if (!id) return undefined
     return cacheChip(data.session.message.list(id) ?? [], now())
   })
@@ -28,7 +40,8 @@ export function AtlaraCacheChip(props: { sessionID: SessionID | undefined }) {
 
   // A new reply restarts the clock even when no tick is running.
   createEffect(() => {
-    if (props.sessionID) data.session.message.list(props.sessionID)
+    const id = sessionID()
+    if (id) data.session.message.list(id)
     setNow(Date.now())
   })
 
