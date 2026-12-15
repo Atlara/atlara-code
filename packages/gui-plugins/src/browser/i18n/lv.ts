@@ -37,7 +37,7 @@ export default {
   "site.insecure": "Savienojums nav drošs",
   "site.insecure.description": "Neievadiet paroles vai citu privātu informāciju šajā lapā.",
   "site.local": "Lokālais serveris",
-  "site.local.description": "Lokālās adreses tiek atvērtas datorā, kurā darbojas OpenCode serveris.",
+  "site.local.description": "Lokālās adreses tiek atvērtas datorā, kurā darbojas Atlara Code serveris.",
   "site.file": "Darbvietas fails",
   "site.file.description": "Šeit var atvērt tikai failus no šīs sesijas darbvietas.",
   "site.network": "Lapas tiek ielādētas caur {{server}} tīklu.",

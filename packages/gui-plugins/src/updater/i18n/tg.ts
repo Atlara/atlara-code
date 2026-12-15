@@ -4,10 +4,10 @@ export default {
   "action.checking": "Санҷиш…",
   "action.downloading": "Зеркашӣ карда мешавад…",
   "action.installRestart": "Насб кунед ва аз нав оғоз кунед",
-  "action.download": "OpenCode-ро боргирӣ кунед",
+  "action.download": "Atlara Code-ро боргирӣ кунед",
   "action.installing": "Насб карда мешавад…",
   "toast.latest.title": "Шумо навсозӣ доред",
-  "toast.latest.description": "Шумо версияи охирини OpenCode-ро иҷро карда истодаед.",
+  "toast.latest.description": "Шумо версияи охирини Atlara Code-ро иҷро карда истодаед.",
   "migration.title": "Аз Beta ба Stable гузаред",
   "migration.description":
     "Ҳоло OpenCode Beta ба OpenCode Stable мегузарад. Версияи {{version}}-ро боргирӣ кунед ва сипас OpenCode-ро аз тасвири диск насб кунед, то гирифтани навсозиҳоро идома диҳед.",
@@ -33,7 +33,7 @@ export default {
   "action.reloading": "Аз нав бор карда мешавад…",
   "web.ready.title": "Навсозӣ омода аст",
   "web.ready.message":
-    "Версияи нави OpenCode омода аст. Барои истифодаи он дар ҳамаи тирезаҳои кушода аз нав бор кунед.",
+    "Версияи нави Atlara Code омода аст. Барои истифодаи он дар ҳамаи тирезаҳои кушода аз нав бор кунед.",
   "web.reload": "Аз нав бор кардан",
   "web.reset.title": "Аз нав бор кардан аз сервер",
   "web.reset.description": "Нусхаи захирашудаи барномаро тоза кунед ва версияи ҷории серверро бор кунед",

@@ -4,10 +4,10 @@ export default {
   "action.checking": "Provjera…",
   "action.downloading": "Preuzimanje…",
   "action.installRestart": "Instaliraj i ponovo pokreni",
-  "action.download": "Preuzmi OpenCode",
+  "action.download": "Preuzmi Atlara Code",
   "action.installing": "Instaliranje…",
   "toast.latest.title": "Sve je ažurno",
-  "toast.latest.description": "Koristiš najnoviju verziju OpenCode-a.",
+  "toast.latest.description": "Koristiš najnoviju verziju Atlara Code-a.",
   "migration.title": "Prelazak sa Beta na Stable",
   "migration.description":
     "OpenCode Beta za sada prelazi na OpenCode Stable. Preuzmite verziju {{version}}, a zatim instalirajte OpenCode iz slike diska da biste nastavili primati ažuriranja.",
@@ -33,7 +33,7 @@ export default {
   "action.reloading": "Ponovno učitavanje…",
   "web.ready.title": "Ažuriranje je spremno",
   "web.ready.message":
-    "Nova verzija OpenCode-a je spremna. Ponovo učitajte da je koristite u svim otvorenim prozorima.",
+    "Nova verzija Atlara Code-a je spremna. Ponovo učitajte da je koristite u svim otvorenim prozorima.",
   "web.reload": "Ponovo učitaj",
   "web.reset.title": "Ponovo učitaj sa servera",
   "web.reset.description": "Obriši sačuvanu kopiju aplikacije i učitaj trenutnu verziju sa servera",

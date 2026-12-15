@@ -828,7 +828,7 @@ export const dict = {
   "command.project.copyID": "Copia ID progetto",
   "command.session.copyID": "Copia ID sessione",
   "server.row.incompatible":
-    "Questo server esegue Atlara Code {{version}}, che non è compatibile con questa applicazione. Aggiornalo a OpenCode V2 per continuare.",
+    "Questo server esegue Atlara Code {{version}}, che non è compatibile con questa applicazione. Aggiornalo a Atlara Code per continuare.",
   "toast.session.copyID.failed.title": "Impossibile copiare l'ID della sessione",
   "toast.session.copyID.failed.description": "Si è verificato un errore durante la copia dell'ID della sessione",
   "toast.project.copyID.failed.title": "Impossibile copiare l'ID del progetto",
@@ -838,7 +838,7 @@ export const dict = {
   "error.page.action.reload": "Ricarica",
   "session.error.incompatible": "Questa versione del server non è supportata",
   "session.error.incompatible.description":
-    "{{server}} esegue Atlara Code {{version}}, che non è compatibile con questa applicazione. Aggiorna il server a OpenCode V2 per continuare.",
+    "{{server}} esegue Atlara Code {{version}}, che non è compatibile con questa applicazione. Aggiorna il server a Atlara Code per continuare.",
   "session.background.moveInline": "Premi {{keybind}} per spostare il lavoro in corso in background",
   "session.background.runningCount.many": "{{count}} di elementi in esecuzione in background",
   "command.session.location.cycle": "Cambia la posizione della sessione",

@@ -4,10 +4,10 @@ export default {
   "action.checking": "Controleren…",
   "action.downloading": "Downloaden…",
   "action.installRestart": "Installeren en opnieuw opstarten",
-  "action.download": "OpenCode downloaden",
+  "action.download": "Atlara Code downloaden",
   "action.installing": "Installeren…",
   "toast.latest.title": "OpenCode is bijgewerkt",
-  "toast.latest.description": "Je gebruikt de nieuwste versie van OpenCode.",
+  "toast.latest.description": "Je gebruikt de nieuwste versie van Atlara Code.",
   "migration.title": "Van Beta naar Stabiel overstappen",
   "migration.description":
     "OpenCode Beta gaat voorlopig over naar OpenCode Stabiel. Download versie {{version}} en installeer OpenCode daarna vanaf de schijfkopie om updates te blijven ontvangen.",
@@ -33,7 +33,7 @@ export default {
   "action.reloading": "Opnieuw laden…",
   "web.ready.title": "Update klaar",
   "web.ready.message":
-    "Er is een nieuwe versie van OpenCode klaar. Laad opnieuw om die in elk open venster te gebruiken.",
+    "Er is een nieuwe versie van Atlara Code klaar. Laad opnieuw om die in elk open venster te gebruiken.",
   "web.reload": "Opnieuw laden",
   "web.reset.title": "Opnieuw laden vanaf server",
   "web.reset.description": "Wis de opgeslagen kopie van de app en laad de huidige versie van de server",

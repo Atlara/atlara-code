@@ -606,7 +606,7 @@ export const dict = {
   "command.project.copyID": "ສຳເນົາ ID ໂຄງການ",
   "command.session.copyID": "ສຳເນົາ ID ເຊດຊັນ",
   "server.row.incompatible":
-    "ເຊີບເວີນີ້ກຳລັງໃຊ້ Atlara Code {{version}} ທີ່ບໍ່ເຂົ້າກັນກັບແອັບນີ້. ອັບເກຣດເປັນ OpenCode V2 ເພື່ອສືບຕໍ່.",
+    "ເຊີບເວີນີ້ກຳລັງໃຊ້ Atlara Code {{version}} ທີ່ບໍ່ເຂົ້າກັນກັບແອັບນີ້. ອັບເກຣດເປັນ Atlara Code ເພື່ອສືບຕໍ່.",
   "toast.session.copyID.failed.title": "ສຳເນົາ ID ເຊດຊັນບໍ່ສຳເລັດ",
   "toast.session.copyID.failed.description": "ເກີດຂໍ້ຜິດພາດຂະນະສຳເນົາ ID ເຊດຊັນ",
   "toast.project.copyID.failed.title": "ສຳເນົາ ID ໂຄງການບໍ່ສຳເລັດ",
@@ -616,7 +616,7 @@ export const dict = {
   "error.page.action.reload": "ໂຫຼດຄືນໃໝ່",
   "session.error.incompatible": "ບໍ່ຮອງຮັບເຊີບເວີລຸ້ນນີ້",
   "session.error.incompatible.description":
-    "{{server}} ກຳລັງໃຊ້ Atlara Code {{version}} ທີ່ບໍ່ເຂົ້າກັນກັບແອັບນີ້. ອັບເກຣດເຊີບເວີເປັນ OpenCode V2 ເພື່ອສືບຕໍ່.",
+    "{{server}} ກຳລັງໃຊ້ Atlara Code {{version}} ທີ່ບໍ່ເຂົ້າກັນກັບແອັບນີ້. ອັບເກຣດເຊີບເວີເປັນ Atlara Code ເພື່ອສືບຕໍ່.",
   "session.background.moveInline": "ກົດ {{keybind}} ເພື່ອຍ້າຍວຽກທີ່ກຳລັງເຮັດໄປເບື້ອງຫຼັງ",
   "dialog.server.menu.hide": "ເຊື່ອງຈາກລາຍຊື່ໂຄງການ",
   "dialog.server.menu.show": "ສະແດງໃນລາຍຊື່ໂຄງການ",

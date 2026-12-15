@@ -607,7 +607,7 @@ export const dict = {
   "command.project.copyID": "Պատճենել նախագծի ID-ն",
   "command.session.copyID": "Պատճենել նիստի ID-ն",
   "server.row.incompatible":
-    "Այս սերվերում աշխատում է Atlara Code {{version}}-ը, որն անհամատեղելի է այս հավելվածի հետ։ Շարունակելու համար թարմացրեք այն OpenCode V2-ի։",
+    "Այս սերվերում աշխատում է Atlara Code {{version}}-ը, որն անհամատեղելի է այս հավելվածի հետ։ Շարունակելու համար թարմացրեք այն Atlara Code-ի։",
   "toast.session.copyID.failed.title": "Չհաջողվեց պատճենել նիստի ID-ն",
   "toast.session.copyID.failed.description": "Նիստի ID-ն պատճենելիս սխալ առաջացավ",
   "toast.project.copyID.failed.title": "Չհաջողվեց պատճենել նախագծի ID-ն",
@@ -617,7 +617,7 @@ export const dict = {
   "error.page.action.reload": "Վերբեռնել կրկին",
   "session.error.incompatible": "Սերվերի այս տարբերակը չի աջակցվում",
   "session.error.incompatible.description":
-    "{{server}}-ում աշխատում է Atlara Code {{version}}-ը, որն անհամատեղելի է այս հավելվածի հետ։ Շարունակելու համար սերվերը թարմացրեք OpenCode V2-ի։",
+    "{{server}}-ում աշխատում է Atlara Code {{version}}-ը, որն անհամատեղելի է այս հավելվածի հետ։ Շարունակելու համար սերվերը թարմացրեք Atlara Code-ի։",
   "session.background.moveInline": "Սեղմեք {{keybind}}՝ ընթացիկ աշխատանքը հետին պլան տեղափոխելու համար",
   "dialog.server.menu.hide": "Թաքցնել նախագծերի ցանկից",
   "dialog.server.menu.show": "Ցույց տալ նախագծերի ցանկում",

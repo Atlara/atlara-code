@@ -37,7 +37,7 @@ export default {
   "site.insecure": "کنکشن محفوظ نہیں ہے",
   "site.insecure.description": "اس صفحے پر پاس ورڈ یا دوسری نجی معلومات درج نہ کریں۔",
   "site.local": "مقامی سرور",
-  "site.local.description": "مقامی پتے اس مشین پر کھلتے ہیں جو OpenCode سرور چلاتی ہے۔",
+  "site.local.description": "مقامی پتے اس مشین پر کھلتے ہیں جو Atlara Code سرور چلاتی ہے۔",
   "site.file": "ورک اسپیس فائل",
   "site.file.description": "یہاں صرف اس سیشن کی ورک اسپیس کے اندر موجود فائلیں کھل سکتی ہیں۔",
   "site.network": "صفحات ⁨{{server}}⁩ کے نیٹ ورک کے ذریعے لوڈ ہوتے ہیں۔",

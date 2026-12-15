@@ -606,7 +606,7 @@ export const dict = {
   "command.project.copyID": "Avrita verkætlanar-ID",
   "command.session.copyID": "Avrita setu-ID",
   "server.row.incompatible":
-    "Hesin ambætarin koyrir Atlara Code {{version}}, sum ikki samsvarar við hetta forritið. Dagfør hann til OpenCode V2 fyri at halda fram.",
+    "Hesin ambætarin koyrir Atlara Code {{version}}, sum ikki samsvarar við hetta forritið. Dagfør hann til Atlara Code fyri at halda fram.",
   "toast.session.copyID.failed.title": "Tað eydnaðist ikki at avrita setu-ID",
   "toast.session.copyID.failed.description": "Ein villa kom fyri, meðan setu-ID varð avritað",
   "toast.project.copyID.failed.title": "Tað eydnaðist ikki at avrita verkætlanar-ID",
@@ -616,7 +616,7 @@ export const dict = {
   "error.page.action.reload": "Les inn aftur",
   "session.error.incompatible": "Henda ambætaraútgávan verður ikki stuðlað",
   "session.error.incompatible.description":
-    "{{server}} koyrir Atlara Code {{version}}, sum ikki samsvarar við hetta forritið. Dagfør ambætaran til OpenCode V2 fyri at halda fram.",
+    "{{server}} koyrir Atlara Code {{version}}, sum ikki samsvarar við hetta forritið. Dagfør ambætaran til Atlara Code fyri at halda fram.",
   "session.background.moveInline": "Trýst á {{keybind}} fyri at flyta arbeiðið, ið koyrir, í bakgrundina",
   "dialog.server.menu.hide": "Fjal úr verkætlanarlistanum",
   "dialog.server.menu.show": "Vís í verkætlanarlistanum",

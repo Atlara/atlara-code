@@ -632,7 +632,7 @@ export const dict = {
   "command.project.copyID": "Kopírovať ID projektu",
   "command.session.copyID": "Kopírovať ID relácie",
   "server.row.incompatible":
-    "Tento server používa Atlara Code {{version}}, ktorý nie je kompatibilný s touto aplikáciou. Ak chcete pokračovať, inovujte ho na OpenCode V2.",
+    "Tento server používa Atlara Code {{version}}, ktorý nie je kompatibilný s touto aplikáciou. Ak chcete pokračovať, inovujte ho na Atlara Code.",
   "toast.session.copyID.failed.title": "ID relácie sa nepodarilo skopírovať",
   "toast.session.copyID.failed.description": "Pri kopírovaní ID relácie sa vyskytla chyba",
   "toast.project.copyID.failed.title": "ID projektu sa nepodarilo skopírovať",
@@ -642,7 +642,7 @@ export const dict = {
   "error.page.action.reload": "Znova načítať",
   "session.error.incompatible": "Táto verzia servera nie je podporovaná",
   "session.error.incompatible.description":
-    "{{server}} používa Atlara Code {{version}}, ktorý nie je kompatibilný s touto aplikáciou. Ak chcete pokračovať, inovujte server na OpenCode V2.",
+    "{{server}} používa Atlara Code {{version}}, ktorý nie je kompatibilný s touto aplikáciou. Ak chcete pokračovať, inovujte server na Atlara Code.",
   "session.background.moveInline": "Stlačením {{keybind}} presuniete prebiehajúcu prácu na pozadie",
   "dialog.server.menu.hide": "Skryť zo zoznamu projektov",
   "dialog.server.menu.show": "Zobraziť v zozname projektov",

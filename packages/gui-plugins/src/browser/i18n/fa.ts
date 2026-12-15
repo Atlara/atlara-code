@@ -37,7 +37,7 @@ export default {
   "site.insecure": "اتصال امن نیست",
   "site.insecure.description": "در این صفحه گذرواژه یا اطلاعات خصوصی دیگر وارد نکنید.",
   "site.local": "سرور محلی",
-  "site.local.description": "نشانی‌های محلی روی دستگاهی باز می‌شوند که سرور OpenCode را اجرا می‌کند.",
+  "site.local.description": "نشانی‌های محلی روی دستگاهی باز می‌شوند که سرور Atlara Code را اجرا می‌کند.",
   "site.file": "فایل فضای کاری",
   "site.file.description": "فقط فایل‌های داخل فضای کاری این جلسه می‌توانند اینجا باز شوند.",
   "site.network": "صفحه‌ها از طریق شبکه ⁨{{server}}⁩ بارگیری می‌شوند.",

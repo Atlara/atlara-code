@@ -805,7 +805,7 @@ export const dict = {
   "command.project.copyID": "Kopiera projekt-ID",
   "command.session.copyID": "Kopiera sessions-ID",
   "server.row.incompatible":
-    "Den här servern kör Atlara Code {{version}}, som inte är kompatibelt med den här appen. Uppgradera den till OpenCode V2 för att fortsätta.",
+    "Den här servern kör Atlara Code {{version}}, som inte är kompatibelt med den här appen. Uppgradera den till Atlara Code för att fortsätta.",
   "toast.session.copyID.failed.title": "Det gick inte att kopiera sessions-ID:t",
   "toast.session.copyID.failed.description": "Ett fel uppstod när sessions-ID:t kopierades",
   "toast.project.copyID.failed.title": "Det gick inte att kopiera projekt-ID:t",
@@ -815,7 +815,7 @@ export const dict = {
   "error.page.action.reload": "Läs in igen",
   "session.error.incompatible": "Den här serverversionen stöds inte",
   "session.error.incompatible.description":
-    "{{server}} kör Atlara Code {{version}}, som inte är kompatibelt med den här appen. Uppgradera servern till OpenCode V2 för att fortsätta.",
+    "{{server}} kör Atlara Code {{version}}, som inte är kompatibelt med den här appen. Uppgradera servern till Atlara Code för att fortsätta.",
   "session.background.moveInline": "Tryck på {{keybind}} för att flytta pågående arbete till bakgrunden",
   "command.session.location.cycle": "Växla sessionsplats",
   "dialog.provider.anthropic.note": "Direktåtkomst till Claude-modeller via API-nyckel",

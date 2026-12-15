@@ -609,7 +609,7 @@ export const dict = {
   "command.project.copyID": "परियोजना ID प्रतिलिपि गर्नुहोस्",
   "command.session.copyID": "सत्र ID प्रतिलिपि गर्नुहोस्",
   "server.row.incompatible":
-    "यो सर्भरमा Atlara Code {{version}} चलिरहेको छ, जुन यस एपसँग मिल्दैन। जारी राख्न यसलाई OpenCode V2 मा अद्यावधिक गर्नुहोस्।",
+    "यो सर्भरमा Atlara Code {{version}} चलिरहेको छ, जुन यस एपसँग मिल्दैन। जारी राख्न यसलाई Atlara Code मा अद्यावधिक गर्नुहोस्।",
   "toast.session.copyID.failed.title": "सत्र ID प्रतिलिपि गर्न असफल भयो",
   "toast.session.copyID.failed.description": "सत्र ID प्रतिलिपि गर्दा त्रुटि भयो",
   "toast.project.copyID.failed.title": "परियोजना ID प्रतिलिपि गर्न असफल भयो",
@@ -619,7 +619,7 @@ export const dict = {
   "error.page.action.reload": "पुनः लोड गर्नुहोस्",
   "session.error.incompatible": "यो सर्भर संस्करण समर्थित छैन",
   "session.error.incompatible.description":
-    "{{server}} मा Atlara Code {{version}} चलिरहेको छ, जुन यस एपसँग मिल्दैन। जारी राख्न सर्भरलाई OpenCode V2 मा अद्यावधिक गर्नुहोस्।",
+    "{{server}} मा Atlara Code {{version}} चलिरहेको छ, जुन यस एपसँग मिल्दैन। जारी राख्न सर्भरलाई Atlara Code मा अद्यावधिक गर्नुहोस्।",
   "session.background.moveInline": "चलिरहेको काम पृष्ठभूमिमा सार्न {{keybind}} थिच्नुहोस्",
   "dialog.server.menu.hide": "परियोजना सूचीबाट लुकाउनुहोस्",
   "dialog.server.menu.show": "परियोजना सूचीमा देखाउनुहोस्",

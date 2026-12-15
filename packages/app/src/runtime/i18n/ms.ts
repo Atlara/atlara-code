@@ -610,7 +610,7 @@ export const dict = {
   "command.project.copyID": "Salin ID Projek",
   "command.session.copyID": "Salin ID Sesi",
   "server.row.incompatible":
-    "Pelayan ini menjalankan Atlara Code {{version}}, yang tidak serasi dengan aplikasi ini. Tingkatkan kepada OpenCode V2 untuk meneruskan.",
+    "Pelayan ini menjalankan Atlara Code {{version}}, yang tidak serasi dengan aplikasi ini. Tingkatkan kepada Atlara Code untuk meneruskan.",
   "toast.session.copyID.failed.title": "Gagal menyalin ID sesi",
   "toast.session.copyID.failed.description": "Ralat berlaku semasa menyalin ID sesi",
   "toast.project.copyID.failed.title": "Gagal menyalin ID projek",
@@ -620,7 +620,7 @@ export const dict = {
   "error.page.action.reload": "Muat semula",
   "session.error.incompatible": "Versi pelayan ini tidak disokong",
   "session.error.incompatible.description":
-    "{{server}} menjalankan Atlara Code {{version}}, yang tidak serasi dengan aplikasi ini. Tingkatkan pelayan kepada OpenCode V2 untuk meneruskan.",
+    "{{server}} menjalankan Atlara Code {{version}}, yang tidak serasi dengan aplikasi ini. Tingkatkan pelayan kepada Atlara Code untuk meneruskan.",
   "session.background.moveInline": "Tekan {{keybind}} untuk mengalihkan kerja yang sedang berjalan ke latar belakang",
   "dialog.server.menu.hide": "Sembunyikan daripada senarai projek",
   "dialog.server.menu.show": "Tunjukkan dalam senarai projek",

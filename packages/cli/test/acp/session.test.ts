@@ -28,16 +28,16 @@ describe("acp session lifecycle over the wire", () => {
       _meta: { steering: { supported: true } },
     })
     expect(plain.authMethods).toEqual([
-      { id: "opencode-login", name: "Login with opencode", description: "Run `opencode auth login` in the terminal" },
+      { id: "opencode-login", name: "Login with Atlara Code", description: "Run `atlara-code auth login` in the terminal" },
     ])
     expect(terminal.authMethods?.[0]?._meta).toEqual({
-      "terminal-auth": { command: "opencode", args: ["auth", "login"], label: "OpenCode Login" },
+      "terminal-auth": { command: "atlara-code", args: ["auth", "login"], label: "Atlara Code Login" },
     })
     expect(standard.authMethods).toEqual([
       {
         id: "opencode-login",
-        name: "Login with opencode",
-        description: "Run `opencode auth login` in the terminal",
+        name: "Login with Atlara Code",
+        description: "Run `atlara-code auth login` in the terminal",
         type: "terminal",
         args: ["--login"],
       },

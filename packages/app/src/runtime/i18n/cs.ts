@@ -613,7 +613,7 @@ export const dict = {
   "command.project.copyID": "Kopírovat ID projektu",
   "command.session.copyID": "Kopírovat ID relace",
   "server.row.incompatible":
-    "Tento server používá Atlara Code {{version}}, který není kompatibilní s touto aplikací. Chcete-li pokračovat, upgradujte jej na OpenCode V2.",
+    "Tento server používá Atlara Code {{version}}, který není kompatibilní s touto aplikací. Chcete-li pokračovat, upgradujte jej na Atlara Code.",
   "toast.session.copyID.failed.title": "ID relace se nepodařilo zkopírovat",
   "toast.session.copyID.failed.description": "Při kopírování ID relace došlo k chybě",
   "toast.project.copyID.failed.title": "ID projektu se nepodařilo zkopírovat",
@@ -623,7 +623,7 @@ export const dict = {
   "error.page.action.reload": "Načíst znovu",
   "session.error.incompatible": "Tato verze serveru není podporována",
   "session.error.incompatible.description":
-    "{{server}} používá Atlara Code {{version}}, který není kompatibilní s touto aplikací. Chcete-li pokračovat, upgradujte server na OpenCode V2.",
+    "{{server}} používá Atlara Code {{version}}, který není kompatibilní s touto aplikací. Chcete-li pokračovat, upgradujte server na Atlara Code.",
   "session.background.moveInline": "Stisknutím {{keybind}} přesunete probíhající práci na pozadí",
   "session.background.runningCount.few": "Na pozadí probíhají {{count}} položky",
   "session.background.runningCount.many": "Na pozadí probíhá {{count}} položky",

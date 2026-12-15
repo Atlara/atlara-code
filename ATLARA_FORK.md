@@ -210,6 +210,16 @@ command (`atlara-code`, set in `packages/cli/script/build.ts`). The launcher bui
 upgrade and OpenCode-service messages) stay as upstream has them, which keeps upstream merges
 small; nobody sees them in normal use.
 
+Everything a model reads (system prompts, the built-in `opencode` and `report` skills, tool
+descriptions, `/init`, Claude Code harness notes) and the text people see (CLI help, TUI and app
+strings, crash reports, OAuth pages, the web fetch User-Agent) says Atlara Code. Upstream merges
+bring new prompt files and strings that say OpenCode (the generic system prompt
+`session/runner/prompt/system.txt` arrived that way and reached users' requests): after a merge,
+`git grep -n "OpenCode"` in prompt `.txt`/`.md` files and new strings. "OpenCode" stays where it names
+OpenCode itself: its hosted services (Console, Go, Zen, Free, Web Search) and their errors, the
+licence and trademark notices, docs links to opencode.ai, the "OpenCode" colour theme, and the
+installers that really install upstream OpenCode (remote SSH/WSL servers, the CLI self-updater).
+
 ## Desktop app
 
 `packages/desktop` (Electron) is the same agent in a window: chat, plans, diffs to review,

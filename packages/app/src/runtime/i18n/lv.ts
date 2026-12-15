@@ -611,7 +611,7 @@ export const dict = {
   "command.project.copyID": "Kopēt projekta ID",
   "command.session.copyID": "Kopēt sesijas ID",
   "server.row.incompatible":
-    "Šajā serverī darbojas Atlara Code {{version}}, kas nav saderīga ar šo lietotni. Lai turpinātu, jauniniet serveri uz OpenCode V2.",
+    "Šajā serverī darbojas Atlara Code {{version}}, kas nav saderīga ar šo lietotni. Lai turpinātu, jauniniet serveri uz Atlara Code.",
   "toast.session.copyID.failed.title": "Neizdevās kopēt sesijas ID",
   "toast.session.copyID.failed.description": "Kopējot sesijas ID, radās kļūda",
   "toast.project.copyID.failed.title": "Neizdevās kopēt projekta ID",
@@ -621,7 +621,7 @@ export const dict = {
   "error.page.action.reload": "Ielādēt atkārtoti",
   "session.error.incompatible": "Šī servera versija netiek atbalstīta",
   "session.error.incompatible.description":
-    "Serverī {{server}} darbojas Atlara Code {{version}}, kas nav saderīga ar šo lietotni. Lai turpinātu, jauniniet serveri uz OpenCode V2.",
+    "Serverī {{server}} darbojas Atlara Code {{version}}, kas nav saderīga ar šo lietotni. Lai turpinātu, jauniniet serveri uz Atlara Code.",
   "session.background.moveInline": "Nospiediet {{keybind}}, lai pārvietotu aktīvo darbu fonā",
   "session.background.runningCount.zero": "Fonā tiek veikti {{count}} darbi",
   "dialog.server.menu.hide": "Paslēpt projektu sarakstā",
