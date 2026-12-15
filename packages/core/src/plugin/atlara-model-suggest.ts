@@ -13,7 +13,7 @@ export * as AtlaraModelSuggestPlugin from "./atlara-model-suggest.js"
 // first reply runs on the chosen model while the developer decides; a switch applies from the next request.
 // Anything that goes wrong (offline, advisor switched off for the workspace, rate limit) just skips the suggestion.
 
-import { define } from "@opencode/plugin/effect/plugin"
+import { define, type Context } from "@opencode/plugin/effect/plugin"
 import { Model } from "@opencode/schema/model"
 import type { Session } from "@opencode/schema/session"
 import { DeviceCredential } from "@opencode/util/atlara-device-credential"
@@ -94,6 +94,32 @@ export function firstMessage(messages: ReadonlyArray<FirstMessage>): string | un
   return text ? text : undefined
 }
 
+/** The Atlara Cloud key this computer uses: the device credential, a pasted key or a browser sign-in's token. */
+export const atlaraKey = (ctx: Context) =>
+  Effect.gen(function* () {
+    const env = DeviceCredential.key()
+    if (env) return env
+    const connection = yield* ctx.integration.connection.active(PROVIDER_ID)
+    if (!connection) return undefined
+    const credential = yield* ctx.integration.connection.resolve(connection)
+    // A pasted key, or the one a browser sign-in brought back.
+    if (credential?.type === "oauth") return credential.access
+    return credential?.type === "key" ? credential.key : undefined
+  })
+
+/** Asks Atlara's model advisor about one request. Free: it runs and bills nothing and stores no text. */
+export const advise = (key: string, model: string, text: string) =>
+  Effect.tryPromise(async () => {
+    const response = await fetch(ADVICE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify(adviceBody(model, text)),
+      signal: AbortSignal.timeout(8_000),
+    })
+    if (!response.ok) throw new Error(`model advice answered ${response.status}`)
+    return (await response.json()) as Advice
+  })
+
 export const Plugin = define({
   id: "atlara.model-suggest",
   effect: Effect.fn(function* (ctx) {
@@ -103,28 +129,7 @@ export const Plugin = define({
     const kept = new Set<string>()
     const pending = yield* FiberMap.make<string>()
 
-    const apiKey = Effect.gen(function* () {
-      const env = DeviceCredential.key()
-      if (env) return env
-      const connection = yield* ctx.integration.connection.active(PROVIDER_ID)
-      if (!connection) return undefined
-      const credential = yield* ctx.integration.connection.resolve(connection)
-      // A pasted key, or the one a browser sign-in brought back.
-      if (credential?.type === "oauth") return credential.access
-      return credential?.type === "key" ? credential.key : undefined
-    })
-
-    const advise = (key: string, model: string, text: string) =>
-      Effect.tryPromise(async () => {
-        const response = await fetch(ADVICE_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-          body: JSON.stringify(adviceBody(model, text)),
-          signal: AbortSignal.timeout(8_000),
-        })
-        if (!response.ok) throw new Error(`model advice answered ${response.status}`)
-        return (await response.json()) as Advice
-      })
+    const apiKey = atlaraKey(ctx)
 
     const suggest = Effect.fn("AtlaraModelSuggest.suggest")(function* (sessionID: Session.ID, chosen: string, text: string) {
       const key = yield* apiKey
