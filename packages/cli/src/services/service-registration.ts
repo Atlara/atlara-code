@@ -6,6 +6,7 @@ import { Effect, FileSystem, Schedule, Schema } from "effect"
 import { HttpServer } from "effect/http"
 import { NetAddress } from "effect/net"
 import { OPENCODE_VERSION } from "../version"
+import { replaceFile } from "../util/replace-file"
 
 const infoJson = Schema.fromJsonString(Service.Info)
 const encodeInfo = Schema.encodeEffect(infoJson)
@@ -36,14 +37,9 @@ export const register = Effect.fnUntraced(function* (options: {
     found.url === info.url &&
     found.pid === info.pid &&
     found.password === info.password
-  yield* fs
-    .writeFileString(temp, encoded, { mode: 0o600 })
-    .pipe(
-      // Windows rename can fail with EPERM while a contender or test polls the registration file.
-      Effect.andThen(
-        fs.rename(temp, options.file).pipe(Effect.retry({ times: 20, schedule: Schedule.spaced("10 millis") })),
-      ),
-    )
+  yield* fs.writeFileString(temp, encoded, { mode: 0o600 })
+  // ATLARA: Windows rename can fail with EPERM while a contender, the desktop app or antivirus holds the file (CODE-30).
+  yield* replaceFile(temp, options.file)
   yield* current.pipe(
     Effect.catchCause((cause) =>
       Effect.logWarning("managed service registration check failed; shutting down", {

@@ -3,11 +3,12 @@ import { OPENCODE_CHANNEL, OPENCODE_VERSION } from "../version"
 import { Hash } from "@opencode/util/hash"
 import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { Service } from "@opencode/client/effect/service"
-import { Effect, FileSystem, Option, Result, Schedule, Schema } from "effect"
+import { Effect, FileSystem, Option, Result, Schema } from "effect"
 import { randomBytes } from "crypto"
 import path from "path"
 import { selfCommand } from "../util/process"
 import { RemoteTunnel } from "./remote-tunnel"
+import { replaceFile } from "../util/replace-file"
 
 // The CLI's service configuration file, plus the Service.EnsureOptions binding that
 // points the client package's service operations at this CLI: which
@@ -191,7 +192,7 @@ const write = Effect.fn("cli.service-config.write")(function* (value: Info) {
   const temp = configFile + "." + process.pid + ".tmp"
   yield* fs.makeDirectory(path.dirname(configFile), { recursive: true })
   yield* fs.writeFileString(temp, JSON.stringify(value, null, 2) + "\n", { mode: 0o600 })
-  yield* fs.rename(temp, configFile).pipe(Effect.retry({ times: 20, schedule: Schedule.spaced("10 millis") }))
+  yield* replaceFile(temp, configFile)
 })
 
 export const password = Effect.fn("cli.service-config.password")(function* (value?: string) {
