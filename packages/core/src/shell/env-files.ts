@@ -12,6 +12,8 @@ import { ShellSelect } from "./select.js"
 // A path segment that ends in `env` or has `.env.` in it: `.env`, `.env.local`, `prod.env`, `app.env.json`.
 const ENV_NAME = /(?:^|\.)env(?:\.|$)/i
 const FILE_NAME = /^[\w.@+-]+$/
+// `< file`, `0< file`, `<"file"`; not `<<` (heredoc) or `<(` (process substitution).
+const INPUT_REDIRECT = /(?<!<)<(?![<(&])\s*(?:"([^"]*)"|'([^']*)'|([^\s|;&<>()]+))/g
 
 /** The words of `command` that name environment files, as written (relative or absolute). */
 export function find(command: string, shell: string): string[] {
@@ -29,6 +31,11 @@ export function find(command: string, shell: string): string[] {
       if ((item.rawWords[index] ?? word).includes("$")) return
       for (const candidate of candidates(word)) if (isEnvPath(candidate)) found.add(candidate)
     })
+    // Redirect targets (`cat < .env`) are not words; read them from the command text.
+    for (const match of item.resource.matchAll(INPUT_REDIRECT)) {
+      const target = match[1] ?? match[2] ?? match[3]
+      if (target && !target.includes("$") && isEnvPath(target)) found.add(target)
+    }
   }
   return [...found]
 }

@@ -13,6 +13,8 @@ describe("ShellEnvFiles.find", () => {
     expect(ShellEnvFiles.find("source .env.local && npm start", bash)).toEqual([".env.local"])
     expect(ShellEnvFiles.find("grep KEY config/prod.env", bash)).toEqual(["config/prod.env"])
     expect(ShellEnvFiles.find("cat < .env", bash)).toEqual([".env"])
+    expect(ShellEnvFiles.find("cat<.env", bash)).toEqual([".env"])
+    expect(ShellEnvFiles.find('sort < ".env.local"', bash)).toEqual([".env.local"])
     expect(ShellEnvFiles.find("cat '.env'", bash)).toEqual([".env"])
     expect(ShellEnvFiles.find("docker run --env-file=.env app", bash)).toEqual([".env"])
     expect(ShellEnvFiles.find("cat .env*", bash)).toEqual([".env*"])
