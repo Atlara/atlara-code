@@ -20,6 +20,7 @@ import { SessionMessage } from "../../session/message.js"
 import { SessionSchema } from "../../session/schema.js"
 import { Shell } from "../../shell.js"
 import { ShellParse } from "../../shell/parse.js"
+import { ShellEnvFiles } from "../../shell/env-files.js"
 import { ShellSelect } from "../../shell/select.js"
 import { ShellResult } from "../../shell/result.js"
 import { toolFailure } from "../runtime.js"
@@ -330,6 +331,24 @@ export const Plugin = {
           save: parsed.commands.map((command) => command.save),
           ...Permission.invocation(context),
         })
+      // ATLARA: a command that names an environment file (`cat .env`) passes the same read rules as the Read tool.
+      const envFiles = ShellEnvFiles.find(invocation.command, invocation.shell)
+      if (envFiles.length > 0) {
+        const resources = yield* Effect.forEach(envFiles, (file) =>
+          access
+            .resolve({ path: FileAccess.resolvePath(target.absolute, ShellEnvFiles.representative(file)) })
+            .pipe(
+              Effect.map((resolved) => resolved.resource),
+              Effect.orElseSucceed(() => ShellEnvFiles.representative(file)),
+            ),
+        )
+        yield* permission.assert({
+          action: "read",
+          resources,
+          save: resources,
+          ...Permission.invocation(context),
+        })
+      }
       // Approval can outlive the directory, so validate immediately before spawning.
       const workdir = yield* Environment.typeFollowing(environment.files, target.absolute).pipe(
         Effect.catchTag("Environment.NotFound", () =>
