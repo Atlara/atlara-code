@@ -27,8 +27,14 @@ export function find(command: string, shell: string): string[] {
   const found = new Set<string>()
   for (const item of scanned.commands) {
     item.words.forEach((word, index) => {
-      // Skip words built from variables or substitutions: their value is not known before the command runs.
-      if ((item.rawWords[index] ?? word).includes("$")) return
+      const raw = item.rawWords[index] ?? word
+      if (raw.includes("$")) {
+        // A path built from a variable is not known before the command runs, but a literal file name at its end
+        // still is: `"$HOME"/.env` is checked as `.env`. A name that is wholly a variable (`cat $F`) cannot be.
+        const last = raw.split(/[\\/]/).pop() ?? ""
+        if (last !== raw && !/[$'"`]/.test(last) && isEnvPath(last)) found.add(last)
+        return
+      }
       for (const candidate of candidates(word)) if (isEnvPath(candidate)) found.add(candidate)
     })
     // Redirect targets (`cat < .env`) are not words; read them from the command text.

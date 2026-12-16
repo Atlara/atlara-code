@@ -18,6 +18,10 @@ describe("ShellEnvFiles.find", () => {
     expect(ShellEnvFiles.find("cat '.env'", bash)).toEqual([".env"])
     expect(ShellEnvFiles.find("docker run --env-file=.env app", bash)).toEqual([".env"])
     expect(ShellEnvFiles.find("cat .env*", bash)).toEqual([".env*"])
+    // Paths built from variables: the literal file name at the end, or the assignment that names the file.
+    expect(ShellEnvFiles.find('cat "$HOME"/.env', bash)).toEqual([".env"])
+    expect(ShellEnvFiles.find("cat ${ROOT}/config/.env.local", bash)).toEqual([".env.local"])
+    expect(ShellEnvFiles.find("F=.env && cat $F", bash)).toEqual([".env"])
   })
 
   test("finds env files in PowerShell", () => {
