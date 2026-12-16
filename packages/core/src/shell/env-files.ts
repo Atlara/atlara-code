@@ -37,15 +37,16 @@ export function find(command: string, shell: string): string[] {
       }
       for (const candidate of candidates(word)) if (isEnvPath(candidate)) found.add(candidate)
     })
-    // Redirect targets (`cat < .env`) and assignments (`F=.env`, `$F = '.env'`) are not words: read every token of
-    // the command text too. The file-name check below keeps code and prose from counting.
-    for (const match of item.resource.matchAll(TOKEN)) {
-      const token = match[1] ?? match[2] ?? match[3] ?? ""
-      if (token.includes("$") || token.includes("`") || !isEnvPath(token)) continue
-      // Already found through a word (`"$HOME"/.env` leaves the token `/.env`): keep one entry per file name.
-      if ([...found].some((item) => basename(item) === basename(token))) continue
-      found.add(token)
-    }
+  }
+  // Redirect targets (`cat < .env`) and bare assignments (`F=.env`, `$F = '.env'`) are not words, and the scanner
+  // leaves a bare assignment out of its commands: read every token of the whole command text too. The file-name
+  // check keeps code and prose from counting.
+  for (const match of command.matchAll(TOKEN)) {
+    const token = match[1] ?? match[2] ?? match[3] ?? ""
+    if (token.includes("$") || token.includes("`") || !isEnvPath(token)) continue
+    // Already found through a word (`"$HOME"/.env` leaves the token `/.env`): keep one entry per file name.
+    if ([...found].some((item) => basename(item) === basename(token))) continue
+    found.add(token)
   }
   return [...found]
 }
