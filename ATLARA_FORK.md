@@ -319,6 +319,14 @@ Model APIs on cloud.atlara.ai; the text also points at Settings > Providers. It 
 itself after 90 s, and shows once per session (low credits once per run), never in sub-agent sessions. A request
 refused outright (402) still shows the existing Add credits error.
 
+### Atlara Code Review offer
+
+When a `/review` finishes, or a session's `gh pr create` opens a pull request, `packages/core/src/plugin/atlara-code-review-offer.ts`
+offers Atlara Code Review (the GitHub App that reviews every new pull request and posts on the PR) in the same kind of
+form. Only for a project whose git remote is on GitHub, once per project (remembered in plugin storage), never in
+sub-agent sessions; "Don't show this again" turns it off everywhere. It never blocks the session and closes after 90 s.
+"Add Atlara Code Review" opens GitHub's install page for the app.
+
 ## Prompt cache: what it is worth, at the moments it is lost
 
 A coding session re-sends the whole conversation on every request; while the provider holds it in its prompt

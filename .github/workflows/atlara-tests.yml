@@ -26,7 +26,7 @@ jobs:
         run: bun run typecheck
       - name: Test
         working-directory: packages/core
-        run: bun run test test/session-compaction.test.ts test/atlara-cloud.test.ts test/atlara-cloud-sign-in.test.ts test/atlara-model-suggest.test.ts test/atlara-cache.test.ts test/atlara-feedback.test.ts test/atlara-cloud-key.test.ts test/atlara-keep-warm.test.ts test/atlara-cursor-rules.test.ts test/atlara-local-explore.test.ts test/atlara-device-credential.test.ts test/atlara-app-events.test.ts test/session-environment.test.ts test/atlara-plan-approval.test.ts test/atlara-check-after-apply.test.ts test/atlara-shell-env-files.test.ts test/shell-parse.test.ts
+        run: bun run test test/session-compaction.test.ts test/atlara-cloud.test.ts test/atlara-cloud-sign-in.test.ts test/atlara-model-suggest.test.ts test/atlara-cache.test.ts test/atlara-feedback.test.ts test/atlara-cloud-key.test.ts test/atlara-keep-warm.test.ts test/atlara-cursor-rules.test.ts test/atlara-local-explore.test.ts test/atlara-device-credential.test.ts test/atlara-app-events.test.ts test/session-environment.test.ts test/atlara-plan-approval.test.ts test/atlara-check-after-apply.test.ts test/atlara-code-review-offer.test.ts test/atlara-shell-env-files.test.ts test/shell-parse.test.ts
       - name: Type check CLI
         working-directory: packages/cli
         run: bun run typecheck
