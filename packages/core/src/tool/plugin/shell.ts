@@ -334,13 +334,11 @@ export const Plugin = {
       // ATLARA: a command that names an environment file (`cat .env`) passes the same read rules as the Read tool.
       const envFiles = ShellEnvFiles.find(invocation.command, invocation.shell)
       if (envFiles.length > 0) {
-        const resources = yield* Effect.forEach(envFiles, (file) =>
-          access
-            .resolve({ path: FileAccess.resolvePath(target.absolute, ShellEnvFiles.representative(file)) })
-            .pipe(
-              Effect.map((resolved) => resolved.resource),
-              Effect.orElseSucceed(() => ShellEnvFiles.representative(file)),
-            ),
+        const resources = yield* Effect.forEach(envFiles.flatMap(ShellEnvFiles.representatives), (file) =>
+          access.resolve({ path: FileAccess.resolvePath(target.absolute, file) }).pipe(
+            Effect.map((resolved) => resolved.resource),
+            Effect.orElseSucceed(() => file),
+          ),
         )
         yield* permission.assert({
           action: "read",

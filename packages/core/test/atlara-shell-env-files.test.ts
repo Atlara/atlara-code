@@ -47,8 +47,16 @@ describe("default read rules", () => {
 
   test("ask for the env files the shell names", () => {
     for (const file of [".env", ".env.local", "config/.env", "config/prod.env", "C:/repo/.env"])
-      expect(effect(ShellEnvFiles.representative(file))).toBe("ask")
-    expect(effect(ShellEnvFiles.representative(".env*"))).toBe("ask")
+      for (const path of ShellEnvFiles.representatives(file)) expect(effect(path)).toBe("ask")
+    expect(ShellEnvFiles.representatives(".env*")).toEqual([".env", ".env.*"])
+  })
+
+  test("a glob is not let through by a rule that allows only .env", () => {
+    const allowEnv = [...rules, { action: "read", resource: ".env", effect: "allow" as const }]
+    const effects = ShellEnvFiles.representatives(".env*").map(
+      (path) => Permission.evaluate("read", path, allowEnv).effect,
+    )
+    expect(effects).toEqual(["allow", "ask"])
   })
 
   test("still allow the example file", () => {

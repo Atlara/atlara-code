@@ -73,7 +73,11 @@ export function isEnvPath(path: string) {
   return ENV_NAME.test(base)
 }
 
-/** The path to check against read rules: a glob is checked as the file it most plainly means (`.env*` as `.env`). */
-export function representative(path: string) {
-  return path.replace(/[*?]+/g, "")
+/**
+ * The paths to check against read rules. A glob is checked both as the file it most plainly means and as that file's
+ * variants, so a rule that allows `.env` does not let `.env*` read `.env.production`: `.env*` -> `.env`, `.env.*`.
+ */
+export function representatives(path: string) {
+  const plain = path.replace(/[*?]+/g, "")
+  return plain === path ? [path] : [plain, `${plain}.*`]
 }
