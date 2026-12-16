@@ -15,14 +15,16 @@ const flakyRename = (failures: number, tag: "PermissionDenied" | "Busy" | "NotFo
     const calls = { count: 0 }
     const flaky: FileSystem.FileSystem = {
       ...fs,
-      rename: (from, to) => {
-        calls.count++
-        if (calls.count <= failures)
-          return Effect.fail(
-            PlatformError.systemError({ _tag: tag, module: "FileSystem", method: "rename", pathOrDescriptor: from }),
-          )
-        return fs.rename(from, to)
-      },
+      // Lazy like the real rename, so each retry is a new call.
+      rename: (from, to) =>
+        Effect.suspend(() => {
+          calls.count++
+          if (calls.count <= failures)
+            return Effect.fail(
+              PlatformError.systemError({ _tag: tag, module: "FileSystem", method: "rename", pathOrDescriptor: from }),
+            )
+          return fs.rename(from, to)
+        }),
     }
     return { fs, flaky, calls }
   })

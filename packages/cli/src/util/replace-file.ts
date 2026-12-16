@@ -24,7 +24,8 @@ export const replaceFile = Effect.fnUntraced(function* (
   options: { readonly schedule?: Schedule.Schedule<unknown, PlatformError.PlatformError> } = {},
 ) {
   const fs = yield* FileSystem.FileSystem
-  yield* fs.rename(temp, file).pipe(
+  // Suspended so every retry makes a new rename call.
+  yield* Effect.suspend(() => fs.rename(temp, file)).pipe(
     Effect.retry({ schedule: options.schedule ?? renameRetry, while: isTransientRenameError }),
     Effect.onError(() => fs.remove(temp, { force: true }).pipe(Effect.ignore)),
   )
