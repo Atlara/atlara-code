@@ -1,19 +1,25 @@
 # Atlara Code
 
 <p align="center">
-  <img src=".github/assets/atlara-code-demo.gif" alt="Atlara Code: runs on your computer, plans every change for you to approve, checks its own work, and imports Claude Code or Codex conversations" width="800" />
+  <img src=".github/assets/atlara-code-demo.gif" alt="Atlara Code: works offline with a local model, plans every change for you to approve, checks its own work, and imports Claude Code or Codex conversations" width="800" />
 </p>
 
-A local-first AI coding agent. It reads your project, plans a change, and makes it once you
-approve, using a model that runs on your own computer through the
-[Atlara app](https://atlara.ai), or any model in Atlara's cloud when you want one.
+**Vibe code anywhere, even offline.** Atlara Code is an open-source AI coding agent from
+[Atlara](https://atlara.ai), local-first private AI. It reads your project, plans a change and makes
+it once you approve, with a local model set up for you by the Atlara app, or any model in Atlara's
+cloud when you want one.
+
+- **Code offline.** A local coding model keeps working on a plane or on bad Wi-Fi.
+- **No model setup.** The Atlara app picks the model that suits your computer and tunes it.
+- **You stay in control.** Every change starts as a plan you approve, and it checks its own work.
+- **Easy to switch.** Bring your Claude Code or Codex conversation with `/import`.
 
 Atlara Code is based on [OpenCode](https://github.com/anomalyco/opencode). It keeps OpenCode's
 agent, desktop app and terminal interface, and adds:
 
-- **Offline by default.** With the Atlara app installed, models run on your machine. Atlara picks
-  the coding model that suits your computer and keeps it tuned for it; your code and prompts are
-  not sent to any cloud model.
+- **Works offline.** With the Atlara app installed, Atlara picks the coding model that suits your
+  computer and keeps it tuned for it. While you use a local model, coding needs no internet
+  connection (web search does); switch to a cloud model only when you choose to.
 - **Looks after local models.** Each local model gets the context window Atlara sized for your
   computer, so long conversations are compressed before they overflow instead of silently losing their
   start. When a conversation passes 70% of the window you are told, and can keep going, compress now,
