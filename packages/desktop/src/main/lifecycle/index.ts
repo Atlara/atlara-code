@@ -75,6 +75,8 @@ const runtime = Layer.effect(
           exits.delete(exit)
 
           if (mode === "relaunch") {
+            // ATLARA: tells the updater not to install on this quit (gui-plugins/src/updater/platform.ts).
+            ;(app as NodeJS.EventEmitter).emit("atlara-relaunch")
             // ATLARA: the relaunched app inherits this environment, and needs the key this one was given.
             Object.assign(process.env, DeviceCredential.forServer())
             app.relaunch()
