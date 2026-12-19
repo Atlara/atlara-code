@@ -1,1 +1,10 @@
+out
 dist
+node_modules
+.vscode-test/
+*.vsix
+# Copied from the repository root by script/prepare.mjs
+/LICENSE
+/LICENSE-OPENCODE
+/NOTICE
+/atlara/
