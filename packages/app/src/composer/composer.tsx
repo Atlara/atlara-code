@@ -14,6 +14,7 @@ import { formatKeybind, useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import type { ComposerModel } from "./model"
 import { AtlaraCacheChip } from "./atlara-cache-chip" // ATLARA
+import { AtlaraLocalStatus } from "./atlara-local-status" // ATLARA
 import type { ComposerModelLabel } from "./model-label"
 import {
   createModelChipState,
@@ -59,6 +60,8 @@ export function Composer(props: {
 
   return (
     <div class="flex flex-col gap-3">
+      {/* ATLARA: what the model on this computer is doing before its reply starts. */}
+      <AtlaraLocalStatus />
       <ComposerEditor
         controller={props.model}
         borderUnderlay={props.borderUnderlay}
