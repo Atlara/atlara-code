@@ -14,6 +14,9 @@ import {
 /** The local Atlara runtime keeps its own prefix cache, by memory rather than by time, so the chip says nothing. */
 const LOCAL_PROVIDERS = new Set(["atlara"])
 
+/** The plain countdown stays out of the way until less than this is left. */
+const COUNTDOWN_VISIBLE_MS = 2 * 60_000
+
 type Loose = { readonly [key: string]: unknown }
 
 const isObject = (value: unknown): value is Loose => typeof value === "object" && value !== null
@@ -57,6 +60,8 @@ export function stepsFromMessages(messages: ReadonlyArray<unknown>): Step[] {
 
 export type CacheChip = {
   readonly warm: boolean
+  /** A plain countdown with plenty of time left: keep the clock running, but do not draw the chip yet. */
+  readonly hidden: boolean
   readonly label: string
   /** One-line headline of the panel the chip opens. */
   readonly headline: string
@@ -97,6 +102,8 @@ export function cacheChip(
   if (expiresAt > now)
     return {
       warm: true,
+      // Compared in the whole seconds the label shows, so "2:00" itself never appears.
+      hidden: !running && Math.ceil((expiresAt - now) / 1_000) * 1_000 >= COUNTDOWN_VISIBLE_MS,
       label: running ? `Kept warm · ${formatRemaining(running - now)}` : `Cached · ${formatRemaining(expiresAt - now)}`,
       headline: running
         ? `Keeping the cache warm for ${formatRemaining(running - now)} more`
@@ -112,6 +119,7 @@ export function cacheChip(
     }
   return {
     warm: false,
+    hidden: false,
     label: "Cache likely expired · safe to switch",
     headline: "Safe to switch model now",
     detail:

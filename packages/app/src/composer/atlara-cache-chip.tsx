@@ -72,7 +72,13 @@ export function AtlaraCacheChip() {
     }),
   )
 
-  // Tick once a second while the cache is warm, so the countdown moves and the chip flips on time.
+  // A long countdown is not drawn, but an open panel stays until it is closed (a new reply restarts the clock).
+  const shown = createMemo(() => {
+    const state = chip()
+    return state && (!state.hidden || open()) ? state : undefined
+  })
+
+  // Tick once a second while the cache is warm, also while the chip is hidden, so it appears and flips on time.
   const warm = createMemo(() => chip()?.warm === true)
   createEffect(() => {
     if (!warm()) return
@@ -107,7 +113,7 @@ export function AtlaraCacheChip() {
   }
 
   return (
-    <Show when={chip()}>
+    <Show when={shown()}>
       {(state) => (
         <Popover open={open()} onOpenChange={(next) => (setOpen(next), next && refresh())} placement="top-start" gutter={6}>
           <Popover.Trigger
