@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { IntegrationInfo } from "@opencode/client/promise"
-import { activeProviderAccount, providerAccounts } from "./accounts"
+import { accountLine, activeProviderAccount, providerAccounts } from "./accounts"
 
 const integration = (connections: IntegrationInfo["connections"]): IntegrationInfo => ({
   id: "openai",
@@ -26,4 +26,17 @@ test("provider accounts keep the server's active-first credential order and igno
   expect(providerAccounts(env)).toEqual([])
   expect(activeProviderAccount(env)).toBeUndefined()
   expect(providerAccounts(undefined)).toEqual([])
+})
+
+test("Home's account line offers sign-up only once Atlara Cloud is listed without an account", () => {
+  const cloud = (connections: IntegrationInfo["connections"]) => ({ ...integration(connections), id: "atlara-cloud" })
+  const account = { type: "credential", id: "cred_1", label: "Ada", method: "oauth" } as const
+
+  expect(accountLine(undefined, undefined)).toBeUndefined()
+  // A server that just started: Atlara Cloud is not listed yet.
+  expect(accountLine([integration([])], undefined)).toBeUndefined()
+  expect(accountLine([], { text: "Ada" })).toEqual({ text: "Ada" })
+  expect(accountLine([cloud([account])], undefined)).toEqual({ text: "Ada" })
+  // Really signed out.
+  expect(accountLine([cloud([])], { text: "Ada" })).toEqual({ text: undefined })
 })
