@@ -335,8 +335,8 @@ full price, and developers cannot see that. One formula, `packages/util/src/atla
 from the session's own replies (when the latest finished, its prompt size, the model's prices and `cache.ttl`,
 5 minutes when unset). It is an estimate: the provider decides how long it keeps a cache.
 
-- **Chip** (`packages/app/src/composer/atlara-cache-chip.tsx`): beside the model, "Cached · 4:12" or "Cache likely
-  expired · safe to switch". A click opens a short panel (a hover tooltip was easy to miss) with the prompt size,
+- **Chip** (`packages/app/src/composer/atlara-cache-chip.tsx`): beside the model, "Cached · 1:59" (only once less than
+  2 minutes are left) or "Cache likely expired · safe to switch". A click opens a short panel (a hover tooltip was easy to miss) with the prompt size,
   the share read from the cache, and that it is an estimate. Hidden for models on this computer (their cache is
   kept by memory, not time) and for providers that never report cache reads.
 - **Keep warm** (`packages/core/src/plugin/atlara-keep-warm.ts`): while the cache is warm the panel offers to keep it

@@ -43,9 +43,19 @@ describe("cacheChip", () => {
     expect(chip.expiresAt).toBe(300_000)
   })
 
+  test("the countdown is hidden while 2:00 or more is left, and still reported so the clock keeps running", () => {
+    const at = (now: number) => cacheChip([reply(0, 180_000)], now)!
+    expect(at(0)).toMatchObject({ warm: true, hidden: true })
+    expect(at(180_000)).toMatchObject({ label: "Cached · 2:00", hidden: true })
+    expect(at(180_999)).toMatchObject({ label: "Cached · 2:00", hidden: true })
+    expect(at(181_000)).toMatchObject({ label: "Cached · 1:59", hidden: false })
+    expect(at(299_000)).toMatchObject({ label: "Cached · 0:01", hidden: false })
+  })
+
   test("expired: switching costs nothing extra now", () => {
     const chip = cacheChip([reply(0, 180_000)], 400_000)!
     expect(chip.warm).toBe(false)
+    expect(chip.hidden).toBe(false)
     expect(chip.label).toBe("Cache likely expired · safe to switch")
     expect(chip.headline).toBe("Safe to switch model now")
     expect(chip.detail).toContain("costs nothing extra")
@@ -55,6 +65,7 @@ describe("cacheChip", () => {
   test("keep-warm running: counts down to its end and keeps the chip warm past the last reply", () => {
     const chip = cacheChip([reply(0, 180_000)], 400_000, undefined, { until: 900_000, warmUntil: 560_000 })!
     expect(chip.warm).toBe(true)
+    expect(chip.hidden).toBe(false)
     expect(chip.label).toBe("Kept warm · 8:20")
     expect(chip.keptUntil).toBe(900_000)
     expect(chip.detail).not.toContain("%")
@@ -63,6 +74,7 @@ describe("cacheChip", () => {
   test("keep-warm over: the clock of its last refresh still counts", () => {
     const chip = cacheChip([reply(0, 180_000)], 400_000, undefined, { warmUntil: 560_000 })!
     expect(chip.label).toBe("Cached · 2:40")
+    expect(chip.hidden).toBe(true)
     expect(chip.keptUntil).toBeUndefined()
     expect(cacheChip([reply(0, 180_000)], 600_000, undefined, { warmUntil: 560_000 })!.warm).toBe(false)
   })
