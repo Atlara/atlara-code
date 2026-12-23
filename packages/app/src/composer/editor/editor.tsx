@@ -94,6 +94,8 @@ export type ComposerEditorProps = {
   /** ATLARA: the prompt cache's state, beside the model control (CODE-21). */
   cacheControl?: JSX.Element
   modelControlsVisible?: boolean
+  /** ATLARA: shown in the controls' place while `modelControlsVisible` is false. */
+  modelControlsFallback?: JSX.Element
   attachKeybind?: string[]
   attachShortcut?: string
   alternateKeybind?: string[]
@@ -494,7 +496,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                   />
                 )}
               </Show>
-              <Show when={props.modelControlsVisible ?? true}>
+              <Show when={props.modelControlsVisible ?? true} fallback={props.modelControlsFallback}>
                 {props.modelControl}
                 <Show when={view.variant} keyed>
                   {(control) => (
