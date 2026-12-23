@@ -36,6 +36,8 @@ test("Home's account line offers sign-up only once Atlara Cloud is listed withou
   // A server that just started: Atlara Cloud is not listed yet.
   expect(accountLine([integration([])], undefined)).toBeUndefined()
   expect(accountLine([], { text: "Ada" })).toEqual({ text: "Ada" })
+  // A sign-up line from before is not kept either: the account is unknown again.
+  expect(accountLine([], { text: undefined })).toBeUndefined()
   expect(accountLine([cloud([account])], undefined)).toEqual({ text: "Ada" })
   // Really signed out.
   expect(accountLine([cloud([])], { text: "Ada" })).toEqual({ text: undefined })

@@ -13,13 +13,13 @@ export function activeProviderAccount(integration: IntegrationInfo | undefined) 
 /**
  * ATLARA: what Home's account line shows: `text` is the account's name, or undefined for "Sign up".
  * A server that just started lists Atlara Cloud only once its plugin has loaded, so a list without it says nothing about
- * the account: keep what the line showed before, or show nothing.
+ * the account: keep the name the line showed before, or show nothing.
  */
 export function accountLine(
   integrations: ReadonlyArray<IntegrationInfo> | undefined,
   previous: { readonly text?: string } | undefined,
 ): { readonly text?: string } | undefined {
   const cloud = integrations?.find((item) => item.id === "atlara-cloud")
-  if (!cloud) return previous
+  if (!cloud) return previous?.text ? previous : undefined
   return { text: activeProviderAccount(cloud)?.label }
 }
