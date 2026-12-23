@@ -117,3 +117,40 @@ test("the scan honours maxDepth and an aborted signal", async () => {
     await fs.rm(root, { recursive: true, force: true })
   }
 })
+
+test("the nested search finds rules below the root, skips dependencies and stops at its depth and time limits", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "cursor-rules-nested-"))
+  const outside = await fs.mkdtemp(path.join(os.tmpdir(), "cursor-rules-outside-"))
+  const rule = async (...folder: string[]) => {
+    const directory = path.join(root, ...folder)
+    await fs.mkdir(directory, { recursive: true })
+    await fs.writeFile(path.join(directory, "x.mdc"), "body")
+    return path.join(directory, "x.mdc")
+  }
+  const folders = (count: number) => Array.from({ length: count }, (_, index) => `d${index}`)
+  try {
+    const expected = [
+      await rule("web", ".cursor", "rules"),
+      await rule("web", ".cursor", "rules", "team"),
+      await rule(...folders(Rules.NESTED_MAX_DEPTH), ".cursor", "rules"),
+    ]
+    await rule(".cursor", "rules")
+    await rule("node_modules", "pkg", ".cursor", "rules")
+    await rule("web", ".cursor", "other")
+    await rule(...folders(Rules.NESTED_MAX_DEPTH + 1), ".cursor", "rules")
+    await rule(...folders(Rules.NESTED_MAX_DEPTH), ".cursor", "rules", "too-deep")
+    await fs.writeFile(path.join(root, "web", ".cursor", "rules", "notes.txt"), "not a rule")
+    // Links are left alone, wherever they sit: they can point outside the project. A junction needs no rights on Windows.
+    await fs.writeFile(path.join(outside, "outside.mdc"), "body")
+    await fs.mkdir(path.join(root, "linked", ".cursor"), { recursive: true })
+    await fs.symlink(outside, path.join(root, "linked", ".cursor", "rules"), "junction")
+    await fs.symlink(outside, path.join(root, "web", ".cursor", "rules", "link"), "junction")
+
+    expect((await Rules.findNested(root, { budgetMs: 60_000 })).toSorted()).toEqual(expected.toSorted())
+    expect(await Rules.findNested(root, { budgetMs: 0 })).toEqual([])
+    expect(await Rules.findNested(root, { budgetMs: 60_000, signal: AbortSignal.abort() })).toEqual([])
+  } finally {
+    await fs.rm(outside, { recursive: true, force: true })
+    await fs.rm(root, { recursive: true, force: true })
+  }
+})

@@ -19,6 +19,7 @@ export * as AtlaraCursorRulesPlugin from "./atlara-cursor-rules.js"
 
 import { define } from "@opencode/plugin/effect/plugin"
 import { FSUtil } from "@opencode/util/fs-util"
+import { readdir } from "fs/promises"
 import os from "os"
 import path from "path"
 import { Effect, PubSub, Stream } from "effect"
@@ -93,7 +94,7 @@ const scopedGlob = (scope: string, glob: string) => {
 
 /** How deep a nested `.cursor/rules` folder may sit below the project root (the rule files may sit a little deeper). */
 export const NESTED_MAX_DEPTH = 8
-/** The nested search gives up after this long and keeps the root's rules only. */
+/** The nested search stops after this long and keeps the rules found so far. */
 export const NESTED_BUDGET_MS = 3_000
 
 /**
@@ -107,6 +108,62 @@ export function searchNested(root: string, home: string | undefined): boolean {
   const fromRoot = path.relative(at, path.resolve(home))
   // "" = the home folder itself; a path that does not climb out = home sits inside root.
   return fromRoot.startsWith("..") || path.isAbsolute(fromRoot)
+}
+
+/** Folders read at once; the event loop gets a turn after each batch. */
+const NESTED_BATCH = 16
+const NESTED_SKIP = new Set(FSUtil.ignoredDirectories)
+
+/**
+ * The `.mdc` files of nested `.cursor/rules` folders under `root`, nearest folders first; the root's own are left out.
+ * Walks folder by folder instead of using a glob: on a folder holding many repositories the glob kept the event loop
+ * busy for over 11 s, so its own 3 s limit could not fire and the desktop app replaced the server as unresponsive.
+ * Links are not followed, so rules cannot come from outside the project. The time limit also ends the wait for a folder
+ * that does not answer, such as one on a stalled network drive.
+ */
+export async function findNested(root: string, options: { readonly budgetMs: number; readonly signal?: AbortSignal }) {
+  const deadline = performance.now() + options.budgetMs
+  const found: string[] = []
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const expired = new Promise<void>((resolve) => (timer = setTimeout(resolve, options.budgetMs)))
+  const stopped = () => options.signal?.aborted || performance.now() >= deadline
+  await Promise.race([walkNested(root, found, stopped), expired]).finally(() => clearTimeout(timer))
+  // A copy: a folder still being read when time ran out may add to `found` later.
+  return [...found]
+}
+
+async function walkNested(root: string, found: string[], stopped: () => boolean | undefined) {
+  // "cursor" is a `.cursor` folder, where only `rules` matters; "rules" is that folder and everything in it.
+  let level: { directory: string; kind: "folder" | "cursor" | "rules" }[] = [{ directory: root, kind: "folder" }]
+  for (let depth = 0; level.length > 0; depth++) {
+    const next: typeof level = []
+    for (let index = 0; index < level.length; index += NESTED_BATCH) {
+      if (stopped()) return
+      await Promise.all(
+        level.slice(index, index + NESTED_BATCH).map(async (item) => {
+          for (const entry of await readdir(item.directory, { withFileTypes: true }).catch(() => [])) {
+            const target = path.join(item.directory, entry.name)
+            if (item.kind === "rules" && entry.isFile() && entry.name.endsWith(".mdc")) found.push(target)
+            // False for a link, also one to a folder.
+            if (!entry.isDirectory() || NESTED_SKIP.has(entry.name)) continue
+            if (item.kind === "folder" && entry.name === ".cursor") {
+              if (depth > 0) next.push({ directory: target, kind: "cursor" })
+              continue
+            }
+            if (item.kind === "folder") {
+              if (depth < NESTED_MAX_DEPTH) next.push({ directory: target, kind: "folder" })
+              continue
+            }
+            // Two more levels, for `.cursor` and `rules` in the deepest folder.
+            if (depth < NESTED_MAX_DEPTH + 2 && (item.kind === "rules" || entry.name === "rules"))
+              next.push({ directory: target, kind: "rules" })
+          }
+        }),
+      )
+      await new Promise<void>((resolve) => setImmediate(resolve))
+    }
+    level = next
+  }
 }
 
 /** The instruction text for a project's Cursor rules, or undefined when there are none. */
@@ -191,17 +248,7 @@ export const Plugin = define({
     // Nested `.cursor/rules` folders, skipping dependency and build folders; bounded (see the top of this file).
     const scanNested = Effect.fn("AtlaraCursorRules.scanNested")(function* () {
       if (!searchNested(root, os.homedir())) return false
-      const nested = yield* fs
-        .scan("**/.cursor/rules/**/*.mdc", {
-          cwd: root,
-          absolute: true,
-          include: "file",
-          dot: true,
-          ignore: [...FSUtil.ignoreGlobs, ".cursor/**"],
-          maxDepth: NESTED_MAX_DEPTH + 3,
-          signal: AbortSignal.timeout(NESTED_BUDGET_MS),
-        })
-        .pipe(Effect.orElseSucceed(() => [] as string[]))
+      const nested = yield* Effect.promise((signal) => findNested(root, { budgetMs: NESTED_BUDGET_MS, signal }))
       const nestedRules: Rule[] = []
       for (const file of nested.toSorted()) {
         const text = yield* readText(file)
