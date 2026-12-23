@@ -1,6 +1,6 @@
 import { ServerProvider } from "@/runtime/server/current"
 import { useIntegrations } from "@/providers/catalog/integrations"
-import { activeProviderAccount } from "@/settings/providers/accounts"
+import { accountLine } from "@/settings/providers/accounts"
 import { createMemo, For, type JSX, onCleanup, Show, splitProps } from "solid-js"
 import { createStore } from "solid-js/store"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
@@ -755,11 +755,7 @@ function HomeProjectAvatar(props: { project: LocalProject; outline?: boolean }) 
 // ATLARA: who Atlara Code is connected to, like the account at the bottom of other assistants.
 function HomeAccountRow(props: { onOpenSettings: () => void; onSignUp?: () => void }) {
   const integrations = useIntegrations(() => undefined)
-  const label = createMemo(() => {
-    if (!integrations.ready()) return undefined
-    const connected = activeProviderAccount(integrations.list().find((item) => item.id === "atlara-cloud"))
-    return { text: connected?.label }
-  })
+  const label = createMemo<ReturnType<typeof accountLine>>((previous) => accountLine(integrations.list(), previous))
   return (
     <Show when={label()}>
       {(account) => (

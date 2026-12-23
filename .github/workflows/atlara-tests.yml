@@ -50,6 +50,9 @@ jobs:
       - name: Atlara questions are shown
         working-directory: packages/app
         run: bun test src/session/requests/session-request-tree.test.ts
+      - name: Home account line
+        working-directory: packages/app
+        run: bun test src/settings/providers/accounts.test.ts
       - name: Prompt cache estimate and chip
         run: (cd packages/util && bun test src/atlara-cache-state.test.ts) && (cd packages/app && bun test src/composer/atlara-cache-chip-state.test.ts)
       - name: Desktop onboarding tests
