@@ -118,27 +118,45 @@ const NESTED_SKIP = new Set(FSUtil.ignoredDirectories)
  * The `.mdc` files of nested `.cursor/rules` folders under `root`, nearest folders first; the root's own are left out.
  * Walks folder by folder instead of using a glob: on a folder holding many repositories the glob kept the event loop
  * busy for over 11 s, so its own 3 s limit could not fire and the desktop app replaced the server as unresponsive.
- * Links are not followed.
+ * Links are not followed, so rules cannot come from outside the project. The time limit also ends the wait for a folder
+ * that does not answer, such as one on a stalled network drive.
  */
 export async function findNested(root: string, options: { readonly budgetMs: number; readonly signal?: AbortSignal }) {
   const deadline = performance.now() + options.budgetMs
   const found: string[] = []
-  // `rules`: inside a `.cursor/rules` folder, where files count and the depth limit no longer applies.
-  let level = [{ directory: root, rules: false }]
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const expired = new Promise<void>((resolve) => (timer = setTimeout(resolve, options.budgetMs)))
+  const stopped = () => options.signal?.aborted || performance.now() >= deadline
+  await Promise.race([walkNested(root, found, stopped), expired]).finally(() => clearTimeout(timer))
+  // A copy: a folder still being read when time ran out may add to `found` later.
+  return [...found]
+}
+
+async function walkNested(root: string, found: string[], stopped: () => boolean | undefined) {
+  // "cursor" is a `.cursor` folder, where only `rules` matters; "rules" is that folder and everything in it.
+  let level: { directory: string; kind: "folder" | "cursor" | "rules" }[] = [{ directory: root, kind: "folder" }]
   for (let depth = 0; level.length > 0; depth++) {
     const next: typeof level = []
     for (let index = 0; index < level.length; index += NESTED_BATCH) {
-      if (options.signal?.aborted || performance.now() >= deadline) return found
+      if (stopped()) return
       await Promise.all(
         level.slice(index, index + NESTED_BATCH).map(async (item) => {
           for (const entry of await readdir(item.directory, { withFileTypes: true }).catch(() => [])) {
             const target = path.join(item.directory, entry.name)
-            if (item.rules && entry.isFile() && entry.name.endsWith(".mdc")) found.push(target)
+            if (item.kind === "rules" && entry.isFile() && entry.name.endsWith(".mdc")) found.push(target)
+            // False for a link, also one to a folder.
             if (!entry.isDirectory() || NESTED_SKIP.has(entry.name)) continue
-            if (item.rules) next.push({ directory: target, rules: true })
-            else if (entry.name === ".cursor") {
-              if (depth > 0) next.push({ directory: path.join(target, "rules"), rules: true })
-            } else if (depth < NESTED_MAX_DEPTH) next.push({ directory: target, rules: false })
+            if (item.kind === "folder" && entry.name === ".cursor") {
+              if (depth > 0) next.push({ directory: target, kind: "cursor" })
+              continue
+            }
+            if (item.kind === "folder") {
+              if (depth < NESTED_MAX_DEPTH) next.push({ directory: target, kind: "folder" })
+              continue
+            }
+            // Two more levels, for `.cursor` and `rules` in the deepest folder.
+            if (depth < NESTED_MAX_DEPTH + 2 && (item.kind === "rules" || entry.name === "rules"))
+              next.push({ directory: target, kind: "rules" })
           }
         }),
       )
@@ -146,7 +164,6 @@ export async function findNested(root: string, options: { readonly budgetMs: num
     }
     level = next
   }
-  return found
 }
 
 /** The instruction text for a project's Cursor rules, or undefined when there are none. */
