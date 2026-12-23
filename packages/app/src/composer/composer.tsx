@@ -14,6 +14,7 @@ import { formatKeybind, useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import type { ComposerModel } from "./model"
 import { AtlaraCacheChip } from "./atlara-cache-chip" // ATLARA
+import { AtlaraControlsLoading } from "./atlara-controls-loading" // ATLARA
 import { AtlaraLocalStatus } from "./atlara-local-status" // ATLARA
 import type { ComposerModelLabel } from "./model-label"
 import {
@@ -68,6 +69,7 @@ export function Composer(props: {
         readOnly={props.readOnly}
         class={props.class}
         modelControlsVisible={!props.model.model.loading || !!props.model.model.preview}
+        modelControlsFallback={<AtlaraControlsLoading />} // ATLARA
         attachKeybind={command.keybindParts("file.attach")}
         attachShortcut={command.keybind("file.attach")}
         alternateKeybind={[formatKeybind("mod", language.t), "↵"]}
