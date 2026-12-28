@@ -7,6 +7,7 @@ import {
   AtlaraTermsDialog,
   ServerConnection,
   termsAccepted,
+  useFreeCredits,
   useGlobal,
   useTabs,
 } from "@opencode/app/desktop"
@@ -51,6 +52,9 @@ export function DesktopAtlaraSetup(props: { api: ElectronAPI; revealed: boolean 
   type Prepared = NonNullable<Awaited<ReturnType<typeof prepare>>>
   const [prepared, setPrepared] = createSignal<Prepared>()
 
+  // Asked while the splash is up, and only when this first launch has no account yet.
+  const freeCredits = useFreeCredits(() => prepared()?.cloudConnected === false)
+
   const show = ({ ctx, info, cloudConnected }: Prepared) =>
     void dialog.show(
       () => (
@@ -58,6 +62,7 @@ export function DesktopAtlaraSetup(props: { api: ElectronAPI; revealed: boolean 
           model={info.model ?? undefined}
           pickedByAtlara={info.pickedByAtlara}
           lowEnd={info.lowEnd}
+          freeCredits={freeCredits()}
           window={info.window ?? undefined}
           appInstalled={info.appInstalled}
           appRunning={info.appRunning}

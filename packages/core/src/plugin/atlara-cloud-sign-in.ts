@@ -13,6 +13,7 @@ import { Deferred, Effect, Option, Schema } from "effect"
 import { createHash, randomBytes } from "node:crypto"
 import type { ServerResponse } from "node:http"
 import { hostname } from "node:os"
+import { AtlaraComputerID } from "./atlara-computer-id.js"
 
 export const METHOD_ID = Integration.MethodID.make("browser")
 export const METHOD = { id: METHOD_ID, type: "oauth" as const, label: "Connect in browser" }
@@ -27,6 +28,8 @@ const Token = Schema.Struct({
   workspace: Schema.optional(Schema.String),
   email: Schema.optional(Schema.String),
   name: Schema.optional(Schema.String),
+  /** Free starter credits for connecting the first time: "added", or "held" until a few questions are answered. */
+  free_credits: Schema.optional(Schema.String),
 })
 const Refusal = Schema.Struct({ error: Schema.Struct({ message: Schema.String }) })
 
@@ -92,15 +95,18 @@ export const authorize = (endpoints = ENDPOINTS) =>
       instructions: "Press Allow in your browser. Atlara Code continues on its own.",
       callback: Effect.gen(function* () {
         const reply = yield* Deferred.await(answer)
+        const computer = yield* Effect.promise(() => AtlaraComputerID.get())
         return yield* exchange(endpoints.token, {
           client_id: CLIENT_ID,
           code: reply.code,
           code_verifier: verifier,
           redirect_uri: redirect,
+          ...(computer ? { computer_id: computer } : {}),
         }).pipe(
-          Effect.tap(() =>
-            Effect.promise(() => show(reply.response, 200, "Connected", "Go back to Atlara Code. You can close this.")),
+          Effect.tap(({ freeCredits }) =>
+            Effect.promise(() => show(reply.response, 200, "Connected", connectedText(freeCredits))),
           ),
+          Effect.map(({ credential }) => credential),
           Effect.tapError(() =>
             Effect.promise(() => show(reply.response, 400, "Not connected", "Go back to Atlara Code to see why.")),
           ),
@@ -128,12 +134,14 @@ function exchange(url: string, body: Record<string, string>) {
     const payload: unknown = yield* Effect.promise(() => response.json().catch(() => undefined))
     if (!response.ok) {
       const refusal = Option.getOrUndefined(Schema.decodeUnknownOption(Refusal)(payload))
-      return yield* Effect.fail(new Error(refusal?.error.message ?? `Atlara Cloud sign-in failed (${response.status}).`))
+      return yield* Effect.fail(
+        new Error(refusal?.error.message ?? `Atlara Cloud sign-in failed (${response.status}).`),
+      )
     }
     const token = Option.getOrUndefined(Schema.decodeUnknownOption(Token)(payload))
     if (!token) return yield* Effect.fail(new Error("Atlara Cloud sent an unexpected reply to the sign-in."))
     // expires 0: the key has no end. It works until it is revoked, up to its monthly limit.
-    return Credential.OAuth.make({
+    const credential = Credential.OAuth.make({
       type: "oauth",
       methodID: METHOD_ID,
       access: token.api_key,
@@ -149,7 +157,17 @@ function exchange(url: string, body: Record<string, string>) {
           }
         : {}),
     })
+    return { credential, freeCredits: token.free_credits }
   })
+}
+
+/** What the browser says once connected. Fixed text for each answer, so nothing from the reply reaches the page. */
+export function connectedText(freeCredits: string | undefined) {
+  if (freeCredits === "added")
+    return "Free starter credits were added to your account. Go back to Atlara Code. You can close this."
+  if (freeCredits === "held")
+    return 'Your free starter credits are waiting: <a href="https://cloud.atlara.ai/enterprise">answer a few questions</a> to get them, then go back to Atlara Code.'
+  return "Go back to Atlara Code. You can close this."
 }
 
 // The page the browser is left on. Only fixed text: nothing from the address or the server's reply.
