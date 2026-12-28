@@ -4,7 +4,8 @@ export type ColorScheme = "light" | "dark" | "system"
 
 export type ResolvedMode = "light" | "dark"
 
-export const DEFAULT_THEME_ID = "oc-2"
+// ATLARA: the Atlara theme is the default (was "oc-2", still in the list as OpenCode).
+export const DEFAULT_THEME_ID = "atlara"
 
 /** A bundled theme import that has not settled by then shows the default theme until it arrives. */
 export const THEME_LOAD_TIMEOUT_MS = 5_000

@@ -342,7 +342,7 @@
 
 .project-settings-color-check {
   position: absolute;
-  color: var(--v2-icon-icon-contrast);
+  color: var(--v2-grey-50);
 }
 
 .project-settings-startup {
