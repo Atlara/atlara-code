@@ -11,6 +11,11 @@ export * as AtlaraCreditsPlugin from "./atlara-credits.js"
 //   X-Atlara-Fallback-Reason: byok-failed     + X-Atlara-BYOK-Provider     the workspace's own provider key was refused
 //                                                                           and Atlara's provider answered, billed to
 //                                                                           the workspace's credits
+//   X-Atlara-Plan-Offer: {...}                                              the plan this workspace could buy, with its
+//                                                                           price now (PlanOffer); absent when it has one
+//
+// Two refusals (HTTP 402) get a notice too, since only an error line said so before: today's free allowance is used
+// up, and a model that needs credits the workspace does not have.
 //
 // Each becomes a short form (shown like the model suggestion): what happened and the ways forward. It is an offer,
 // not a question: the reply goes on while it shows, it closes by itself after NOTICE_TIMEOUT, and each kind is shown
@@ -29,14 +34,25 @@ import { remember } from "./atlara-titles.js"
 
 export const BILLING_URL = "https://cloud.atlara.ai/enterprise#/billing"
 export const MODEL_APIS_URL = "https://cloud.atlara.ai/enterprise#/modelapis"
+export const PLANS_URL = "https://cloud.atlara.ai/plans?from=code"
 export const APP_URL = "https://cloud.atlara.ai/enterprise#/addmachine"
 
 /** Long enough to read; it never blocks the session, so it can stay up a while. */
 export const NOTICE_TIMEOUT = Duration.seconds(90)
 
+/** The plan to offer, from the router. `first` is set while the first-months discount applies to this workspace. */
+export type PlanOffer = {
+  readonly name: string
+  readonly credits: number
+  readonly price: number
+  readonly first?: { readonly price: number; readonly months: number }
+}
+
 export type Notice =
   | { readonly kind: "free-tier"; readonly reason: string }
   | { readonly kind: "low" }
+  | { readonly kind: "daily-limit" }
+  | { readonly kind: "no-credits"; readonly auto: boolean }
   | { readonly kind: "byok-failed"; readonly provider?: string }
 
 /** What an Atlara Cloud response says about credits, or undefined when there is nothing to tell. */
@@ -50,6 +66,44 @@ export function noticeFromHeaders(headers: Headers): Notice | undefined {
   }
   if (headers.get("x-atlara-credits-low")?.trim() === "true") return { kind: "low" }
   return undefined
+}
+
+/** What a refusal (HTTP 402) from Atlara Cloud says about credits, or undefined for any other refusal. */
+export function noticeFromRefusal(status: number, body: string, model: string): Notice | undefined {
+  if (status !== 402) return undefined
+  if (body.includes('"best_effort_daily_limit"')) return { kind: "daily-limit" }
+  if (body.includes('"insufficient_credits"')) return { kind: "no-credits", auto: model === "auto" }
+  return undefined
+}
+
+const positive = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value > 0
+
+/** The plan offer on a response, or undefined when there is none or it can't be read in full. */
+export function planOffer(headers: Headers): PlanOffer | undefined {
+  try {
+    const raw = JSON.parse(headers.get("x-atlara-plan-offer") ?? "null") as Record<string, unknown> | null
+    if (!raw || typeof raw["name"] !== "string" || !raw["name"]) return undefined
+    const { name, credits, price_usd: price, first_price_usd: first, first_months: months } = raw
+    if (!positive(credits) || !positive(price)) return undefined
+    return { name, credits, price, ...(positive(first) && positive(months) ? { first: { price: first, months } } : {}) }
+  } catch {
+    return undefined
+  }
+}
+
+const money = (usd: number) => (Number.isInteger(usd) ? `$${usd}` : `$${usd.toFixed(2)}`)
+
+/** The offer as a choice: "Get Dev: first month $12.50", then what it includes and the normal price. */
+function planChoice(offer: PlanOffer): Choice {
+  const includes = `${offer.credits.toLocaleString("en-US")} credits a month, for coding here and for your own apps through the API`
+  if (!offer.first)
+    return { label: `Get ${offer.name}: ${money(offer.price)} a month`, description: includes, url: PLANS_URL }
+  const { price, months } = offer.first
+  return {
+    label: `Get ${offer.name}: ${months === 1 ? `first month ${money(price)}` : `${money(price)} a month for ${months} months`}`,
+    description: `${includes}. Then ${money(offer.price)} a month`,
+    url: PLANS_URL,
+  }
 }
 
 /** Router provider ids as people write them; any other id is shown as it is. */
@@ -68,8 +122,16 @@ const PROVIDER_NAMES: Readonly<Record<string, string>> = {
 type Choice = { readonly label: string; readonly description: string; readonly url?: string }
 
 /** The form for a notice: title, what happened, and the choices. The last choice opens nothing. */
-export function noticeForm(notice: Notice): { title: string; description: string; choices: ReadonlyArray<Choice> } {
-  const addCredits = { label: "Add credits or go Pro", description: "Opens Billing on cloud.atlara.ai", url: BILLING_URL }
+export function noticeForm(
+  notice: Notice,
+  offer?: PlanOffer,
+): { title: string; description: string; choices: ReadonlyArray<Choice> } {
+  const plan = offer ? [planChoice(offer)] : []
+  const addCredits = {
+    label: offer ? "Add credits" : "Add credits or go Pro",
+    description: "Opens Billing on cloud.atlara.ai",
+    url: BILLING_URL,
+  }
   const app = {
     label: "Get the Atlara app",
     description: "Run models on this computer: they use no credits",
@@ -93,9 +155,9 @@ export function noticeForm(notice: Notice): { title: string; description: string
         ownKey,
       ].join("\n"),
       choices: [
-        notice.reason === "credits-exhausted"
-          ? addCredits
-          : { ...addCredits, label: "Raise the limit or add credits" },
+        // A budget or a computer's limit is the workspace's own setting: a plan does not lift it.
+        ...(notice.reason === "credits-exhausted" ? plan : []),
+        notice.reason === "credits-exhausted" ? addCredits : { ...addCredits, label: "Raise the limit or add credits" },
         app,
         { label: "Keep the free tier for now", description: "Not shown again in this session" },
       ],
@@ -108,7 +170,30 @@ export function noticeForm(notice: Notice): { title: string; description: string
         "When they run out, Auto keeps answering with free models, which are slower and less capable.",
         ownKey,
       ].join("\n"),
-      choices: [addCredits, app, { label: "Not now", description: "Not shown again until Atlara Code restarts" }],
+      choices: [
+        ...plan,
+        addCredits,
+        app,
+        { label: "Not now", description: "Not shown again until Atlara Code restarts" },
+      ],
+    }
+  if (notice.kind === "daily-limit")
+    return {
+      title: "You've used today's free allowance",
+      description: ["Free models are available again at 00:00 UTC. To keep going now, use credits.", ownKey].join("\n"),
+      choices: [...plan, addCredits, app, { label: "Wait until then", description: "Not shown again in this session" }],
+    }
+  if (notice.kind === "no-credits")
+    return {
+      title: "Not enough Atlara credits",
+      description: [
+        notice.auto
+          ? "There are not enough credits left for this request."
+          : "This model uses credits, and there are not enough left for this request. Atlara Auto can answer with " +
+            "free models instead: pick it under the message box.",
+        ownKey,
+      ].join("\n"),
+      choices: [...plan, addCredits, app, { label: "Not now", description: "Not shown again in this session" }],
     }
   const provider = PROVIDER_NAMES[notice.provider ?? ""] ?? notice.provider ?? "provider"
   return {
@@ -133,8 +218,12 @@ export const Plugin = define({
     let lowShown = false
     const pending = yield* FiberMap.make<string>()
 
-    const show = Effect.fn("AtlaraCredits.show")(function* (sessionID: Session.ID, notice: Notice) {
-      const form = noticeForm(notice)
+    const show = Effect.fn("AtlaraCredits.show")(function* (
+      sessionID: Session.ID,
+      notice: Notice,
+      offer: PlanOffer | undefined,
+    ) {
+      const form = noticeForm(notice, offer)
       const answered = yield* forms
         .ask({
           sessionID,
@@ -166,7 +255,12 @@ export const Plugin = define({
       "http.response",
       (event) =>
         Effect.gen(function* () {
-          const notice = noticeFromHeaders(event.response.headers)
+          const response = event.response
+          const notice = response.ok
+            ? noticeFromHeaders(response.headers)
+            : response.status === 402
+              ? noticeFromRefusal(402, yield* Effect.promise(() => response.clone().text()), String(event.model.id))
+              : undefined
           if (!notice) return
           const key = `${event.sessionID}:${notice.kind}`
           if (shown.has(key) || (notice.kind === "low" && (lowShown || shown.has(`${event.sessionID}:free-tier`))))
@@ -179,7 +273,7 @@ export const Plugin = define({
           yield* FiberMap.run(
             pending,
             key,
-            show(event.sessionID, notice).pipe(
+            show(event.sessionID, notice, planOffer(response.headers)).pipe(
               Effect.catchCause((cause) => Effect.logDebug("credits notice skipped", { cause })),
             ),
           )
