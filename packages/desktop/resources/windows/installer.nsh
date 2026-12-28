@@ -57,6 +57,42 @@
   ${IfNot} ${isUpdated}
     !insertmacro removeStagedUpdates $INSTDIR
   ${EndIf}
+  !if "${APP_ID}" == "ai.atlara.code"
+    !insertmacro atlaraUninstallPage
+    ${If} $R0 != ""
+      ; The browser starts in the current directory, and $INSTDIR is about to be deleted.
+      SetOutPath $TEMP
+      ExecShell "open" "$R0"
+    ${EndIf}
+  !endif
+!macroend
+
+; ATLARA: when a person uninstalls Atlara Code, their browser opens a page that asks why. Sets $R0 to
+; its address, or to "" when no person asked: an update and a reinstall run the old uninstaller too,
+; with --updated or /S. (${Silent} cannot tell: a one-click uninstaller turns silent after its question.)
+; The code in the address exists only if an account was connected (atlara-app-events.ts); it is used once.
+!macro atlaraUninstallPage
+  StrCpy $R0 ""
+  ${StdUtils.TestParameter} $R1 "S"
+  ${IfNot} ${isUpdated}
+  ${AndIf} $R1 != "true"
+    StrCpy $R0 "https://cloud.atlara.ai/uninstall-feedback?app=atlara-code&v=${VERSION}"
+    ReadEnvStr $R2 XDG_STATE_HOME
+    ${If} $R2 == ""
+      StrCpy $R2 "$PROFILE\.local\state"
+    ${EndIf}
+    ClearErrors
+    FileOpen $R3 "$R2\opencode\atlara-uninstall-id" r
+    ${IfNot} ${Errors}
+      FileRead $R3 $R4
+      FileClose $R3
+      Delete "$R2\opencode\atlara-uninstall-id"
+      StrLen $R5 $R4
+      ${If} $R5 == 32
+        StrCpy $R0 "$R0&i=$R4"
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
 !macroend
 
 ; The stock check starts Windows PowerShell up to five times per installer and again in the old

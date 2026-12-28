@@ -51,6 +51,11 @@ test("calls an unmeasured GPU unknown, not none", () => {
   })
 })
 
+test("makes a random uninstall code in the form the uninstaller and Atlara accept", () => {
+  expect(Events.uninstallCode()).toMatch(/^[0-9a-f]{32}$/)
+  expect(Events.uninstallCode()).not.toBe(Events.uninstallCode())
+})
+
 test("sends only to Atlara's fixed address", () => {
   expect(Events.ENDPOINT).toBe("https://api.atlara.ai/v1/app-events")
 })

@@ -4,13 +4,14 @@ export * as AtlaraAppEventsPlugin from "./atlara-app-events.js"
 // whether Atlara Code works on real computers: it started, answered from a local model, answered from Atlara Cloud,
 // came back on another day. Each report carries a closed event name and coarse hardware buckets (memory size
 // ranges, GPU type), under the connected key, and nothing else: never a prompt, a file name, a path, a project
-// or any text. The address is fixed. Someone who never connects sends nothing. It never changes what Atlara Code
+// or any text. On Windows it also registers a random code for the uninstaller (UNINSTALL_FILE below). The address is fixed. Someone who never connects sends nothing. It never changes what Atlara Code
 // does: a failed send is dropped.
 
 import { define } from "@opencode/plugin/effect/plugin"
 import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { Global } from "@opencode/util/global"
 import { Effect, Stream } from "effect"
+import { randomBytes } from "node:crypto"
 import os from "node:os"
 import path from "node:path"
 
@@ -94,6 +95,10 @@ async function nvidiaMemory() {
   return (await process.exited) === 0 ? largestGpuMemory(text) : undefined
 }
 
+/** The code the Windows uninstaller adds to the "why did you uninstall" page (installer.nsh reads this file). */
+export const UNINSTALL_FILE = "atlara-uninstall-id"
+export const uninstallCode = () => randomBytes(16).toString("hex")
+
 /** Events already reported, kept next to Atlara Code's other state so a restart sends nothing twice. */
 type Sent = { readonly done: ReadonlyArray<string> }
 
@@ -138,6 +143,18 @@ export const Plugin = define({
       return measured
     })
 
+    const post = (key: string, body: Record<string, string>) =>
+      Effect.tryPromise(async (signal) => {
+        const response = await fetch(ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+          body: JSON.stringify({ app: APP, ...body }),
+          redirect: "error",
+          signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
+        })
+        return response.status
+      }).pipe(Effect.orElseSucceed(() => 0))
+
     // The report is sent once per event (once per UTC day for active_day). A refusal for good (400) is also
     // remembered so it is not retried forever; a failure that may pass (network, 5xx, 429) is tried again later.
     const report = Effect.fn("AtlaraAppEvents.report")(function* (event: string, extra: { runtime?: string } = {}) {
@@ -146,20 +163,23 @@ export const Plugin = define({
       const key = yield* accountKey
       if (!key) return
       const hw = yield* machine
-      const status = yield* Effect.tryPromise(async (signal) => {
-        const response = await fetch(ENDPOINT, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-          body: JSON.stringify({ app: APP, event, ...hw, ...extra }),
-          redirect: "error",
-          signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
-        })
-        return response.status
-      }).pipe(Effect.orElseSucceed(() => 0))
+      const status = yield* post(key, { event, ...hw, ...extra })
       if (status === 204 || status === 400) yield* remember(dedupe)
     })
 
-    const startup = Effect.all([report("first_run"), report("active_day")], { discard: true })
+    // Only the Windows app has an uninstaller. A random code, registered under the account, lets it say which
+    // computer was uninstalled without holding a key. The file is written once Atlara knows the code.
+    const uninstallLink = Effect.gen(function* () {
+      const target = Bun.file(path.join(Global.Path.state, UNINSTALL_FILE))
+      if (process.platform !== "win32" || (yield* Effect.promise(() => target.exists()))) return
+      const key = yield* accountKey
+      if (!key) return
+      const code = uninstallCode()
+      if ((yield* post(key, { event: "uninstall_link", uninstall_id: code })) !== 204) return
+      yield* Effect.promise(() => Bun.write(target, code).catch(() => 0))
+    })
+
+    const startup = Effect.all([report("first_run"), report("active_day"), uninstallLink], { discard: true })
 
     yield* Effect.forkScoped(startup.pipe(Effect.ignore))
 
