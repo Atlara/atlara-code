@@ -60,6 +60,8 @@
   !if "${APP_ID}" == "ai.atlara.code"
     !insertmacro atlaraUninstallPage
     ${If} $R0 != ""
+      ; The browser starts in the current directory, and $INSTDIR is about to be deleted.
+      SetOutPath $TEMP
       ExecShell "open" "$R0"
     ${EndIf}
   !endif
