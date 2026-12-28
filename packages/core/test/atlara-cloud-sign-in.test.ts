@@ -60,6 +60,25 @@ test("asks for Allow on the Atlara page and swaps the code for its own key", asy
   expect(shown).not.toContain("sk-ng-test-key")
 })
 
+test("says so in the browser when connecting came with free credits", async () => {
+  const shown = async (free_credits?: string) => {
+    let text = ""
+    const result = await attempt(
+      () => Response.json({ api_key: "sk-ng-test-key", free_credits }),
+      async (callback, state) => void (text = await (await fetch(`${callback}?code=c&state=${state}`)).text()),
+    )
+    expect(Exit.isSuccess(result.exit)).toBe(true)
+    // A one-way code, or nothing on a system that gives no machine id.
+    if (result.bodies[0].computer_id !== undefined) expect(result.bodies[0].computer_id).toMatch(/^[0-9a-f]{64}$/)
+    expect(result.page.search).not.toContain("computer_id")
+    return text
+  }
+  expect(await shown("added")).toContain("credits were added")
+  expect(await shown("held")).toContain("answer a few questions")
+  expect(await shown("")).not.toContain("credits")
+  expect(await shown("<b>other</b>")).not.toContain("other")
+})
+
 test("ignores a callback without this attempt's state", async () => {
   let stray = 0
   const result = await attempt(issued, async (callback, state) => {

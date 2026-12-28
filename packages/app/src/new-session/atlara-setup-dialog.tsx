@@ -10,6 +10,7 @@ import { Dialog, DialogTitleGroup } from "@opencode/ui/dialog"
 import { TextInput } from "@opencode/ui/text-input"
 import { createSignal, Match, onCleanup, Show, Switch } from "solid-js"
 import { ATLARA_CLOUD_URL, atlaraInstallerUrl } from "./atlara-tip"
+import { FREE_CREDITS_TEXT } from "./atlara-free-credits"
 import { hasLittleRoom, modelName, syncedBy } from "./atlara-setup-rules"
 import "./atlara-setup.css"
 
@@ -20,8 +21,10 @@ export type AtlaraSetupProps = {
   readonly pickedByAtlara: boolean
   /** That model's context window in tokens, when Atlara reports it. */
   readonly window?: number
-  /** Under 16 GB of memory and no dedicated card: lead with signing up for Atlara Cloud credits. */
+  /** Under 16 GB of memory and no dedicated card: lead with signing up for Atlara Cloud. */
   readonly lowEnd?: boolean
+  /** Connecting an account for the first time comes with free starter credits right now. */
+  readonly freeCredits?: boolean
   readonly appInstalled: boolean
   readonly appRunning: boolean
   readonly cloudConnected: boolean
@@ -155,10 +158,17 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                     <>
                       <span>Local models have no charge per request.</span>
                       <span>Pick a cloud model for bigger tasks. It uses your account credits.</span>
+                      <Show when={props.freeCredits && !connected()}>
+                        <span>{FREE_CREDITS_TEXT}</span>
+                      </Show>
                     </>
                   }
                 >
-                  <span>Sign up free and get credits to start: no card needed, and it is fast on any computer.</span>
+                  <span>
+                    {props.freeCredits && !connected()
+                      ? `Fast on any computer. ${FREE_CREDITS_TEXT}`
+                      : "Sign up free: no card needed, and it is fast on any computer."}
+                  </span>
                   <span>You can add a model on this computer later.</span>
                 </Show>
               </button>
@@ -292,7 +302,7 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                         disabled={busy()}
                         onClick={signIn}
                       >
-                        {props.lowEnd ? "Sign up and get free credits" : "Connect my account"}
+                        {props.lowEnd ? "Sign up free" : "Connect my account"}
                       </Button>
                     }
                   >
