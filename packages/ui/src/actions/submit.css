@@ -78,4 +78,16 @@
     opacity: 0.4;
     cursor: not-allowed;
   }
+
+  /* ATLARA: flat blue in the Atlara theme, matching the main buttons. */
+  [data-theme="atlara"][data-color-scheme]
+    :is(
+      [data-component="button-v2"][data-variant="submit"],
+      [data-component="icon-button-v2"]:is([data-variant="submit"], [data-variant="contrast"])
+    ) {
+    --submit-highlight: transparent;
+    --submit-hover: var(--v2-overlay-simple-overlay-contrast-hover);
+
+    text-shadow: none;
+  }
 }

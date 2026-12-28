@@ -29,7 +29,6 @@ import {
   createStartupState,
   selectDrawingPaused,
   selectFirstLaunch,
-  selectFirstLaunchSplash,
   selectInterfaceMounted,
   selectOverlayFading,
   selectOverlayMounted,
@@ -160,9 +159,7 @@ export function DesktopApp(props: { api: ElectronAPI; version: string }) {
             }}
           >
             <LoadingSplash
-              firstLaunch={selectFirstLaunchSplash(startup.state())}
               deep={selectSplashDeep(startup.state())}
-              platform={platform}
               drawingPaused={selectDrawingPaused(startup.state())}
               status={selectSidecar(startup.state()) ? "Opening your projects…" : "Starting the background service…"}
               onDrawStart={() => startup.dispatch({ type: "drawing.started" })}

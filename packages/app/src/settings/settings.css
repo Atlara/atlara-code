@@ -346,15 +346,9 @@
 
 .settings-about-wordmark {
   width: 178px;
-  height: 32px;
+  height: auto;
   flex-shrink: 0;
-  opacity: 0.2;
-  color: var(--v2-text-text-muted);
-  fill: currentColor;
-}
-
-.settings-about-letter-shadow {
-  opacity: 0.3;
+  color: var(--v2-text-text-base);
 }
 
 .settings-about-faint,

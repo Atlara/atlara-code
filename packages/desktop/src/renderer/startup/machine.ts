@@ -432,12 +432,6 @@ export function selectOverlayFading(state: StartupState) {
   return state.status === "fading"
 }
 
-export function selectFirstLaunchSplash(state: StartupState) {
-  if (state.status !== "booting" && state.status !== "hydrating" && state.status !== "fading") return false
-
-  return state.firstLaunch === true && state.initialUrl === "/"
-}
-
 export function selectSplashDeep(state: StartupState) {
   if (state.status !== "booting" && state.status !== "hydrating" && state.status !== "fading") return false
 

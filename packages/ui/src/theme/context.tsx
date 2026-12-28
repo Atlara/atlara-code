@@ -3,7 +3,7 @@
 import { createMemo, createSignal, onCleanup, onMount, untrack } from "solid-js"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createSimpleContext } from "../context/helper"
-import oc2ThemeJson from "./themes/oc-2.json"
+import atlaraThemeJson from "./themes/atlara.json"
 import { resolveThemeVariant, themeToCss } from "./resolve"
 import { resolveThemeVariantV2, themeV2ToCss } from "./v2/resolve"
 import type { DesktopTheme } from "./types"
@@ -65,6 +65,7 @@ function knownThemes() {
 
 const names = new Map(
   Object.entries({
+    atlara: "Atlara",
     "oc-2": "OpenCode",
     amoled: "AMOLED",
     aura: "Aura",
@@ -104,9 +105,9 @@ const names = new Map(
   }),
 )
 
-// SAFETY: oc-2.json follows desktop-theme.schema.json; JSON modules only widen its colors to `string`, and
-// v2/resolve.test.ts resolves the same file as a DesktopTheme.
-const oc2Theme = oc2ThemeJson as DesktopTheme
+// SAFETY: atlara.json has the same keys as oc-2.json, which follows desktop-theme.schema.json; JSON modules only widen
+// its colors to `string`.
+const atlaraTheme = atlaraThemeJson as DesktopTheme
 
 // Storage access throws where localStorage is missing or blocked; every caller treats that as no stored value.
 function read(key: string) {
@@ -167,12 +168,12 @@ function applyThemeCss(theme: DesktopTheme, themeId: string, mode: "light" | "da
   ensureThemeStyleElement().textContent = fullCss
   document.documentElement.dataset.theme = themeId
   document.documentElement.dataset.colorScheme = mode
-  document.documentElement.style.backgroundColor = isDark ? "#080808" : "#fafafa"
+  document.documentElement.style.backgroundColor = isDark ? "#060c14" : "#f5f7fb"
 
   // Update theme-color meta tag to match light/dark mode
   const meta = document.querySelector('meta[name="theme-color"]')
 
-  if (meta) meta.setAttribute("content", isDark ? "#080808" : "#fafafa")
+  if (meta) meta.setAttribute("content", isDark ? "#060c14" : "#f5f7fb")
 }
 
 function cacheThemeVariants(theme: DesktopTheme) {
@@ -198,7 +199,7 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
       themeId: read(STORAGE_KEYS.THEME_ID) || props.defaultTheme || DEFAULT_THEME_ID,
       scheme: parseColorScheme(read(STORAGE_KEYS.COLOR_SCHEME)),
       systemMode: getSystemMode(),
-      defaultTheme: oc2Theme,
+      defaultTheme: atlaraTheme,
       bundled: knownThemes(),
     })
 

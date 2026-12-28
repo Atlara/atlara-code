@@ -30,7 +30,7 @@ export function ConnectServerForm(props: {
     <main data-component="connect-server" aria-labelledby="server-connect-title">
       <div class="server-connect-content">
         <div class="server-connect-brand" role="img" aria-label="Atlara Code">
-          <Wordmark />
+          <Wordmark fade={false} muted={false} />
         </div>
         <header>
           <h1 id="server-connect-title">{language.t("server.connect.title")}</h1>
