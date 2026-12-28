@@ -56,6 +56,7 @@ LangString appClosing \${LANG_ENGLISH} "closing"
 LangString appCannotBeClosed \${LANG_ENGLISH} "cannot close"
 !define APP_EXECUTABLE_FILENAME "OpenCode.exe"
 !define APP_ID "ai.opencode.desktop"
+!define VERSION "1.2.3"
 !define APP_FILENAME "@opencodedesktop"
 !define UNINSTALL_FILENAME "Uninstall OpenCode.exe"
 !define UNINSTALL_REGISTRY_KEY "${uninstallKey}"
@@ -335,6 +336,49 @@ windows(
           other.kill()
           await Promise.all([app.exited, other.exited])
         }
+      }
+    } finally {
+      await installer.cleanup()
+    }
+  },
+  120_000,
+)
+
+// ATLARA: only a person's uninstall opens the page that asks why; an update and a reinstall run the
+// old uninstaller too.
+const uninstallPage = "https://cloud.atlara.ai/uninstall-feedback?app=atlara-code&v=1.2.3"
+const uninstallCode = "0123456789abcdef0123456789abcdef"
+
+const uninstallCases = [
+  { name: "a person, no account", args: ["/currentuser"], code: undefined, expected: uninstallPage },
+  { name: "a person, connected", args: [], code: uninstallCode, expected: `${uninstallPage}&i=${uninstallCode}` },
+  { name: "a damaged code", args: [], code: "nonsense", expected: uninstallPage },
+  { name: "an update", args: ["--updated"], code: uninstallCode, expected: "" },
+  { name: "a reinstall", args: ["/S", "/KEEP_APP_DATA"], code: uninstallCode, expected: "" },
+]
+
+windows(
+  "asks why only when a person uninstalls",
+  async () => {
+    const installer = await harness()
+
+    try {
+      const exe = await installer.compile(
+        "uninstall-page",
+        `  !insertmacro atlaraUninstallPage
+  FileOpen $0 "$EXEDIR\\page.txt" w
+  FileWrite $0 $R0
+  FileClose $0`,
+      )
+
+      for (const item of uninstallCases) {
+        const state = path.join(installer.dir, item.name.replaceAll(" ", "-"))
+        const file = Bun.file(path.join(state, "opencode", "atlara-uninstall-id"))
+        if (item.code) await Bun.write(file, item.code)
+        expect((await installer.run([exe, ...item.args], { XDG_STATE_HOME: state })).code, item.name).toBe(0)
+        expect(await Bun.file(path.join(installer.dir, "page.txt")).text(), item.name).toBe(item.expected)
+        // Kept for the real uninstall, gone once used.
+        expect(await file.exists(), item.name).toBe(item.code !== undefined && item.expected === "")
       }
     } finally {
       await installer.cleanup()
