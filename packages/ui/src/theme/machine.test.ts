@@ -33,7 +33,7 @@ function theme(id: string): DesktopTheme {
   return { name: id, id, light: variant, dark: variant }
 }
 
-const oc2 = theme("atlara")
+const atlara = theme("atlara")
 
 const dracula = theme("dracula")
 
@@ -48,7 +48,7 @@ function start(input: { themeId?: string; scheme?: ColorScheme; systemMode?: Res
     themeId: input.themeId ?? "atlara",
     scheme: input.scheme ?? "dark",
     systemMode: input.systemMode ?? "dark",
-    defaultTheme: oc2,
+    defaultTheme: atlara,
     bundled,
   })
 }
@@ -454,7 +454,7 @@ test("events that change nothing return the same state", () => {
     [state, { type: "preview.committed" }],
     [state, { type: "preview.cancelled" }],
     [state, { type: "theme.registered", theme: midnight }],
-    [state, { type: "theme.unregistered", theme: oc2 }],
+    [state, { type: "theme.unregistered", theme: atlara }],
     [state, { type: "settled" }],
     [state, { type: "system.mode.changed", mode: "dark" }],
     [state, { type: "storage.theme.changed", id: "atlara" }],

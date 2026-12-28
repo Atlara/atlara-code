@@ -105,8 +105,8 @@ const names = new Map(
   }),
 )
 
-// SAFETY: atlara.json follows desktop-theme.schema.json; JSON modules only widen its colors to `string`, and
-// v2/resolve.test.ts resolves the same file as a DesktopTheme.
+// SAFETY: atlara.json has the same keys as oc-2.json, which follows desktop-theme.schema.json; JSON modules only widen
+// its colors to `string`.
 const atlaraTheme = atlaraThemeJson as DesktopTheme
 
 // Storage access throws where localStorage is missing or blocked; every caller treats that as no stored value.
