@@ -17,9 +17,14 @@ export type LocalService = {
 
 /**
  * What `ensure()` does with a registered service that answered: return it, keep polling while
- * it starts, replace it because its version does not meet the requirement, or fail.
+ * it starts, replace it because its version does not meet the requirement, recover from its
+ * failed startup, or fail.
+ *
+ * ATLARA: a service whose startup failed stays alive to report it, so a passing cause (one disk
+ * error) used to break every later launch until someone killed the process. Each `ensure()` now
+ * replaces a failed service once; `recovered` says it already did, and the next failure is reported.
  */
-export function decide(service: LocalService, options: DiscoverOptions) {
+export function decide(service: LocalService, options: DiscoverOptions, recovered = false) {
   if (!matchesVersion(service.version, options))
     return { _tag: "replace", pty: service.state === "ready" ? "handoff" : "clear" } as const
   if (!service.compatible)
@@ -27,7 +32,8 @@ export function decide(service: LocalService, options: DiscoverOptions) {
       "Background service uses an incompatible health protocol. Update this client or explicitly restart the service.",
     )
   if (service.state === "ready") return { _tag: "reuse" } as const
-  if (service.state === "failed") return fail("Background service failed to start")
+  if (service.state === "failed")
+    return recovered ? fail("Background service failed to start") : ({ _tag: "recover" } as const)
   return { _tag: "wait" } as const
 }
 

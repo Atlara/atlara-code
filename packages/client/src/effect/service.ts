@@ -51,6 +51,7 @@ export const ensure = Effect.fn("service.ensure")(function* (options: EnsureOpti
   const pool = contenderPool(timing)
   let timeouts: { readonly info: Info; readonly count: number } | undefined
   let announced = false
+  let recovered = false
   const announce = (reason: "missing" | "version-mismatch", previousVersion?: string) =>
     Effect.sync(() => {
       if (announced) return
@@ -89,11 +90,21 @@ export const ensure = Effect.fn("service.ensure")(function* (options: EnsureOpti
     } else timeouts = undefined
     if (service !== undefined) {
       pool.serviceAnswered()
-      const decision = decide(service, options)
+      const decision = decide(service, options, recovered)
       if (decision._tag === "fail") return yield* Effect.fail(decision.error)
       if (decision._tag === "reuse") {
         yield* Effect.tryPromise(() => PtyHandoff.complete(options.file ?? fallback(), service.info))
         return Option.some(service)
+      }
+      if (decision._tag === "recover") {
+        recovered = true
+        yield* announce("missing")
+        yield* Effect.logWarning("Background service failed to start; replacing it once")
+        yield* Effect.tryPromise(() => PtyHandoff.clear(options.file ?? fallback()))
+        // Only the failed service itself: another client may have registered its replacement already.
+        yield* terminate(service.info, options, timing)
+        pool.evict(service.info.pid)
+        pool.recruitNow()
       }
       if (decision._tag === "replace") {
         yield* announce("version-mismatch", service.version)
