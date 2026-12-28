@@ -316,8 +316,13 @@ with the reason: credits, monthly budget or this computer's cloud limit), credit
 (`X-Atlara-Credits-Low`), or the workspace's own provider key saved in Atlara was refused and Atlara's provider
 answered on credits (`X-Atlara-Fallback-Reason: byok-failed`). Choices open Billing, the Atlara app download or
 Model APIs on cloud.atlara.ai; the text also points at Settings > Providers. It never blocks the reply, closes by
-itself after 90 s, and shows once per session (low credits once per run), never in sub-agent sessions. A request
-refused outright (402) still shows the existing Add credits error.
+itself after 90 s, and shows once per session (low credits once per run), never in sub-agent sessions. Two
+requests refused outright (402) get the same form next to their error: today's free allowance is used up, or the
+chosen model needs credits the workspace does not have.
+
+When the workspace could buy a plan, the router adds `X-Atlara-Plan-Offer` (name, monthly credits, price, and the
+first months' price while a discount applies to that workspace). The form then offers that plan first and opens
+cloud.atlara.ai/plans. Prices are never written in the app: without the header there is no plan choice.
 
 ### Atlara Code Review offer
 
