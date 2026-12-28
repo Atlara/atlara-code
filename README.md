@@ -78,7 +78,7 @@ Windows build steps.
 
 ## What Atlara Code reports
 
-Nothing, unless you connect an Atlara account. Once connected, Atlara Code reports a few milestones to Atlara: it started, it answered from a model on your computer, it answered from Atlara Cloud, and a once-a-day check-in. Connecting in the browser also sends a one-way code for your computer, so free starter credits are given once per computer. Each report names the milestone and your computer's rough size (memory range, GPU type and GPU memory range, operating system), under the account you connected. It never includes your prompts, code, file names, paths or project names. The code is in [`packages/core/src/plugin/atlara-app-events.ts`](packages/core/src/plugin/atlara-app-events.ts).
+Nothing about you or your work, unless you connect an Atlara account. Until then, the desktop app asks Atlara whether free starter credits are on offer; that request carries no information about you or your computer beyond what any web request does, such as your IP address. Once connected, Atlara Code reports a few milestones to Atlara: it started, it answered from a model on your computer, it answered from Atlara Cloud, and a once-a-day check-in. Connecting in the browser also sends a one-way code for your computer, so free starter credits are given once per computer. Each report names the milestone and your computer's rough size (memory range, GPU type and GPU memory range, operating system), under the account you connected. It never includes your prompts, code, file names, paths or project names. The code is in [`packages/core/src/plugin/atlara-app-events.ts`](packages/core/src/plugin/atlara-app-events.ts).
 
 ## Contributing
 
