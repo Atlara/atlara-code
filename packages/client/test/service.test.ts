@@ -163,16 +163,45 @@ test("replaces a crashed service whose registration names a dead process", async
   expect(starts).toEqual(["missing"])
 })
 
-test("reports a failed registered service without spawning", async () => {
+test("replaces a registered service that failed to start", async () => {
   await using fixture = await serviceFixture()
   const registration = fixture.registration
-  const process = fixture.spawn("failed-owner")
+  const failed = fixture.spawn("failed-owner")
   await fixture.waitForFile()
 
-  await expect(run(ensure({ file: registration, version: "test", command: [] }))).rejects.toThrow(
-    "Background service failed to start",
+  const starts: EnsureReason[] = []
+  const endpoint = await run(
+    ensure({
+      file: registration,
+      version: "test",
+      command: fixture.command("graceful"),
+      onStart: (reason) => starts.push(reason),
+    }),
   )
-  expect(process.exitCode).toBe(null)
+  const replacement = await Bun.file(registration).json()
+  fixture.track(replacement.pid)
+
+  await failed.exited
+  expect(replacement.pid).not.toBe(failed.pid)
+  expect(endpoint.url).toBe(replacement.url)
+  expect(starts).toEqual(["missing"])
+})
+
+test("reports a service whose replacement fails too, without replacing it again", async () => {
+  await using fixture = await serviceFixture()
+  const registration = fixture.registration
+  const failed = fixture.spawn("failed-owner")
+  await fixture.waitForFile()
+
+  await expect(
+    run(ensure({ file: registration, version: "test", command: fixture.command("failed-owner") })),
+  ).rejects.toThrow("Background service failed to start")
+  const replacement = await Bun.file(registration).json()
+  fixture.track(replacement.pid)
+
+  await failed.exited
+  expect(replacement.pid).not.toBe(failed.pid)
+  expect(() => process.kill(replacement.pid, 0)).not.toThrow()
 })
 
 test("evicts an unresponsive registered service before starting its replacement", async () => {

@@ -158,7 +158,7 @@ serviceTest(
 )
 
 serviceTest(
-  "a server that fails to boot reports the failure without respawning",
+  "a server that keeps failing to boot is replaced once and then reports the failure",
   async () => {
     await using home = await serviceHome({ failBoot: true })
 
@@ -167,6 +167,23 @@ serviceTest(
     // A slow first boot can let a second startup attempt begin; it loses the port and exits.
     const info = await until(() => snapshot(home).then((state) => state.info))
     await observe(home, (state) => state.servers.length === 1 && state.servers[0] === info.pid)
+    await stopped(home)
+  },
+  120_000,
+)
+
+serviceTest(
+  "a server that failed to boot is replaced by the next start once the cause has passed",
+  async () => {
+    await using home = await serviceHome({ failBoot: true })
+    await expect(cli(home, "service", "start")).rejects.toThrow("Background service failed to start")
+    const failed = await until(() => snapshot(home).then((state) => state.info))
+
+    await fs.rmdir(path.join(home.root, "database"))
+    await cli(home, "service", "start")
+    const recovered = await settled(home)
+    expect(recovered.pid).not.toBe(failed.pid)
+    await exited(failed.pid)
     await stopped(home)
   },
   120_000,

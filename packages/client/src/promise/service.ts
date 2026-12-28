@@ -31,6 +31,7 @@ export async function ensure(options: EnsureOptions = {}): Promise<Endpoint> {
   const pool = contenderPool(timing)
   let timeouts: { readonly info: Info; readonly count: number } | undefined
   let announced = false
+  let recovered = false
 
   const announce = (reason: "missing" | "version-mismatch", previousVersion?: string) => {
     if (announced) return
@@ -71,11 +72,21 @@ export async function ensure(options: EnsureOptions = {}): Promise<Endpoint> {
       if (registration.service !== undefined) {
         pool.serviceAnswered()
         const service = registration.service
-        const decision = decide(service, options)
+        const decision = decide(service, options, recovered)
         if (decision._tag === "fail") throw decision.error
         if (decision._tag === "reuse") {
           await PtyHandoff.complete(options.file ?? fallback(), service.info)
           return service.endpoint
+        }
+        if (decision._tag === "recover") {
+          recovered = true
+          announce("missing")
+          console.warn("Background service failed to start; replacing it once")
+          await PtyHandoff.clear(options.file ?? fallback())
+          // Only the failed service itself: another client may have registered its replacement already.
+          await terminate(service.info, options, timing)
+          pool.evict(service.info.pid)
+          pool.recruitNow()
         }
         if (decision._tag === "replace") {
           announce("version-mismatch", service.version)
