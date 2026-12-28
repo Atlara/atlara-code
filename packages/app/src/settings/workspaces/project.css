@@ -245,7 +245,7 @@
   justify-content: center;
   border-radius: 6px;
   background: color-mix(in srgb, var(--v2-background-bg-contrast) 80%, transparent);
-  color: var(--v2-icon-icon-contrast);
+  color: var(--v2-text-text-contrast);
   opacity: 0;
   pointer-events: none;
   transition: opacity 120ms ease;
