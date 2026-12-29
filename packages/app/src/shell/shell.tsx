@@ -7,6 +7,7 @@ import { prefersReducedMotion } from "@opencode/ui/motion"
 import { Titlebar } from "@/shell/titlebar/titlebar"
 import { usePlatform } from "@/runtime/platform/platform"
 import { ToastRegion } from "@/shell/notifications/toast"
+import "./atlara-layout.css" // ATLARA
 import { createTipToasts } from "@/tips/model"
 import { UploadToastHost } from "@/composer/attachments/uploads"
 import { useSettingsSurface } from "@/settings/surface"
@@ -52,7 +53,7 @@ export default function Layout(props: ParentProps) {
     tabsAside: HTMLElement | undefined
     tabsPanel: HTMLElement | undefined
   }>({
-    tabsWidth: 240,
+    tabsWidth: 248,
     tabsMount: undefined,
     tabsAside: undefined,
     tabsPanel: undefined,
@@ -210,25 +211,30 @@ export default function Layout(props: ParentProps) {
 
   return (
     <div
+      data-atlara-layout={verticalTabs() ? "" : undefined} // ATLARA: see atlara-layout.css
       class="relative bg-v2-background-bg-deep flex-1 min-h-0 min-w-0 flex flex-col select-none [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text"
       style={{
         // Mobile panels only need clearance for their outer border.
-        "--shell-inline-inset": mobile() ? "1px" : "8px",
+        // ATLARA: beside the sidebar the page fills the window, with no card around it.
+        "--shell-inline-inset": mobile() ? "1px" : verticalTabs() ? "0px" : "8px",
         "--session-header-inset-end": verticalTabs() ? "10px" : "12px",
-        "--sidebar-inset-start": "11px",
-        "--sidebar-inset-end": "3px",
+        "--sidebar-inset-start": "12px",
+        "--sidebar-inset-end": "12px",
         "--sidebar-divider-bleed":
           preferences.appearance.tabLayout() === "inbox" || organizedSidebar() ? "var(--shell-inline-inset)" : "0px",
         // A bottom mobile titlebar leaves main's top edge to the safe area. Native Windows chrome supplies the gap;
         // retain outer-outline clearance.
-        "--shell-top-inset": bottomTitlebar()
-          ? "0px"
-          : platform.platform === "desktop" && platform.os === "windows"
-            ? "1px"
-            : "8px",
+        "--shell-top-inset":
+          bottomTitlebar() || verticalTabs()
+            ? "0px"
+            : platform.platform === "desktop" && platform.os === "windows"
+              ? "1px"
+              : "8px",
         "--shell-bottom-inset": bottomTitlebar()
           ? "8px"
-          : "max(0px, calc(8px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))",
+          : verticalTabs()
+            ? "0px"
+            : "max(0px, calc(8px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))",
       }}
     >
       <Titlebar verticalTabs={verticalTabs() ? { mount: state.tabsMount } : undefined} />

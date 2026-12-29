@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { createEffect, createMemo, For, onCleanup, Show, type JSX } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useQueries } from "@tanstack/solid-query"
 import type { SessionInfo } from "@opencode/client/promise"
@@ -17,6 +17,7 @@ import type { Project } from "@/runtime/server/types"
 import { projectSettingsKey, useSettings } from "@/settings/model"
 import { sessionStatus } from "@/shell/layout/project-avatar-state"
 import { ProjectIcon } from "@/shell/layout/project-icon"
+import { getRelativeTime } from "@/shell/time"
 import { createProjectSessionActions } from "@/shell/tabs/project-sessions"
 import { tabKey, useTabs, type SessionTab, type Tab } from "@/shell/tabs/tabs"
 import { ProjectSessionRow } from "./project-session-row"
@@ -104,7 +105,6 @@ export type SidebarStripGrouping = {
 /** The "Customize" vertical sidebar: open tabs and recent sessions from every server, grouped, sorted and filtered. */
 export function SidebarCustomized(props: {
   currentTab: Tab | undefined
-  onNewSession: () => void
   children: (strip: SidebarStripGrouping) => JSX.Element
 }) {
   const language = useLanguage()
@@ -321,6 +321,17 @@ export function SidebarCustomized(props: {
     return servers.tag(row.conn)
   }
 
+  // ATLARA: when each session was last used, at the end of its row.
+  const [minute, setMinute] = createSignal(0)
+  const clock = setInterval(() => setMinute((value) => value + 1), 60_000)
+  onCleanup(() => clearInterval(clock))
+
+  const usedAt = (session: SessionInfo | undefined) => {
+    minute()
+
+    return session && getRelativeTime(new Date(session.time.updated).toISOString(), language.t, language.intl())
+  }
+
   const rowByKey = createMemo(() => new Map(visibleRows().map((row) => [row.key, row])))
 
   const groupByKey = createMemo(() => new Map(groups().map((group) => [group.key, group])))
@@ -378,7 +389,7 @@ export function SidebarCustomized(props: {
             session={value().session}
             openTab={false}
             active={value().row.active}
-            label={showLabel(value().row, group())}
+            label={showLabel(value().row, group()) ?? usedAt(value().session)}
             depth={rowProps.flat ? 0 : depthOf(value().row, rowByKey())}
             project={avatarOf(value().row, group())}
             onOpen={() => openSession(value().row)}
@@ -536,7 +547,7 @@ export function SidebarCustomized(props: {
 
     const row = rows().find((item) => item.key === key)
 
-    return row ? showLabel(row, groupOf(key)) : undefined
+    return row ? (showLabel(row, groupOf(key)) ?? usedAt(row.session)) : undefined
   }
 
   function GroupHeader(headerProps: { groupKey: string }) {
@@ -686,13 +697,6 @@ export function SidebarCustomized(props: {
           onFilter={toggleFilter}
           onResetFilters={() => setLocal("filters", { status: [], server: [], project: [] })}
           onMarkRead={markAllRead}
-        />
-        <IconButton
-          icon={<Icon name="plus" />}
-          variant="ghost-muted"
-          size="small"
-          aria-label={language.t("command.session.new")}
-          onClick={props.onNewSession}
         />
       </div>
       <div class="flex min-h-0 flex-1 flex-col pt-1">

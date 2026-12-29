@@ -36,7 +36,7 @@ const macTrafficLightsBaseWidth = 74
 export function macVerticalTrafficLights(zoom: number) {
   const x = 27 * zoom - 7
 
-  const y = 32 * zoom - 7
+  const y = 24 * zoom - 7 // ATLARA: the page has no margin above it (was 32)
 
   return { x, y, width: x + macTrafficLightsBaseWidth - 14 }
 }
@@ -46,8 +46,8 @@ const macTrafficLightsGap = 10
 // The toggle's 28px plus a 4px gap before the header contents.
 const slotWidth = 32
 
-// The shell's 8px inline inset plus the session header's 10px start padding.
-const contentStart = 18
+// ATLARA: the session header's 10px start padding; beside the sidebar the page has no margin (was 8px + 10px).
+const contentStart = 10
 
 /** Where the collapsed toggle's slot ends without traffic lights, in pixels from the window's start edge. */
 export const collapsedSidebarToggleEnd = contentStart + slotWidth

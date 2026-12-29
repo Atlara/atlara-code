@@ -116,7 +116,7 @@ export function RecentlyClosedTabsMenu(props: {
           onClick={props.onNewTab}
           aria-label={language.t("command.session.new")}
         >
-          <Icon name="edit" class="shrink-0" />
+          <Icon name="plus" class="shrink-0" />
           <span class="min-w-0 truncate">{language.t("command.session.new")}</span>
           <div class="ms-auto hidden shrink-0 group-hover:block group-focus-visible:block" aria-hidden="true">
             <Keybind keys={props.keybind ?? []} variant="neutral" dir="ltr" />

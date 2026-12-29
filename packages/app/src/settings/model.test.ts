@@ -100,7 +100,7 @@ describe("settings schema", () => {
         foldUserMessages: false,
         wrapCodeBlocks: false,
         newQuestionUI: false,
-        sidebarOrganize: "list",
+        sidebarOrganize: "customize",
         mobileTitlebarPosition: "top",
         followUpBehavior: "steer",
       },
@@ -109,8 +109,9 @@ describe("settings schema", () => {
         mono: "",
         sans: "",
         terminal: "",
-        tabLayout: "horizontal",
+        tabLayout: "vertical",
         reduceMotion: "system",
+        atlaraLayout: true,
       },
       keybinds: {},
       permissions: { autoApprove: false, autoApproveProjects: {} },
@@ -138,13 +139,28 @@ describe("settings schema", () => {
     },
   )
 
+  test("saved top tabs move to the Atlara side layout once, and a later choice of top tabs is kept", () => {
+    const moved = decode({ general: { sidebarOrganize: "list" }, appearance: { tabLayout: "horizontal", fontSize: 16 } })
+    expect(moved.general.sidebarOrganize).toBe("customize")
+    expect(moved.appearance).toMatchObject({ tabLayout: "vertical", fontSize: 16, atlaraLayout: true })
+
+    const chosen = { ...moved, appearance: { ...moved.appearance, tabLayout: "horizontal" as const } }
+    expect(decode(encode(chosen)).appearance.tabLayout).toBe("horizontal")
+  })
+
+  test("saved side tabs keep their organization", () => {
+    const settings = decode({ general: { sidebarOrganize: "list" }, appearance: { tabLayout: "vertical" } })
+    expect(settings.general.sidebarOrganize).toBe("list")
+    expect(settings.appearance.tabLayout).toBe("vertical")
+  })
+
   test("the retired Projects organization moves to Consolidated where offered, and to Customize elsewhere", () => {
     expect(resolveSidebarOrganize("projects", ["list", "customize", "recent", "consolidated"])).toBe("consolidated")
     expect(resolveSidebarOrganize("projects", ["list", "customize"])).toBe("customize")
   })
 
   test("the retired Recent sessions switch does not opt into Recent organization", () => {
-    expect(decode({ general: { recentSessions: true } }).general.sidebarOrganize).toBe("list")
+    expect(decode({ general: { recentSessions: true } }).general.sidebarOrganize).toBe("customize")
   })
 
   test("defaults invalid preferences locally while retaining valid siblings", () => {
@@ -176,7 +192,7 @@ describe("settings schema", () => {
       backgroundActivity: "left",
       timelineWidth: "comfortable",
       newQuestionUI: false,
-      sidebarOrganize: "list",
+      sidebarOrganize: "customize",
     })
     expect(settings.appearance).toEqual({
       fontSize: 14,
@@ -185,6 +201,7 @@ describe("settings schema", () => {
       terminal: "",
       tabLayout: "vertical",
       reduceMotion: "system",
+      atlaraLayout: true,
     })
     expect(settings.permissions).toEqual({ autoApprove: true, autoApproveProjects: { on: true, off: false } })
     expect(settings.workspaces).toEqual({ defaultDestination: "new", lastUsed: { good: "workspace" } })

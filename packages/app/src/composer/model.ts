@@ -119,6 +119,9 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     if (adapter.working() || (options?.queue?.count() ?? 0) > 0)
       return language.t("ui.promptInput.placeholder.followUp", { slash: "/", at: "@" })
 
+    // ATLARA: the question above the box on a new session, continued.
+    if (adapter.kind === "new-session") return language.t("session.new.placeholder")
+
     return language.t("ui.promptInput.placeholder.normal", { slash: "/", at: "@" })
   }
 

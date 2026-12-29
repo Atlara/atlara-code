@@ -12,6 +12,7 @@ import { DialogSelectModel, ModelSelectorDrawer } from "@/providers/models/selec
 import { DialogSelectModelUnpaid } from "@/providers/models/unpaid"
 import { formatKeybind, useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
+import { useServer } from "@/runtime/server/current" // ATLARA
 import type { ComposerModel } from "./model"
 import { AtlaraCacheChip } from "./atlara-cache-chip" // ATLARA
 import { AtlaraControlsLoading } from "./atlara-controls-loading" // ATLARA
@@ -30,10 +31,12 @@ export function Composer(props: {
   borderUnderlay?: boolean
   readOnly?: boolean
   suggestionBoundary?: () => HTMLElement | undefined
+  suggestionsBelow?: boolean // ATLARA
 }) {
   const dialog = useDialog()
   const command = useCommand()
   const language = useLanguage()
+  const server = useServer()
 
   const modelName = () => {
     const preview = props.model.model.preview
@@ -59,6 +62,18 @@ export function Composer(props: {
     return { provider: preview ? preview.provider : props.model.model.providerName, model: modelName() }
   }
 
+  // ATLARA: where the chosen model runs, for Atlara's own two routes. Other providers keep their name, and so does a
+  // model on another computer this app is connected to.
+  const runs = () => {
+    if (props.model.model.preview) return
+
+    const provider = props.model.model.selection.key()?.providerID
+
+    if (provider === "atlara" && server.isLocal) return "computer" as const
+
+    if (provider === "atlara-cloud") return "cloud" as const
+  }
+
   return (
     <div class="flex flex-col gap-3">
       {/* ATLARA: what the model on this computer is doing before its reply starts. */}
@@ -77,6 +92,7 @@ export function Composer(props: {
         queueFirstLabel={language.t("session.queue.first")}
         exitShellKeybind={[formatKeybind("esc", language.t)]}
         suggestionBoundary={props.suggestionBoundary}
+        suggestionsBelow={props.suggestionsBelow}
         modelControl={
           <ComposerModelControl
             loading={props.model.model.loading}
@@ -86,6 +102,7 @@ export function Composer(props: {
             keybind={command.keybindParts("model.choose")}
             model={props.model.model.selection}
             label={modelLabel()}
+            runs={runs()}
             onClose={props.model.restoreFocus}
             onUnpaidClick={() => dialog.show(() => <DialogSelectModelUnpaid model={props.model.model.selection} />)}
           />
@@ -105,6 +122,7 @@ function ComposerModelControl(props: {
   keybind: string[]
   model: ComposerModel["model"]["selection"]
   label: ComposerModelLabel
+  runs: "computer" | "cloud" | undefined
   onClose: () => void
   onUnpaidClick: () => void
 }) {
@@ -112,6 +130,7 @@ function ComposerModelControl(props: {
   const shouldAnimate = createMemo<boolean>((previous) => previous ?? (props.loading && !props.preview))
   const mobile = createMediaQuery("(max-width: 767px)")
   const dialog = useDialog()
+  const language = useLanguage()
 
   const open = (detail: number) => {
     if (!props.paid) return props.onUnpaidClick()
@@ -167,8 +186,17 @@ function ComposerModelControl(props: {
 
   const content = () => (
     <>
+      {/* ATLARA: "This computer" or "Atlara Cloud" in place of the provider's name. */}
+      <Show when={props.runs}>
+        {(runs) => (
+          <span data-slot="composer-runs" data-runs={runs()}>
+            <Icon name={runs() === "computer" ? "monitor" : "cloud"} />
+            {language.t(runs() === "computer" ? "composer.runs.computer" : "composer.runs.cloud")}
+          </span>
+        )}
+      </Show>
       <span class="flex min-w-0 whitespace-nowrap leading-4">
-        <Show when={props.label.provider}>
+        <Show when={!props.runs && props.label.provider}>
           {(name) => (
             <>
               <bdi class="min-w-0 shrink-[2] truncate text-v2-text-text-faint">{name()}</bdi>
@@ -178,6 +206,9 @@ function ComposerModelControl(props: {
           )}
         </Show>
         <bdi class="min-w-0 truncate">{props.label.model}</bdi>
+        <Show when={props.runs === "computer"}>
+          <span class="shrink-0 text-v2-text-text-faint">, {language.t("composer.runs.free")}</span>
+        </Show>
       </span>
       <span class="-ml-0.5 -mr-1 flex shrink-0">
         <Icon name="chevron-down" />

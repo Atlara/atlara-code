@@ -41,9 +41,13 @@ function EmptyProjects() {
     <SessionRouteFrame padded>
       <SessionPanelFrame raised>
         <div class="m-auto flex max-w-full flex-col items-center gap-3 px-6 text-center">
+          {/* ATLARA: the same question a new session opens with. */}
+          <h1 class="mb-2 text-[28px] leading-9 [font-weight:600] tracking-[-0.02em] text-v2-text-text-base">
+            {language.t("session.new.heading")}
+          </h1>
           <Button
             size="large"
-            variant="neutral"
+            variant="contrast"
             disabled={action.target().type === "loading"}
             onClick={() => action.start(uuid())}
           >

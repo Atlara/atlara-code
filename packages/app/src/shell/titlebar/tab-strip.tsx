@@ -950,7 +950,7 @@ export function TitlebarTabStrip(props: {
         label={label()}
         active={props.currentTab === tab && props.highlightActive !== false}
         orientation={vertical() ? "vertical" : "horizontal"}
-        title={language.t("session.tab.session")}
+        title={language.t("command.session.new")} // ATLARA: says what the row is (was "Session")
         shortcut={shortcut(visibleIndex())}
         customDrag={!!customDrag()}
         dragSource={customDrag()?.isDraggingTab(id)}
