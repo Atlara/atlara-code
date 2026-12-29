@@ -197,7 +197,6 @@ function NavigationSurface(props: { sidebar: boolean; width: number }) {
       >
         <SidebarCustomized
           currentTab={route.currentTab()}
-          onNewSession={() => void tabs.newDraft({ server, directory: STORY_DIRECTORY })}
         >
           {strip}
         </SidebarCustomized>

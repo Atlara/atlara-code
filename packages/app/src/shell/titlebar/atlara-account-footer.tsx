@@ -1,0 +1,79 @@
+// ATLARA: the account and Settings at the bottom of the sidebar, as in the Assistant and Share.
+import { Icon } from "@opencode/ui/icon"
+import { IconButton } from "@opencode/ui/icon-button"
+import { Keybind } from "@opencode/ui/keybind"
+import { Tooltip } from "@opencode/ui/tooltip"
+import { Show } from "solid-js"
+import { ATLARA_CLOUD_URL } from "@/new-session/atlara-tip"
+import { useLanguage } from "@/runtime/i18n/language"
+import { usePlatform } from "@/runtime/platform/platform"
+import { ServerProvider } from "@/runtime/server/current"
+import { useGlobal } from "@/runtime/server/runtime"
+import { useSettingsCommand } from "@/settings/command"
+import { useAtlaraAccount } from "@/settings/providers/atlara-account"
+import { useCommand } from "@/shell/commands/command"
+
+export function AtlaraAccountFooter(props: { settingsOpen: boolean }) {
+  const language = useLanguage()
+  const command = useCommand()
+  const global = useGlobal()
+  const openSettings = useSettingsCommand()
+
+  return (
+    <div data-slot="atlara-account">
+      <Show when={global.servers.list()[0]} fallback={<span class="flex-1" />}>
+        {(server) => (
+          <ServerProvider conn={server()}>
+            <Account onOpenSettings={openSettings} />
+          </ServerProvider>
+        )}
+      </Show>
+      <Tooltip
+        placement="top"
+        class="ms-auto shrink-0"
+        value={
+          <>
+            {language.t("sidebar.settings")}
+            <Keybind keys={command.keybindParts("settings.open")} variant="neutral" />
+          </>
+        }
+      >
+        <IconButton
+          type="button"
+          data-action="vertical-tabs-settings"
+          variant="ghost-muted"
+          size="large"
+          icon={<Icon name="settings-gear" />}
+          aria-label={language.t("sidebar.settings")}
+          aria-current={props.settingsOpen ? "page" : undefined}
+          onClick={openSettings}
+        />
+      </Tooltip>
+    </div>
+  )
+}
+
+function Account(props: { onOpenSettings: () => void }) {
+  const platform = usePlatform()
+  const atlara = useAtlaraAccount(() => platform.openExternal(ATLARA_CLOUD_URL))
+
+  return (
+    <Show when={atlara.account()}>
+      {(account) => (
+        <button
+          type="button"
+          data-slot="atlara-account-name"
+          title={atlara.text()}
+          onClick={account().text ? props.onOpenSettings : atlara.signUp}
+        >
+          <span data-slot="atlara-account-avatar" aria-hidden="true">
+            <Show when={account().text} fallback={<Icon name="cloud-upload" />}>
+              {(text) => [...text().trim()][0]?.toLocaleUpperCase()}
+            </Show>
+          </span>
+          <bdi class="min-w-0">{atlara.text()}</bdi>
+        </button>
+      )}
+    </Show>
+  )
+}

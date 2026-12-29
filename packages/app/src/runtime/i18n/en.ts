@@ -812,6 +812,16 @@ export const dict = {
   "common.time.daysAgo.short": "{{count}}d ago",
 
   "sidebar.settings": "Settings",
+  // ATLARA: the new-session screen and where the chosen model runs.
+  "session.new.heading": "What do you want to build?",
+  "session.new.placeholder": "Describe a change, or ask about your code",
+  "session.new.importHint": "Type /import to bring a Claude Code or Codex chat",
+  "session.resume.title": "Pick up where you left off",
+  "session.resume.planReady": "Plan ready for you",
+  "session.resume.reviewPlan": "Review plan",
+  "composer.runs.computer": "This computer",
+  "composer.runs.cloud": "Atlara Cloud",
+  "composer.runs.free": "no credits",
   "sidebar.help": "Help",
   "sidebar.inbox.empty": "Sessions you work on will appear here",
   "sidebar.inbox.section.needsAttention": "Needs attention",

@@ -1,7 +1,5 @@
 import { ServerProvider } from "@/runtime/server/current"
-import { useIntegrations } from "@/providers/catalog/integrations"
-import { accountLine } from "@/settings/providers/accounts"
-import { useFreeCredits } from "@/new-session/atlara-free-credits"
+import { useAtlaraAccount } from "@/settings/providers/atlara-account"
 import { createMemo, For, type JSX, onCleanup, Show, splitProps } from "solid-js"
 import { createStore } from "solid-js/store"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
@@ -13,7 +11,6 @@ import {
   getProjectAvatarVariant,
   ProjectAvatar,
 } from "@opencode/ui/project-avatar"
-import { useDialog } from "@opencode/ui/context/dialog"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Button } from "@opencode/ui/button"
@@ -756,32 +753,19 @@ function HomeProjectAvatar(props: { project: LocalProject; outline?: boolean }) 
 
 // ATLARA: who Atlara Code is connected to, like the account at the bottom of other assistants.
 function HomeAccountRow(props: { onOpenSettings: () => void; onSignUp?: () => void }) {
-  const integrations = useIntegrations(() => undefined)
-  const label = createMemo<ReturnType<typeof accountLine>>((previous) => accountLine(integrations.list(), previous))
-  const dialog = useDialog()
-  const signedOut = () => label() !== undefined && !label()?.text
-  const freeCredits = useFreeCredits(signedOut)
-  const signUpText = () => (freeCredits() ? "Connect for free credits" : "Sign up free")
-  // The free credits come with connecting from here; signing up on the website alone does not give them.
-  const signUp = () => {
-    if (!freeCredits()) return props.onSignUp?.()
-    void import("@/providers/connect/dialog").then((x) => {
-      const controller = x.useProviderConnectController()
-      controller.select("atlara-cloud")
-      void dialog.show(() => <x.DialogConnectProvider controller={controller} defaultLocation standalone />)
-    })
-  }
+  const atlara = useAtlaraAccount(() => props.onSignUp?.())
+
   return (
-    <Show when={label()}>
+    <Show when={atlara.account()}>
       {(account) => (
         <HomeProjectNavButton
           type="button"
           class="text-v2-text-text-faint [&>[data-slot=icon-svg]]:text-v2-icon-icon-muted"
-          title={account().text ?? signUpText()}
-          onClick={account().text ? props.onOpenSettings : signUp}
+          title={atlara.text()}
+          onClick={account().text ? props.onOpenSettings : atlara.signUp}
         >
           <Icon name={account().text ? "circle-check" : "cloud-upload"} />
-          <span class={`${HOME_PROJECT_NAV_LABEL} truncate`}>{account().text ?? signUpText()}</span>
+          <span class={`${HOME_PROJECT_NAV_LABEL} truncate`}>{atlara.text()}</span>
         </HomeProjectNavButton>
       )}
     </Show>

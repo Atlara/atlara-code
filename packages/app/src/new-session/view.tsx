@@ -2,7 +2,6 @@ import { useDialog } from "@opencode/ui/context/dialog"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { Icon } from "@opencode/ui/icon"
 import { Keybind } from "@opencode/ui/keybind"
-import { Wordmark } from "@opencode/ui/wordmark"
 import { useCommand } from "@/shell/commands/command"
 import { Match, Show, Switch, createComputed, createMemo, createSignal, onCleanup, untrack } from "solid-js"
 import { createStore } from "solid-js/store"
@@ -40,6 +39,7 @@ import {
   type CheckoutLabelEvent,
 } from "./workspace/checkout-machine"
 import { BaseBranchPicker } from "./workspace/selector"
+import { AtlaraResume } from "./atlara-resume" // ATLARA
 import { ATLARA_TIP_TEXT, atlaraTip, atlaraTipUrl } from "./atlara-tip"
 import { usePlatform } from "@/runtime/platform/platform"
 
@@ -59,6 +59,8 @@ export function NewSessionView(props: {
   workspace: NewSessionWorkspaceController
   location: ReturnType<typeof useNewSessionLocationDialog>
 }) {
+  const language = useLanguage()
+
   const [onboarding, setOnboarding, , onboardingReady] = persisted(
     Persist.global("workspace-onboarding"),
     WorkspaceOnboardingSchema,
@@ -83,20 +85,17 @@ export function NewSessionView(props: {
           active={props.composer.state.drag === "active"}
           input={props.composer.model.selection.current()?.capabilities.input}
         />
-        <div class="absolute inset-x-0 top-[25.375%] flex justify-center px-6">
-          <div class={NEW_SESSION_CONTENT_WIDTH}>
-            {/* ATLARA: the Atlara lettering, in the space OpenCode's block letters and their mini-game took. */}
-            <div
-              data-component="new-session-wordmark"
-              aria-hidden="true"
-              class="mx-auto flex aspect-[270/42] w-4/5 items-end justify-center"
-            >
-              <Wordmark fade={false} muted={false} class="block h-auto w-3/5 text-v2-text-text-base" />
-            </div>
-            <div class="mt-8 flex flex-col gap-3">
+        {/* ATLARA: a question over the message box and the last sessions under it (was OpenCode's block letters). The
+            sidebar carries the Atlara name. */}
+        <div data-slot="new-session-scroll" class="absolute inset-0 flex justify-center overflow-y-auto px-6">
+          <div class={`${NEW_SESSION_CONTENT_WIDTH} h-fit pt-[clamp(24px,8vh,72px)] pb-10`}>
+            <h1 class="text-[28px] leading-9 [font-weight:600] tracking-[-0.02em] text-v2-text-text-base">
+              {language.t("session.new.heading")}
+            </h1>
+            <div class="mt-4.5 flex flex-col gap-3">
               <div data-slot="new-session-composer" class="flex flex-col gap-1">
                 <div class="relative z-10">
-                  <Composer model={props.composer} />
+                  <Composer model={props.composer} suggestionsBelow />
                 </div>
                 <Show when={props.project.selected()}>
                   {(project) => (
@@ -115,9 +114,10 @@ export function NewSessionView(props: {
                 <PromptProjectAddButton controller={props.project} />
               </Show>
             </div>
+            <AtlaraResume />
+            <NewSessionTips selection={props.composer.model.selection} onDone={props.composer.restoreFocus} />
           </div>
         </div>
-        <NewSessionTips selection={props.composer.model.selection} onDone={props.composer.restoreFocus} />
       </div>
     </div>
   )
@@ -184,7 +184,7 @@ function NewSessionTips(props: { selection: ComposerModel["model"]["selection"];
 
   return (
     <Show when={presence.present()}>
-      <div class="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-10">
+      <div class="pointer-events-none flex justify-center px-10 pt-6">
         <div
           ref={setRef}
           data-component="new-session-tip"
@@ -244,6 +244,16 @@ function fitPath(value: string, width: number, font: string) {
     text: !width || fits(value) ? value : (candidates.find(fits) ?? minimum),
     minimum: context.measureText(minimum).width,
   }
+}
+
+function AtlaraImportHint() {
+  const language = useLanguage()
+
+  return (
+    <span class="min-w-0 flex-1 truncate pe-1.5 text-end text-v2-text-text-muted @max-[560px]:hidden">
+      {language.t("session.new.importHint")}
+    </span>
+  )
 }
 
 const TRIGGER =
@@ -306,6 +316,9 @@ function NewSessionLocation(props: {
     return selection === "main" ? props.workspace.project.root() : selection
   }
 
+  // ATLARA: only another checkout needs its path spelled out beside the box.
+  const worktree = () => (props.workspace.selection.value() === "main" ? undefined : path())
+
   createComputed(() =>
     dispatchCheckout({
       type: "checkout.changed",
@@ -334,6 +347,8 @@ function NewSessionLocation(props: {
             value={
               <span class="flex items-center gap-2">
                 {language.t("session.new.project.trigger.tooltip")}
+                {/* ATLARA: the row's end holds the /import hint, so the project's folder shows here. */}
+                <bdi class="break-all text-v2-text-text-faint">{props.workspace.project.root()}</bdi>
                 <Show when={command.keybindParts("project.select").length}>
                   <Keybind keys={command.keybindParts("project.select")} variant="neutral" />
                 </Show>
@@ -433,7 +448,7 @@ function NewSessionLocation(props: {
         </div>
       </div>
       {/* An open tooltip can outlive this row; keep its path instead of a stale Show accessor. */}
-      <Show when={path()} keyed>
+      <Show when={worktree()} keyed fallback={<AtlaraImportHint />}>
         {(directory) => (
           <div
             class="flex min-w-0 flex-1 justify-end pe-1.5 @max-[560px]:hidden"

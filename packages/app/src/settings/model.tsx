@@ -155,6 +155,8 @@ const appearanceSchema = Persistence.struct({
   // Prototype (local/dev desktop builds): tabs at `tabLayout`'s position, or one list of every session.
   navigation: Persistence.optional(Schema.Literals(["tabs", "list"])),
   sidebarOpen: Persistence.optional(Schema.Boolean),
+  // ATLARA: set once these settings have been moved to the Atlara side layout, so a later choice of top tabs is kept.
+  atlaraLayout: Persistence.optional(Schema.Boolean),
   reduceMotion: Schema.Literals(["system", "on", "off"]),
 })
 
@@ -252,9 +254,33 @@ function legacyTimelineActivity(value: boolean | "hidden" | "compact" | "full" |
   } as const
 }
 
+/**
+ * ATLARA: settings saved before the Atlara side layout hold OpenCode's top tabs, because every default is written to
+ * disk. Move those once. Saved side tabs or an inbox were chosen by the person, so they stay.
+ */
+function atlaraLayout<T extends { general?: object; appearance?: { atlaraLayout?: boolean; tabLayout?: unknown } }>(
+  value: T,
+) {
+  if (!value.appearance || value.appearance.atlaraLayout) return value
+
+  if (value.appearance.tabLayout !== "horizontal") return value
+
+  return {
+    ...value,
+    general: { ...value.general, sidebarOrganize: "customize" },
+    appearance: { ...value.appearance, tabLayout: "vertical", sidebarOpen: true, atlaraLayout: true },
+  }
+}
+
 export const settingsPersistence = Persistence.migrate(
   settingsSchema,
   Persistence.legacy({
+    appearance: Persistence.optional(
+      Persistence.legacy({
+        atlaraLayout: Persistence.optional(Schema.Boolean),
+        tabLayout: Schema.optional(Schema.Unknown),
+      }),
+    ),
     general: Persistence.optional(
       Persistence.legacy({
         // Keep invalid explicit values distinct from absent values so legacy preferences cannot replace them.
@@ -280,7 +306,8 @@ export const settingsPersistence = Persistence.migrate(
     ),
   }).pipe(
     Schema.decode({
-      decode: SchemaGetter.transform((value) => {
+      decode: SchemaGetter.transform((stored) => {
+        const value = atlaraLayout(stored)
         const general = value.general
 
         if (!general || general.timelineDetail !== undefined) return value
@@ -314,11 +341,19 @@ export const defaultSettings: Settings = {
     foldUserMessages: false,
     wrapCodeBlocks: false,
     newQuestionUI: false,
-    sidebarOrganize: "list",
+    sidebarOrganize: "customize", // ATLARA: sessions grouped by project (was "list")
     mobileTitlebarPosition: "top",
     followUpBehavior: "steer",
   },
-  appearance: { fontSize: 14, mono: "", sans: "", terminal: "", tabLayout: "horizontal", reduceMotion: "system" },
+  appearance: {
+    fontSize: 14,
+    mono: "",
+    sans: "",
+    terminal: "",
+    tabLayout: "vertical", // ATLARA: the sidebar the Assistant and Share have (was "horizontal")
+    reduceMotion: "system",
+    atlaraLayout: true,
+  },
   keybinds: {},
   permissions: { autoApprove: false, autoApproveProjects: {} },
   workspaces: { defaultDestination: "last-used", lastUsed: {} },
@@ -352,7 +387,7 @@ export function resolveSidebarOrganize(
 ): SidebarOrganize {
   if (value === "projects") return options.includes("consolidated") ? "consolidated" : "customize"
 
-  return value && options.includes(value) ? value : "list"
+  return value && options.includes(value) ? value : "customize"
 }
 
 export const { use: useSettings, provider: SettingsProvider } = createSimpleContext({

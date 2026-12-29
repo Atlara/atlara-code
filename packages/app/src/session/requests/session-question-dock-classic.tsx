@@ -156,7 +156,13 @@ export const SessionQuestionDockClassic: Component<{ request: FormInfo; onSubmit
   const count = createMemo(() => options().length + 1)
 
   const summary = createMemo(() => {
-    if (total() === 1) return language.t("session.question.title")
+    // ATLARA: a lone question shows its own title, such as "Apply this plan?", when it has one beside its text.
+    if (total() === 1) {
+      const header = question()?.header
+
+      return header && header !== question()?.question ? header : language.t("session.question.title")
+    }
+
     const n = Math.min(form.tab() + 1, total())
 
     return language.t("session.question.progress", { current: n, total: total() })

@@ -1,0 +1,344 @@
+/* ATLARA: the look the Assistant and Share have. Colors come from the theme's own tokens, so other themes keep working.
+   `data-atlara-layout` is on the shell while the sidebar is in use; top tabs keep OpenCode's cards. */
+:root {
+  --atlara-accent: var(--v2-text-text-accent);
+  --atlara-tint: color-mix(in srgb, var(--v2-blue-700) 10%, transparent);
+  --atlara-tint-line: color-mix(in srgb, var(--v2-blue-700) 32%, transparent);
+  --atlara-line: color-mix(in srgb, var(--v2-text-text-base) 12%, transparent);
+  --atlara-page:
+    radial-gradient(circle at 22% 12%, color-mix(in srgb, var(--v2-blue-700) 9%, transparent), transparent 28%),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--v2-background-bg-deep) 90%, var(--v2-blue-300)) 0%,
+      color-mix(in srgb, var(--v2-background-bg-deep) 45%, var(--v2-background-bg-base)) 52%,
+      var(--v2-background-bg-deep) 100%
+    );
+}
+
+[data-color-scheme="dark"] {
+  --atlara-tint: color-mix(in srgb, var(--v2-blue-500) 10%, transparent);
+  --atlara-tint-line: color-mix(in srgb, var(--v2-blue-500) 32%, transparent);
+  --atlara-page:
+    radial-gradient(circle at 22% 12%, color-mix(in srgb, var(--v2-blue-500) 9%, transparent), transparent 28%),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--v2-background-bg-deep) 96%, var(--v2-blue-500)) 0%,
+      var(--v2-background-bg-deep) 52%,
+      color-mix(in srgb, var(--v2-background-bg-deep) 70%, var(--v2-background-bg-base)) 100%
+    );
+}
+
+/* Page: one gradient behind the title bar and the content, with no cards on it. */
+[data-atlara-layout] {
+  --atlara-panel: var(--v2-background-bg-base);
+  background: var(--atlara-page);
+}
+
+[data-atlara-layout] > [data-slot="titlebar-v2"] {
+  background: transparent;
+}
+
+[data-atlara-layout] :is([data-atlara-panel], [data-component="new-session"], .settings-screen) {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Sticky headers and fades inside the page paint themselves in the page's color. */
+[data-atlara-layout] :is([data-atlara-panel="page"], [data-component="new-session"], .settings-screen) {
+  --v2-background-bg-base: var(--v2-background-bg-deep);
+  --color-v2-background-bg-base: var(--v2-background-bg-deep);
+  background: transparent;
+}
+
+/* Content scrolls under these headers; blurring it keeps the page's gradient unbroken behind them. */
+[data-atlara-layout] :is([data-session-title] > :first-child, .settings-tab-header) {
+  background: transparent;
+  backdrop-filter: blur(20px);
+}
+
+[data-atlara-layout] .session-header-fade,
+[data-atlara-layout] .settings-tab-header::before {
+  background: none;
+}
+
+[data-atlara-layout]
+  :is(
+    [data-component="composer"],
+    [data-component="composer-suggestions"],
+    [data-component="dock-prompt"],
+    [data-component="atlara-resume"]
+  ) {
+  --v2-background-bg-base: var(--atlara-panel);
+  --color-v2-background-bg-base: var(--atlara-panel);
+}
+
+[data-atlara-layout] [data-atlara-panel="side"] {
+  border-inline-start: 1px solid var(--atlara-line);
+}
+
+[data-atlara-layout] [data-atlara-panel="bottom"] {
+  border-block-start: 1px solid var(--atlara-line);
+}
+
+/* Sidebar */
+[data-atlara-layout] :is([data-slot="vertical-tabs-mount"], [data-slot="vertical-tabs-peek-surface"]) {
+  background: var(--atlara-panel);
+}
+
+[data-atlara-layout] [data-slot="vertical-tabs-mount"] {
+  border-inline-end: 1px solid var(--atlara-line);
+}
+
+[data-atlara-layout] [data-slot="vertical-tabs-sidebar"] :is([data-titlebar-tab], [data-titlebar-tab-action]) {
+  --tab-base: var(--atlara-panel);
+}
+
+[data-slot="atlara-brand"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 6px 12px;
+}
+
+[data-slot="atlara-brand"] img {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+[data-slot="atlara-brand"] img[data-scheme="dark"],
+[data-color-scheme="dark"] [data-slot="atlara-brand"] img[data-scheme="light"] {
+  display: none;
+}
+
+[data-color-scheme="dark"] [data-slot="atlara-brand"] img[data-scheme="dark"] {
+  display: block;
+}
+
+[data-atlara-layout] [data-action="vertical-tabs-new-session"] {
+  height: 34px;
+  margin-bottom: 6px;
+  padding-inline: 12px;
+  border: 1px solid var(--atlara-tint-line);
+  border-radius: 8px;
+  background: var(--atlara-tint);
+  color: var(--atlara-accent);
+  font-weight: 600;
+}
+
+[data-atlara-layout] [data-action="vertical-tabs-new-session"]:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--atlara-accent) 16%, transparent);
+  color: var(--atlara-accent);
+}
+
+[data-atlara-layout] [data-slot="vertical-tabs-sidebar"] [data-titlebar-tab][data-state="pressed"],
+[data-atlara-layout] [data-slot="vertical-tabs-sidebar"] [data-titlebar-tab-action][aria-current="page"] {
+  background: linear-gradient(var(--atlara-tint), var(--atlara-tint)), var(--atlara-panel);
+  color: var(--atlara-accent);
+  font-weight: 600;
+}
+
+/* The open session's name takes the accent; the others read as plain text. */
+[data-atlara-layout] [data-slot="vertical-tabs-sidebar"] :is([data-slot="tab-link"], [data-sidebar-session]) {
+  color: var(--v2-text-text-base);
+  font-weight: 440;
+}
+
+[data-atlara-layout]
+  [data-slot="vertical-tabs-sidebar"]
+  :is([data-titlebar-tab][data-state="pressed"] [data-slot="tab-link"], [data-sidebar-session][data-state="pressed"]) {
+  color: var(--atlara-accent);
+  font-weight: 600;
+}
+
+/* A row's time gives way to the close button and to the session's status, which share its place. */
+[data-atlara-layout] [data-slot="vertical-tabs-sidebar"] [data-titlebar-tab] [data-slot="tab-label"] {
+  margin-inline-end: 4px;
+  font-weight: 440;
+}
+
+[data-atlara-layout]
+  [data-slot="vertical-tabs-sidebar"]
+  [data-titlebar-tab]:is(
+    :hover,
+    :has(:focus-visible),
+    [data-status="busy"],
+    [data-status="attention"],
+    [data-status="unread"],
+    [data-status="failed"],
+    [data-status="muted"]
+  )
+  [data-slot="tab-label"] {
+  visibility: hidden;
+}
+
+[data-slot="atlara-account"] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-top: 8px;
+  padding-top: 10px;
+  min-height: 46px;
+  border-top: 1px solid var(--atlara-line);
+}
+
+[data-slot="atlara-account-name"] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+  height: 36px;
+  padding-inline: 4px;
+  border-radius: 8px;
+  color: var(--v2-text-text-base);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: var(--line-height-compact);
+  text-align: start;
+}
+
+[data-slot="atlara-account-name"] > bdi {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+[data-slot="atlara-account-name"]:is(:hover, :focus-visible) {
+  background: var(--v2-overlay-simple-overlay-hover);
+  outline: none;
+}
+
+[data-slot="atlara-account-avatar"] {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #1560d8, #0b7f78);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+[data-action="vertical-tabs-settings"][aria-current="page"] {
+  background: var(--atlara-tint);
+  color: var(--atlara-accent);
+}
+
+/* Message box */
+[data-component="composer"]:not([data-moving] *) {
+  border: 1px solid var(--atlara-tint-line);
+  box-shadow: 0 10px 30px -18px rgb(0 0 0 / 0.45);
+}
+
+[data-color-scheme="dark"] [data-atlara-layout] [data-component="composer"][data-component] {
+  background: var(--atlara-panel);
+}
+
+[data-slot="new-session-composer"] [data-component="composer-editor"] {
+  min-height: 76px;
+}
+
+.atlara-composer-agent {
+  border: 1px solid var(--atlara-line);
+  margin-inline-end: 6px;
+}
+
+[data-slot="composer-runs"] {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-inline: -8px 2px;
+  padding-inline: 9px 10px;
+  border: 1px solid var(--atlara-tint-line);
+  border-radius: 6px;
+  background: var(--atlara-tint);
+  color: var(--atlara-accent);
+  font-weight: 600;
+}
+
+/* New session */
+[data-component="atlara-resume"] {
+  margin-top: 28px;
+}
+
+[data-component="atlara-resume"] h2 {
+  margin-bottom: 10px;
+  color: var(--v2-text-text-base);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+[data-component="atlara-resume"] ul {
+  overflow: hidden;
+  border: 1px solid var(--atlara-line);
+  border-radius: 12px;
+  background: var(--v2-background-bg-base);
+}
+
+[data-component="atlara-resume"] li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 16px;
+}
+
+[data-component="atlara-resume"] li + li {
+  border-top: 1px solid var(--atlara-line);
+}
+
+[data-slot="atlara-resume-name"] {
+  color: var(--v2-text-text-base);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+[data-slot="atlara-resume-project"],
+[data-slot="atlara-resume-detail"] {
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+[data-slot="atlara-resume-detail"] {
+  flex-shrink: 0;
+}
+
+[data-slot="atlara-resume-detail"][data-status="input"] {
+  color: var(--atlara-accent);
+  font-weight: 600;
+}
+
+[data-slot="atlara-resume-detail"][data-status="failed"] {
+  color: var(--v2-state-fg-danger);
+}
+
+/* Session */
+[data-component="user-message"] [data-slot="user-message-text"] {
+  --user-message-bubble: color-mix(in srgb, var(--v2-background-bg-deep) 90%, var(--v2-blue-500));
+  border: 1px solid var(--atlara-tint-line);
+  background: var(--user-message-bubble);
+}
+
+[data-component="dock-prompt"] [data-slot="question-body"] {
+  border: 1px solid var(--atlara-tint-line);
+  box-shadow: 0 10px 30px -18px rgb(0 0 0 / 0.45);
+}
+
+[data-component="markdown"] ol > li::marker {
+  color: var(--atlara-accent);
+  font-weight: 600;
+}
+
+[data-atlara-panel="side"] [role="tab"][aria-selected="true"] {
+  color: var(--atlara-accent);
+}

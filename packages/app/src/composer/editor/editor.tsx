@@ -103,6 +103,8 @@ export type ComposerEditorProps = {
   queueFirstLabel?: string
   exitShellKeybind?: string[]
   suggestionBoundary?: () => HTMLElement | undefined
+  /** ATLARA: open suggestions under the message box, where there is no room above it. */
+  suggestionsBelow?: boolean
 }
 
 export function ComposerEditor(props: ComposerEditorProps) {
@@ -240,6 +242,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
           emptyLabel={i18n.t("ui.promptInput.noMatchingItems")}
           items={props.controller.suggestions()}
           boundary={props.suggestionBoundary}
+          below={props.suggestionsBelow}
           activeID={composerPopoverActiveID(state)}
           search={search()}
           history={state.popover.type === "history" ? mode() : undefined}
@@ -490,6 +493,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                 {(control) => (
                   <ComposerEditorConfiguredSelect
                     fitMenuToOptions
+                    class="atlara-composer-agent"
                     title={i18n.t("ui.promptInput.chooseAgent")}
                     keybind={["Mod", "."]}
                     control={control}
@@ -1256,6 +1260,8 @@ function ComposerEditorPopover(props: {
     onKeyDown: (event: KeyboardEvent) => void
   }
   boundary?: () => HTMLElement | undefined
+  /** ATLARA: open under the message box, where there is no room above it. */
+  below?: boolean
   onActiveChange: (item: ComposerSuggestion) => void
   onSelect: (item: ComposerSuggestion) => void
 }) {
@@ -1312,8 +1318,13 @@ function ComposerEditorPopover(props: {
     <div
       ref={container}
       data-component="composer-suggestions"
-      class="absolute inset-x-0 -top-2 z-40 flex -translate-y-full scroll-pb-[18px] flex-col rounded-xl bg-v2-background-bg-base p-1.5 shadow-[var(--v2-elevation-raised)] no-scrollbar"
-      classList={{ "overflow-auto": !props.history, "overflow-hidden": !!props.history }}
+      class="absolute inset-x-0 z-40 flex scroll-pb-[18px] flex-col rounded-xl bg-v2-background-bg-base p-1.5 shadow-[var(--v2-elevation-raised)] no-scrollbar"
+      classList={{
+        "overflow-auto": !props.history,
+        "overflow-hidden": !!props.history,
+        "-top-2 -translate-y-full": !props.below,
+        "top-full mt-2": props.below,
+      }}
       style={{ "max-height": `${store.maxHeight}px` }}
       onMouseDown={(event) => event.preventDefault()}
     >

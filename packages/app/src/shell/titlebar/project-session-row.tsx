@@ -133,6 +133,7 @@ export function ProjectSessionRow(props: {
         as="button"
         type="button"
         data-titlebar-tab-action
+        data-sidebar-session // ATLARA: see atlara-layout.css
         data-state={props.active ? "pressed" : undefined}
         class="relative flex h-7 w-full shrink-0 items-center gap-2 rounded-[6px] ps-8 pe-2 text-start text-[13px] leading-[var(--line-height-compact)] font-medium focus-visible:outline-none"
         classList={{ "text-v2-text-text-base": props.active, "text-v2-text-text-faint": !props.active }}
@@ -168,7 +169,7 @@ export function ProjectSessionRow(props: {
             </span>
           )}
         </Show>
-        <span class="flex size-4 shrink-0 items-center justify-center">
+        <span class="flex size-4 shrink-0 items-center justify-center empty:hidden">
           <Show
             when={status.loading()}
             fallback={

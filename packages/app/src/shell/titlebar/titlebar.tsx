@@ -21,6 +21,8 @@ import { createTitlebarHistory } from "./history"
 import { TitlebarTabStrip } from "@/shell/titlebar/tab-strip"
 import { createPinnedLeading, PinMenuItems, PinnedArea, PinsProvider, usePins } from "@/shell/titlebar/pinned-area"
 import { macVerticalTrafficLights, SidebarToggle } from "@/shell/sidebar-toggle"
+import { AtlaraAccountFooter } from "@/shell/titlebar/atlara-account-footer" // ATLARA
+import { AtlaraBrand } from "@/shell/titlebar/atlara-brand" // ATLARA
 import { SidebarInbox } from "@/shell/titlebar/inbox"
 import { SidebarCustomized, type SidebarStripGrouping } from "@/shell/titlebar/sidebar-customized"
 import { RecentSessions } from "@/shell/titlebar/recent-sessions"
@@ -39,7 +41,7 @@ import { SessionTabAvatarView } from "@/shell/layout/session-tab-avatar"
 import { useSessionTabAvatarState } from "@/shell/layout/project-avatar-state"
 import { ActivityRing } from "@opencode/ui/activity-ring"
 import { RecentlyClosedTabsMenu } from "./recently-closed-tabs-menu"
-import { useSettingsCommand, useSettingsDialog } from "@/settings/command"
+import { useSettingsDialog } from "@/settings/command"
 import { TitlebarItems, useTitlebarItems } from "@/runtime/plugin/titlebar-items"
 import { createRouteTabSync } from "./route-sync"
 import {
@@ -472,21 +474,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
             const newSessionButton = () => (
               <RecentlyClosedTabsMenu vertical onNewTab={openNewTab} keybind={command.keybindParts("tab.new")} />
             )
-
-            const settingsButton = () => {
-              const show = useSettingsCommand()
-
-              return (
-                <SidebarAction
-                  action="vertical-tabs-settings"
-                  icon="settings-gear"
-                  label={language.t("sidebar.settings")}
-                  keybind={command.keybindParts("settings.open")}
-                  current={layout.route().type === "settings"}
-                  onClick={show}
-                />
-              )
-            }
 
             const firstSidebarAction = () => (
               <Show when={projectNavigation() || settings.appearance.navigationPrototype()} fallback={homeButton(true)}>
@@ -949,7 +936,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                       data-has-action={actionInSidebarHeader() ? "" : undefined}
                                       class="flex w-full shrink-0 gap-2"
                                       classList={{
-                                        "items-start pt-2.5 pb-[3px]": actionInSidebarHeader(),
+                                        "items-center": actionInSidebarHeader(), // ATLARA: holds the brand
                                         "mb-0.5 h-12 items-center": !actionInSidebarHeader(),
                                       }}
                                       style={{
@@ -970,26 +957,30 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                         />
                                       </Show>
                                       <Show when={actionInSidebarHeader()} fallback={<div class="flex-1" />}>
-                                        <div class="min-w-0 flex-1">{firstSidebarAction()}</div>
+                                        <div class="min-w-0 flex-1">
+                                          <AtlaraBrand />
+                                        </div>
                                       </Show>
                                       <SidebarToggle handoff="out" />
                                     </div>
                                   </Show>
                                   <div class="flex w-full shrink-0 flex-col gap-[3px]">
-                                    <Show when={!actionInSidebarHeader()}>{firstSidebarAction()}</Show>
+                                    {/* ATLARA: the icon and name open the sidebar, on every system. */}
+                                    <Show when={!actionInSidebarHeader()}>
+                                      <AtlaraBrand />
+                                    </Show>
+                                    {firstSidebarAction()}
                                     <Show
                                       when={settings.appearance.navigationPrototype()}
                                       fallback={
                                         <>
                                           {searchButton(true)}
-                                          <Show when={projectNavigation()} fallback={newSessionButton()}>
-                                            {settingsButton()}
-                                          </Show>
+                                          {/* ATLARA: Settings sits beside the account at the bottom. */}
+                                          <Show when={!projectNavigation()}>{newSessionButton()}</Show>
                                         </>
                                       }
                                     >
                                       {homeButton(true)}
-                                      {settingsButton()}
                                     </Show>
                                   </div>
                                   <Show
@@ -1015,7 +1006,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                         <SidebarInbox />
                                       </Match>
                                       <Match when={settings.general.sidebarOrganize() === "customize"}>
-                                        <SidebarCustomized currentTab={currentTab()} onNewSession={openNewTab}>
+                                        <SidebarCustomized currentTab={currentTab()}>
                                           {(grouped) => verticalTabStrip(undefined, undefined, grouped)}
                                         </SidebarCustomized>
                                       </Match>
@@ -1029,6 +1020,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                       <TitlebarItems items={titlebarItems} vertical />
                                     </div>
                                   </Show>
+                                  <AtlaraAccountFooter settingsOpen={layout.route().type === "settings"} />
                                 </Portal>
                               )}
                             </Show>

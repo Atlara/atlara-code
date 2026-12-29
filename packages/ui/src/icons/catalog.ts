@@ -306,6 +306,11 @@ const icons = {
     viewBox: "0 0 16 16",
     body: `<path d="M1.5 11V5L8 1.5L14.5 5V11L8 14.5L1.5 11Z" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/><path d="M10.5 8C10.5 9.38071 9.38071 10.5 8 10.5C6.61929 10.5 5.5 9.38071 5.5 8C5.5 6.61929 6.61929 5.5 8 5.5C9.38071 5.5 10.5 6.61929 10.5 8Z" stroke="currentColor"/>`,
   },
+  // ATLARA: a model that runs in Atlara Cloud.
+  cloud: {
+    viewBox: "0 0 16 16",
+    body: `<path d="M5 12.5H11.5C13.2 12.5 14.5 11.2 14.5 9.6C14.5 8.1 13.4 6.9 11.9 6.7C11.6 4.9 10 3.5 8.1 3.5C6.4 3.5 4.9 4.6 4.4 6.2C2.7 6.4 1.5 7.7 1.5 9.3C1.5 11.1 3 12.5 5 12.5Z" stroke="currentColor" stroke-linejoin="round"/>`,
+  },
   "cloud-upload": {
     viewBox: "0 0 20 20",
     body: `<path d="M12.0833 16.25H15C17.0711 16.25 18.75 14.5711 18.75 12.5C18.75 10.5649 17.2843 8.97217 15.4025 8.77133C15.2 6.13103 12.8586 4.08333 10 4.08333C7.71532 4.08333 5.76101 5.49781 4.96501 7.49881C2.84892 7.90461 1.25 9.76559 1.25 11.6667C1.25 13.9813 3.30203 16.25 5.83333 16.25H7.91667M10 16.25V10.4167M12.0833 11.875L10 9.79167L7.91667 11.875" stroke="currentColor" stroke-linecap="square"/>`,
