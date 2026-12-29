@@ -1020,7 +1020,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                       <TitlebarItems items={titlebarItems} vertical />
                                     </div>
                                   </Show>
-                                  <AtlaraAccountFooter settingsOpen={layout.route().type === "settings"} />
+                                  <AtlaraAccountFooter
+                                    server={currentTab()?.server}
+                                    settingsOpen={layout.route().type === "settings"}
+                                  />
                                 </Portal>
                               )}
                             </Show>

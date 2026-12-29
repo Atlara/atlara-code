@@ -70,7 +70,7 @@ export function SettingsNavigation(props: {
         <div class="flex min-w-0 items-center">
           {/* Starts after the shell's 8px inset and this row's 16px padding. Its 32px height makes the row 48px tall,
               like the session header, so the back button centers on the collapsed sidebar toggle's line. */}
-          <CollapsedSidebarToggleSpace start={24} class="h-8" />
+          <CollapsedSidebarToggleSpace start={16} class="h-8" />
           <button type="button" class="settings-back" onClick={back}>
             <Icon name="arrow-left" class="settings-back-icon" />
             <span>{backLabel()}</span>

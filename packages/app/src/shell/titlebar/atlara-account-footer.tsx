@@ -3,27 +3,39 @@ import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Keybind } from "@opencode/ui/keybind"
 import { Tooltip } from "@opencode/ui/tooltip"
-import { Show } from "solid-js"
+import { createMemo, Show } from "solid-js"
 import { ATLARA_CLOUD_URL } from "@/new-session/atlara-tip"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
+import { ServerConnection } from "@/runtime/server/registry"
 import { ServerProvider } from "@/runtime/server/current"
 import { useGlobal } from "@/runtime/server/runtime"
 import { useSettingsCommand } from "@/settings/command"
 import { useAtlaraAccount } from "@/settings/providers/atlara-account"
 import { useCommand } from "@/shell/commands/command"
 
-export function AtlaraAccountFooter(props: { settingsOpen: boolean }) {
+export function AtlaraAccountFooter(props: { server: ServerConnection.Key | undefined; settingsOpen: boolean }) {
   const language = useLanguage()
   const command = useCommand()
   const global = useGlobal()
   const openSettings = useSettingsCommand()
 
+  // The open session's server, or the first one where no session is open.
+  const conn = () =>
+    global.servers.list().find((item) => ServerConnection.key(item) === props.server) ?? global.servers.list()[0]
+
+  const key = createMemo(() => {
+    const value = conn()
+
+    return value && ServerConnection.key(value)
+  })
+
   return (
     <div data-slot="atlara-account">
-      <Show when={global.servers.list()[0]} fallback={<span class="flex-1" />}>
-        {(server) => (
-          <ServerProvider conn={server()}>
+      {/* Keyed: ServerProvider reads its server once. */}
+      <Show when={key()} keyed fallback={<span class="flex-1" />}>
+        {(_) => (
+          <ServerProvider conn={conn()!}>
             <Account onOpenSettings={openSettings} />
           </ServerProvider>
         )}
