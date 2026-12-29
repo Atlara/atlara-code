@@ -301,6 +301,21 @@
   border-top: 1px solid var(--atlara-line);
 }
 
+/* A phone or a narrow window: the name keeps its own line above the status and the button. */
+@media (max-width: 599px) {
+  [data-component="atlara-resume"] li {
+    flex-wrap: wrap;
+  }
+
+  [data-component="atlara-resume"] li > :first-child {
+    flex-basis: 100%;
+  }
+
+  [data-component="atlara-resume"] li > :last-child {
+    margin-inline-start: auto;
+  }
+}
+
 [data-slot="atlara-resume-name"] {
   color: var(--v2-text-text-base);
   font-size: 13.5px;

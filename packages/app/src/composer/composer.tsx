@@ -12,6 +12,7 @@ import { DialogSelectModel, ModelSelectorDrawer } from "@/providers/models/selec
 import { DialogSelectModelUnpaid } from "@/providers/models/unpaid"
 import { formatKeybind, useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
+import { useServer } from "@/runtime/server/current" // ATLARA
 import type { ComposerModel } from "./model"
 import { AtlaraCacheChip } from "./atlara-cache-chip" // ATLARA
 import { AtlaraControlsLoading } from "./atlara-controls-loading" // ATLARA
@@ -35,6 +36,7 @@ export function Composer(props: {
   const dialog = useDialog()
   const command = useCommand()
   const language = useLanguage()
+  const server = useServer()
 
   const modelName = () => {
     const preview = props.model.model.preview
@@ -60,13 +62,14 @@ export function Composer(props: {
     return { provider: preview ? preview.provider : props.model.model.providerName, model: modelName() }
   }
 
-  // ATLARA: where the chosen model runs, for Atlara's own two routes. Other providers keep their name.
+  // ATLARA: where the chosen model runs, for Atlara's own two routes. Other providers keep their name, and so does a
+  // model on another computer this app is connected to.
   const runs = () => {
     if (props.model.model.preview) return
 
     const provider = props.model.model.selection.key()?.providerID
 
-    if (provider === "atlara") return "computer" as const
+    if (provider === "atlara" && server.isLocal) return "computer" as const
 
     if (provider === "atlara-cloud") return "cloud" as const
   }
