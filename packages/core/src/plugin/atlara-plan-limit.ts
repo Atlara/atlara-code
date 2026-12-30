@@ -208,13 +208,18 @@ export const Plugin = define({
           ? `${NAMES[stored.plan]} is paused until ${clock(stored.resetsAt, now)}.`
           : `${NAMES[stored.plan]} has reached its limit.`
       yield* write(sessionID, { ...stored, phase: "continued", on, to })
-      yield* ctx.session.switchModel({ sessionID, model: to })
-      yield* ctx.session.synthetic({
-        sessionID,
-        text: continuation(stored.plan),
-        description: `${paused} Continuing ${where}.`,
-        metadata: { source: SOURCE },
-      })
+      yield* ctx.session.switchModel({ sessionID, model: to }).pipe(
+        Effect.andThen(
+          ctx.session.synthetic({
+            sessionID,
+            text: continuation(stored.plan),
+            description: `${paused} Continuing ${where}.`,
+            metadata: { source: SOURCE },
+          }),
+        ),
+        // Nothing went on, so ask again.
+        Effect.onError(() => write(sessionID, { ...stored, phase: "asking" }).pipe(Effect.ignore)),
+      )
     })
 
     const wait = (sessionID: Session.ID, stored: Stored, resetsAt: number) =>

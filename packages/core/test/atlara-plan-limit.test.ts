@@ -48,7 +48,9 @@ type Handlers = {
 }
 
 /** Runs the plugin against stubbed domains, on a computer with Atlara Cloud connected and no local model. */
-const run = Effect.fnUntraced(function* (options: { child?: boolean; stored?: Map<string, Schema.Json> } = {}) {
+const run = Effect.fnUntraced(function* (
+  options: { child?: boolean; broken?: boolean; stored?: Map<string, Schema.Json> } = {},
+) {
   const stored = options.stored ?? new Map<string, Schema.Json>()
   const did: string[] = []
   const events = yield* Queue.unbounded<unknown>()
@@ -66,7 +68,8 @@ const run = Effect.fnUntraced(function* (options: { child?: boolean; stored?: Ma
     context: () => Effect.succeed(messages) as never,
     switchModel: (input) =>
       Effect.sync(() => void did.push(`model ${input.model.providerID}/${input.model.id}`)) as never,
-    synthetic: (input) => Effect.sync(() => void did.push(input.description ?? "")) as never,
+    synthetic: (input) =>
+      (options.broken ? Effect.die("no") : Effect.sync(() => void did.push(input.description ?? ""))) as never,
   }
   yield* AtlaraPlanLimitPlugin.Plugin.effect(
     host({
@@ -261,6 +264,15 @@ describe("a plan that runs out", () => {
       yield* plugin.settle
       expect(plugin.did).toEqual(["ChatGPT is back. Carrying on."])
       yield* plugin.limit(60_000)
+      expect(yield* plugin.get).toMatchObject({ phase: "asking" })
+    }),
+  )
+
+  it.effect("asks again when the session could not go on", () =>
+    Effect.gen(function* () {
+      const plugin = yield* run({ broken: true })
+      yield* plugin.rpc.syncPreference({ preference: "cloud", at: 1 })
+      yield* plugin.limit(600_000)
       expect(yield* plugin.get).toMatchObject({ phase: "asking" })
     }),
   )

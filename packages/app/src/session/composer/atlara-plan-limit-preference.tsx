@@ -8,6 +8,8 @@ import { useGlobal } from "@/runtime/server/runtime"
 import { useSettings } from "@/settings/model"
 
 const RETRY_MS = 5_000
+/** After a minute the server probably lacks this plugin, but a choice must still reach one that loads it late. */
+const SLOW_RETRY_MS = 60_000
 
 export function AtlaraPlanLimitPreference() {
   const global = useGlobal()
@@ -33,7 +35,7 @@ function Sync(props: { server: ServerConnection.Key }) {
           if (!done && latest.at > preference.at) settings.general.adoptPlanLimit(latest)
         },
         () => {
-          if (!done && left-- > 0) timer = setTimeout(send, RETRY_MS)
+          if (!done) timer = setTimeout(send, left-- > 0 ? RETRY_MS : SLOW_RETRY_MS)
         },
       )
     send()
