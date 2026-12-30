@@ -5,6 +5,7 @@ import { Permission } from "../permission.js"
 import { Integration } from "../integration.js"
 import { AgentNotFoundError, StepFailedError } from "./error.js"
 import { ModelResolver } from "../model-resolver.js"
+import { ClaudeAgentError } from "../plugin/provider/claude-agent/language-model/claude-agent-error.js" // ATLARA
 import { ModelRetry } from "../model-retry.js"
 import { SessionRunnerModel } from "./runner/model.js"
 
@@ -28,6 +29,7 @@ const tokenSharingMessages = {
     "This ChatGPT connection isn't authorized for this request. Reconnect to ChatGPT or choose another connection.",
 }
 
+const CHATGPT_LIMIT_MESSAGE = tokenSharingMessages.subscription_sharing_usage_limit_exceeded
 const FREE_USAGE_LIMIT_MESSAGE =
   "Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models."
 const BUDGET_LIMIT_MESSAGE = "Workspace usage limit reached. Model use is paused until the limit resets."
@@ -37,7 +39,12 @@ export function toSessionError(cause: unknown): SessionError.Error {
   if (cause instanceof AIError) {
     // ChatGPT's usage limit arrives in HTTP and stream errors alike, whatever their reason, so its code decides the type.
     if (cause.reason.body?.includes("subscription_sharing_usage_limit_exceeded"))
-      return providerError("provider.chatgpt-limit", cause.reason)
+      return planLimit("provider.chatgpt-limit", cause.reason)
+    // ATLARA: the older ChatGPT (Codex) sign-in names the same limit differently, and Claude's comes from Claude Code.
+    if (cause.reason.body?.includes("usage_limit_reached") && cause.reason.body.includes("plan_type"))
+      return { ...planLimit("provider.chatgpt-limit", cause.reason), message: CHATGPT_LIMIT_MESSAGE }
+    if (cause.reason.body?.includes(ClaudeAgentError.LIMIT_CODE))
+      return planLimit("provider.claude-limit", cause.reason)
     switch (cause.reason._tag) {
       case "RateLimit":
         return providerError("provider.rate-limit", cause.reason)
@@ -131,6 +138,19 @@ function unreachable(reason: AIError["reason"]): SessionError.Error {
     ...providerError("provider.transport", reason),
     message: `Can't reach ${host || "the provider"}. Check the network connection. (${reason.message})`,
   }
+}
+
+// ATLARA: when a plan comes back is in the response's headers (`retryAfterMs`) or, for ChatGPT, in its body.
+function planLimit(type: string, reason: AIError["reason"]): SessionError.Error {
+  const error = providerError(type, reason)
+  if (error.retryAfterMs !== undefined) return error
+  const field = (name: string) => {
+    const value = Number(new RegExp(`"${name}"\\s*:\\s*"?(\\d+)`).exec(reason.body ?? "")?.[1])
+    return value > 0 ? value * 1000 : undefined
+  }
+  const at = field("resets_at")
+  const wait = field("resets_in_seconds") ?? (at === undefined ? undefined : at - Date.now())
+  return wait !== undefined && Number.isSafeInteger(wait) && wait > 0 ? { ...error, retryAfterMs: wait } : error
 }
 
 function providerError(type: string, reason: AIError["reason"]): SessionError.Error {

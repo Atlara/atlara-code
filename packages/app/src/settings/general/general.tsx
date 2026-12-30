@@ -1,5 +1,6 @@
 import { Component, Show, createMemo } from "solid-js"
 import { createMediaQuery } from "@solid-primitives/media"
+import type { AtlaraPlanLimit } from "@opencode/schema/atlara-plan-limit"
 import { Select } from "@opencode/ui/select"
 import { Switch } from "@opencode/ui/switch"
 import { Icon } from "@opencode/ui/icon"
@@ -131,6 +132,37 @@ const FollowUpBehaviorSetting: Component = () => {
         placement="bottom-end"
         gutter={6}
         onSelect={(option) => option && settings.general.setFollowUpBehavior(option.value)}
+      />
+    </SettingsRow>
+  )
+}
+
+// ATLARA: a ChatGPT or Claude plan that runs out in the middle of a task.
+const PlanLimitSetting: Component = () => {
+  const language = useLanguage()
+  const settings = useSettings()
+
+  const options = createMemo((): { value: AtlaraPlanLimit.Preference; label: string }[] => [
+    { value: "ask", label: language.t("settings.general.row.planLimit.ask") },
+    { value: "computer", label: language.t("settings.general.row.planLimit.computer") },
+    { value: "cloud", label: language.t("settings.general.row.planLimit.cloud") },
+    { value: "wait", label: language.t("settings.general.row.planLimit.wait") },
+  ])
+
+  return (
+    <SettingsRow
+      title={language.t("settings.general.row.planLimit.title")}
+      description={language.t("settings.general.row.planLimit.description")}
+    >
+      <Select
+        data-action="settings-plan-limit"
+        options={options()}
+        current={options().find((option) => option.value === settings.general.planLimit())}
+        value={(option) => option.value}
+        label={(option) => option.label}
+        placement="bottom-end"
+        gutter={6}
+        onSelect={(option) => option && settings.general.setPlanLimit(option.value)}
       />
     </SettingsRow>
   )
@@ -272,6 +304,8 @@ export const SettingsGeneral: Component = () => {
         </SettingsRow>
 
         <FollowUpBehaviorSetting />
+
+        <PlanLimitSetting />
 
         <Show when={desktop()}>
           <SettingsRow

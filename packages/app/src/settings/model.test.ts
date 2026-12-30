@@ -103,6 +103,7 @@ describe("settings schema", () => {
         sidebarOrganize: "customize",
         mobileTitlebarPosition: "top",
         followUpBehavior: "steer",
+        planLimit: "ask",
       },
       appearance: {
         fontSize: 14,
@@ -140,7 +141,10 @@ describe("settings schema", () => {
   )
 
   test("saved top tabs move to the Atlara side layout once, and a later choice of top tabs is kept", () => {
-    const moved = decode({ general: { sidebarOrganize: "list" }, appearance: { tabLayout: "horizontal", fontSize: 16 } })
+    const moved = decode({
+      general: { sidebarOrganize: "list" },
+      appearance: { tabLayout: "horizontal", fontSize: 16 },
+    })
     expect(moved.general.sidebarOrganize).toBe("customize")
     expect(moved.appearance).toMatchObject({ tabLayout: "vertical", fontSize: 16, atlaraLayout: true })
 
@@ -171,6 +175,7 @@ describe("settings schema", () => {
         releaseNotes: undefined,
         reasoningMode: 3,
         followUpBehavior: "invalid",
+        planLimit: "invalid",
         backgroundActivity: "invalid",
         timelineWidth: "invalid",
         newQuestionUI: "invalid",
@@ -189,6 +194,7 @@ describe("settings schema", () => {
       autoSave: false,
       timelineDetail: timelinePresets[2].value,
       followUpBehavior: "steer",
+      planLimit: "ask",
       backgroundActivity: "left",
       timelineWidth: "comfortable",
       newQuestionUI: false,

@@ -1,3 +1,4 @@
+import { AtlaraPlanLimit } from "@opencode/schema/atlara-plan-limit"
 import { produce, reconcile, unwrap } from "solid-js/store"
 import { createEffect, createMemo } from "solid-js"
 import { createMediaQuery } from "@solid-primitives/media"
@@ -143,6 +144,10 @@ const generalSchema = Persistence.struct({
   // Owned by the review plugin, which copies it out once; kept so settings rewrites cannot drop it first.
   mobileDiffWrap: Persistence.optional(Schema.Boolean),
   followUpBehavior: Schema.Literals(["queue", "steer"]),
+  // ATLARA: what to do when a ChatGPT or Claude plan reaches its limit.
+  planLimit: AtlaraPlanLimit.Preference,
+  // When it was chosen (epoch ms): the latest choice wins on every connected server.
+  planLimitAt: Persistence.optional(Schema.Number),
 })
 
 const appearanceSchema = Persistence.struct({
@@ -344,6 +349,7 @@ export const defaultSettings: Settings = {
     sidebarOrganize: "customize", // ATLARA: sessions grouped by project (was "list")
     mobileTitlebarPosition: "top",
     followUpBehavior: "steer",
+    planLimit: "ask",
   },
   appearance: {
     fontSize: 14,
@@ -517,6 +523,16 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         setFollowUpBehavior(value: FollowUpBehavior) {
           setStore("general", "followUpBehavior", value)
         },
+        planLimit: withFallback(() => store.general?.planLimit, defaultSettings.general.planLimit),
+        setPlanLimit(value: AtlaraPlanLimit.Preference) {
+          const at = Math.max(Date.now(), (store.general?.planLimitAt ?? 0) + 1)
+          setStore("general", (general) => ({ ...general, planLimit: value, planLimitAt: at }))
+        },
+        planLimitAt: withFallback(() => store.general?.planLimitAt, 0),
+        /** Takes over a later choice made in another window or on another device. */
+        adoptPlanLimit(value: AtlaraPlanLimit.ChosenPreference) {
+          setStore("general", (general) => ({ ...general, planLimit: value.preference, planLimitAt: value.at }))
+        },
       },
       visibility: {
         customAgents: showCustomAgents,
@@ -555,9 +571,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         /** The navigation prototype (Experimental → Consolidated): pinned sessions and groups, and Tabs or List. */
         navigationPrototype: createMemo(() => sidebarOrganize() === "consolidated"),
         navigation: createMemo(() =>
-          sidebarOrganize() === "consolidated" && store.appearance?.navigation === "list"
-            ? "list"
-            : "tabs",
+          sidebarOrganize() === "consolidated" && store.appearance?.navigation === "list" ? "list" : "tabs",
         ),
         setNavigation(value: "tabs" | "list") {
           setStore("appearance", "navigation", value)

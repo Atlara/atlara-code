@@ -1,0 +1,142 @@
+/* ATLARA: the card and lines shown when a ChatGPT or Claude plan runs out. */
+[data-component="atlara-plan-limit"] {
+  margin-block-end: 8px;
+  padding: 16px;
+  border: 1px solid var(--atlara-tint-line);
+  border-radius: 12px;
+  background: var(--atlara-panel, var(--v2-background-bg-base));
+  box-shadow: var(--v2-elevation-floating);
+  color: var(--v2-text-text-base);
+  font-family: var(--v2-font-family-sans);
+  font-size: 13px;
+  line-height: 20px;
+
+  [data-slot="plan-limit-title"] {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  [data-slot="plan-limit-summary"] {
+    margin-block: 2px 12px;
+    color: var(--v2-text-text-muted);
+  }
+
+  [data-slot="plan-limit-options"] {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  [data-slot="plan-limit-option"] {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--atlara-line);
+    border-radius: 9px;
+    text-align: start;
+    cursor: pointer;
+
+    > [data-component="icon"],
+    > svg {
+      flex-shrink: 0;
+      color: var(--v2-icon-icon-muted);
+    }
+
+    &:hover {
+      background: var(--v2-overlay-simple-overlay-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--atlara-accent);
+      outline-offset: 1px;
+    }
+
+    &[aria-checked="true"] {
+      border-color: var(--atlara-accent);
+      background: var(--atlara-tint);
+
+      > [data-component="icon"],
+      > svg {
+        color: var(--atlara-accent);
+      }
+    }
+
+    kbd {
+      flex-shrink: 0;
+      min-width: 20px;
+      padding-inline: 5px;
+      border: 1px solid var(--atlara-line);
+      border-radius: 5px;
+      color: var(--v2-text-text-muted);
+      font: inherit;
+      font-size: 11px;
+      line-height: 18px;
+      text-align: center;
+    }
+  }
+
+  [data-slot="plan-limit-option-text"] {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  [data-slot="plan-limit-option-title"] {
+    font-weight: 600;
+  }
+
+  [data-slot="plan-limit-suggested"] {
+    margin-inline-start: 8px;
+    color: var(--atlara-accent);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  [data-slot="plan-limit-option-description"] {
+    color: var(--v2-text-text-muted);
+  }
+
+  [data-slot="plan-limit-footer"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-block-start: 14px;
+  }
+}
+
+[data-slot="plan-limit-actions"] {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-component="atlara-plan-limit-tray"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block-end: -12px;
+  padding: 6px 6px 18px 14px;
+  border: 1px solid var(--atlara-line);
+  border-radius: 12px;
+  background: var(--atlara-panel, var(--v2-background-bg-base));
+  color: var(--v2-text-text-muted);
+  font-family: var(--v2-font-family-sans);
+  font-size: 13px;
+  line-height: 20px;
+
+  [data-slot="plan-limit-tray-text"] {
+    flex: 1;
+    min-width: 0;
+  }
+
+  strong {
+    color: var(--v2-text-text-base);
+    font-weight: 600;
+  }
+}

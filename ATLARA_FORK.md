@@ -332,6 +332,28 @@ form. Only for a project whose git remote is on GitHub, once per project (rememb
 sub-agent sessions; "Don't show this again" turns it off everywhere. It never blocks the session and closes after 90 s.
 "Add Atlara Code Review" opens GitHub's install page for the app.
 
+### When a ChatGPT or Claude plan runs out
+
+`packages/core/src/plugin/atlara-plan-limit.ts` hears a session fail with `provider.chatgpt-limit` or
+`provider.claude-limit` (`to-session-error.ts` types both and reads when the plan is back; Claude's comes from Claude
+Code, see `claude-agent-error.ts`) and offers ways to go on. `packages/app/src/session/composer/atlara-plan-limit.tsx`
+draws them above the composer; the two talk over the RPC in `packages/schema/src/atlara-plan-limit.ts`.
+
+- Going on selects the other model and admits a note that says to continue from where the work stopped. The message is
+  not sent again. The note is drawn as a divider in place of "Switched to".
+- **This computer** is suggested when the coding model Atlara chose can hold the conversation, otherwise **Atlara
+  Cloud** is. The credits shown are an estimate from the conversation's size: Auto picks its model per request.
+- **Wait** needs a reset time. It survives a restart (and goes on once its project is open again), keeps its project loaded, and ends when the developer writes, not
+  when a helper reports back.
+- Atlara Cloud is used without asking only when Settings > "When a plan runs out" says so ("Do this every time" sets
+  it). The app copies that setting to the plugin, because sessions that are not on screen run out as well; the latest
+  choice wins, so a window that was away cannot bring an older one back.
+- What is available can change while the card is open. The selection never moves by itself from a free way to Atlara
+  Cloud, so a click meant for this computer cannot spend credits.
+- A session never goes back by itself. Once the plan is back, a line above the composer offers it.
+- Sub-agent sessions never ask, and the terminal app shows only the error.
+- It replaces upstream's "ChatGPT usage limit reached" pop-up.
+
 ## Prompt cache: what it is worth, at the moments it is lost
 
 A coding session re-sends the whole conversation on every request; while the provider holds it in its prompt

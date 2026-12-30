@@ -38,6 +38,7 @@ import { SessionComposerRegion } from "./session-composer-region"
 import { createSessionComposerController, type SessionComposerController } from "./controller"
 import { SessionQueuePanel } from "./queue-panel"
 import { SessionGoLimitTray } from "./go-limit-tray"
+import { AtlaraPlanLimitPanel } from "./atlara-plan-limit" // ATLARA
 import { SessionFreeLimitPanel, useFreeLimit } from "./free-limit-panel"
 import { SessionActivityChips, type SessionActivityItem } from "./activity-chips"
 import { SessionComposerLane, useComposerLaneAlignment } from "./composer-lane"
@@ -596,6 +597,10 @@ export function ActiveSessionComposerRegion(props: {
             <SessionPluginPills session={props.view()} screen={props.screen} alignment={alignment} />
           </SessionComposerLane>
           <SessionQueuePanel queue={props.model.queue} hidden={props.model.region.state.blocked()} />
+          <AtlaraPlanLimitPanel
+            sessionID={props.session.identity.params.id}
+            selection={() => props.model.composer.model.selection}
+          />
           <SessionGoLimitTray
             sessionID={props.session.identity.params.id}
             selection={() => props.model.composer.model.selection}

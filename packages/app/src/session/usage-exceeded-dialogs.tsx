@@ -20,8 +20,6 @@ const GO_URL = "https://opencode.ai/go"
 
 const MAX_RETRY_AFTER_MS = 45 * 86_400_000
 
-const CHATGPT_USAGE_LIMIT_WINDOW = 86_400_000 // 24 hrs
-
 // When a usage limit resets, or undefined when the refusal's delay is missing or out of range.
 export function limitResetAt(created: number, retryAfterMs: number | undefined) {
   if (
@@ -76,12 +74,6 @@ export function useUsageExceededDialogs(input?: {
       [GO_UPSELL_FREE_TIER_LAST_SEEN_AT]: null,
       [GO_UPSELL_FREE_TIER_DONT_SHOW]: null,
     },
-  )
-
-  const [chatgptUsageLimit, setChatGPTUsageLimit] = persisted(
-    Persist.global("chatgpt-usage-limit"),
-    Persistence.struct({ lastSeenAt: Schema.NullOr(Schema.Finite) }),
-    { lastSeenAt: null },
   )
 
   const showFreeLimitDialog = (evt: SessionStepFailed) => {
@@ -140,17 +132,8 @@ export function useUsageExceededDialogs(input?: {
       if (evt.data.sessionID !== params.id || dialog.active) return
       const error = evt.data.error
 
+      // ATLARA: a ChatGPT or Claude limit is handled above the composer (`atlara-plan-limit.tsx`).
       if (error.type === "provider.free-limit") return whenGoUpsellReady(showFreeLimitDialog, evt)
-
-      if (error.type !== "provider.chatgpt-limit") return
-
-      if (chatgptUsageLimit.lastSeenAt && Date.now() - chatgptUsageLimit.lastSeenAt < CHATGPT_USAGE_LIMIT_WINDOW) return
-
-      void import("@/providers/connect/chatgpt-usage-limit").then((usage) => {
-        if (dialog.active) return
-        setChatGPTUsageLimit("lastSeenAt", Date.now())
-        dialog.show(() => <usage.DialogChatGPTUsageLimit />)
-      })
     }),
   )
 }

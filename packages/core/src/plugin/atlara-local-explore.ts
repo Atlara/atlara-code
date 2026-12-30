@@ -38,7 +38,7 @@ export function exploreModel(roles: unknown, offered: ReadonlyArray<string>): st
   return offered.find((id) => comparable(id) === comparable(coding))
 }
 
-async function fetchRoles(): Promise<unknown> {
+export async function fetchRoles(): Promise<unknown> {
   const response = await fetch(MODEL_ROLES, { signal: AbortSignal.timeout(2_000) })
   if (!response.ok) throw new Error(`model roles answered ${response.status}`)
   return response.json()
