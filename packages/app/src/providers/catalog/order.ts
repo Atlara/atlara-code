@@ -1,12 +1,14 @@
 import { offered } from "./hidden"
 
 export const popularProviders = offered([
-  "atlara-cloud", // ATLARA: first
+  // ATLARA: Atlara Cloud first, then the plans people already pay for (ChatGPT, Claude through Claude Code)
+  "atlara-cloud",
+  "openai",
+  "claude-agent",
   "opencode-go",
   "opencode",
-  "anthropic",
   "github-copilot",
-  "openai",
+  "anthropic",
   "google",
   "openrouter",
   "vercel",

@@ -295,7 +295,16 @@ const METHOD_ICON = {
 } as const satisfies Record<ProviderConnectMethod["type"], string>
 
 // The TUI's integration groups and order, with connected integrations pulled up into their own group first.
-const POPULAR = offered(["atlara-cloud", "opencode", "opencode-go", "openai", "github-copilot", "anthropic", "google"]) // ATLARA
+const POPULAR = offered([
+  "atlara-cloud",
+  "openai",
+  "claude-agent",
+  "opencode",
+  "opencode-go",
+  "github-copilot",
+  "anthropic",
+  "google",
+]) // ATLARA
 
 function ProviderPicker(props: { directory?: string; onSelect: (provider: string) => void; onPrepare?: () => void }) {
   const integrations = useIntegrations(() => props.directory)

@@ -47,12 +47,15 @@ import {
 } from "../util/form"
 
 const INTEGRATION_PRIORITY: Record<string, number> = {
-  opencode: 0,
-  "opencode-go": 1,
-  openai: 2,
-  "github-copilot": 3,
-  anthropic: 4,
-  google: 5,
+  // ATLARA: same order as the app (packages/app/src/providers/catalog/order.ts)
+  "atlara-cloud": 0,
+  openai: 1,
+  "claude-agent": 2,
+  opencode: 3,
+  "opencode-go": 4,
+  "github-copilot": 5,
+  anthropic: 6,
+  google: 7,
 }
 
 type ConnectMethod = Exclude<IntegrationInfo["methods"][number], { type: "env" }>

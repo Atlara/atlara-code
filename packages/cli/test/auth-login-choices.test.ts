@@ -12,7 +12,13 @@ test("groups the CLI choices like /connect while keeping stable login IDs", () =
   expect(
     loginChoices([
       integration({ id: "mistral", name: "Mistral" }),
+      integration({
+        id: "claude-agent",
+        name: "Claude Agent",
+        methods: [{ type: "external", id: "claude-login", label: "Claude Code login" }],
+      }),
       integration({ id: "openai", name: "OpenAI" }),
+      integration({ id: "atlara-cloud", name: "Atlara Cloud" }),
       integration({ id: "linear", name: "Linear", metadata: { source: "mcp" } }),
       integration({ id: "github", name: "GitHub", metadata: { source: "mcp" } }),
       integration({ id: "opencode", name: "OpenCode Console" }),
@@ -22,9 +28,11 @@ test("groups the CLI choices like /connect while keeping stable login IDs", () =
   ).toEqual([
     { value: "github", label: "GitHub", category: "MCP", connected: false },
     { value: "linear", label: "Linear", category: "MCP", connected: false },
+    { value: "atlara-cloud", label: "Atlara Cloud", category: "Popular", connected: false },
+    { value: "openai", label: "OpenAI", category: "Popular", connected: false },
+    { value: "claude-agent", label: "Claude Agent", category: "Popular", connected: false },
     { value: "opencode-go", label: "OpenCode Go", category: "Popular", connected: true },
     { value: "opencode", label: "OpenCode Console", category: "Popular", connected: false },
-    { value: "openai", label: "OpenAI", category: "Popular", connected: false },
     { value: "mistral", label: "Mistral", category: "Services", connected: false },
   ])
 })

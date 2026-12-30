@@ -18,13 +18,15 @@ describe("integrationOptions", () => {
     expect(
       integrationOptions([
         integration({ id: "mistral", name: "Mistral" }),
+        integration({ id: "claude-agent", name: "Claude Agent" }),
         integration({ id: "openai", name: "OpenAI" }),
+        integration({ id: "atlara-cloud", name: "Atlara Cloud" }),
         integration({ id: "custom-z", name: "Zebra" }),
         integration({ id: "anthropic", name: "Anthropic" }),
         integration({ id: "opencode", name: "OpenCode Zen" }),
         integration({ id: "opencode-go", name: "OpenCode Go" }),
       ]).map((item) => item.id),
-    ).toEqual(["opencode", "opencode-go", "openai", "anthropic", "mistral", "custom-z"])
+    ).toEqual(["atlara-cloud", "openai", "claude-agent", "opencode", "opencode-go", "anthropic", "mistral", "custom-z"])
   })
 })
 
