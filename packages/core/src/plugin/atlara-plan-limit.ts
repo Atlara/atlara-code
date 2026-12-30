@@ -17,7 +17,7 @@ import { Session } from "@opencode/schema/session"
 import type { SessionMessage } from "@opencode/schema/session-message"
 import { credits, rebuildUSD } from "@opencode/util/atlara-cache-state"
 import { DeviceCredential } from "@opencode/util/atlara-device-credential"
-import { Clock, Duration, Effect, FiberMap, Option, Schema, Stream } from "effect"
+import { Clock, Duration, Effect, FiberMap, Option, Schema, Semaphore, Stream } from "effect"
 import { LocationLifecycle } from "../location-lifecycle.js"
 import { Provider } from "../provider.js"
 import { priceFrom } from "./atlara-cache.js"
@@ -60,6 +60,9 @@ const decodePreference = Schema.decodeUnknownOption(AtlaraPlanLimit.ChosenPrefer
 const decodeTodos = Schema.decodeUnknownOption(
   Schema.Struct({ todos: Schema.Array(Schema.Struct({ status: Schema.String })) }),
 )
+
+/** Every open project runs this plugin on the same stored preference, so they take turns to change it. */
+const preferenceLock = Semaphore.makeUnsafe(1)
 
 const sameModel = (a: Model.Ref, b: Model.Ref) => a.providerID === b.providerID && a.id === b.id
 
@@ -233,13 +236,16 @@ export const Plugin = define({
           const latest = yield* read(sessionID)
           if (latest?.phase !== "waiting" || latest.at !== stored.at) return
           resumed.set(sessionID, yield* Clock.currentTimeMillis)
+          // The wait is forgotten only once the task goes on; if it cannot, ask.
+          yield* ctx.session
+            .synthetic({
+              sessionID,
+              text: continuation(stored.plan),
+              description: `${NAMES[stored.plan]} is back. Carrying on.`,
+              metadata: { source: SOURCE },
+            })
+            .pipe(Effect.tapCause(() => write(sessionID, { ...latest, phase: "asking" }).pipe(Effect.ignore)))
           yield* write(sessionID, undefined)
-          yield* ctx.session.synthetic({
-            sessionID,
-            text: continuation(stored.plan),
-            description: `${NAMES[stored.plan]} is back. Carrying on.`,
-            metadata: { source: SOURCE },
-          })
         }).pipe(
           Effect.scoped,
           Effect.catchCause((cause) =>
@@ -328,7 +334,7 @@ export const Plugin = define({
             if (input.at <= current.at) return current
             yield* ctx.storage.set(PREFERENCE, { preference: input.preference, at: input.at })
             return input
-          }),
+          }).pipe(preferenceLock.withPermits(1)),
       })
       .pipe(Effect.orDie)
     publish = (sessionID) => rpc.events.emit("changed", { sessionID })

@@ -274,6 +274,10 @@ describe("a plan that runs out", () => {
       yield* plugin.rpc.syncPreference({ preference: "cloud", at: 1 })
       yield* plugin.limit(600_000)
       expect(yield* plugin.get).toMatchObject({ phase: "asking" })
+      yield* plugin.rpc.choose({ sessionID, choice: "wait" })
+      yield* TestClock.adjust("11 minutes")
+      yield* plugin.settle
+      expect(yield* plugin.get).toMatchObject({ phase: "asking" })
     }),
   )
 
