@@ -34,6 +34,8 @@ const ICONS = {
 } as const satisfies Record<PlanLimitOption, string>
 /** How often a shown state looks at the clock, to notice that the plan is back. */
 const TICK_MS = 15_000
+/** A pick changes the model around the moment the picker closes. */
+const PICK_SETTLE_MS = 500
 const RETRY_MS = 2_000
 const RETRIES = 15
 
@@ -136,6 +138,18 @@ export function AtlaraPlanLimitPanel(props: {
       setPicking(undefined)
       void send((sessionID) => rpc.pick({ sessionID, ...model }, options()))
     }),
+  )
+
+  // Closing the picker without a pick ends it: a model changed later, from the composer, must not start the task.
+  createEffect(
+    on(
+      () => !!dialog.active,
+      (open, wasOpen) => {
+        if (open || !wasOpen || !picking()) return
+        const timer = setTimeout(() => setPicking(undefined), PICK_SETTLE_MS)
+        onCleanup(() => clearTimeout(timer))
+      },
+    ),
   )
 
   const act = (option: PlanLimitOption, always: boolean) => {

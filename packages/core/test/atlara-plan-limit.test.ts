@@ -210,6 +210,20 @@ describe("a plan that runs out", () => {
     }),
   )
 
+  it.effect("stops waiting when the developer moves the session to another model", () =>
+    Effect.gen(function* () {
+      const plugin = yield* run()
+      yield* plugin.limit(600_000)
+      yield* plugin.rpc.choose({ sessionID, choice: "wait" })
+      yield* plugin.emit("session.model.selected", { model: gpt })
+      expect(yield* plugin.get).toMatchObject({ phase: "waiting" })
+      yield* plugin.emit("session.model.selected", { model: auto })
+      yield* TestClock.adjust("1 hour")
+      yield* plugin.settle
+      expect(plugin.did).toEqual([])
+    }),
+  )
+
   it.effect("goes on waiting after a restart", () =>
     Effect.gen(function* () {
       const first = yield* run()

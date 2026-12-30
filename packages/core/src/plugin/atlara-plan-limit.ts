@@ -386,9 +386,11 @@ export const Plugin = define({
             }
             const stored = yield* read(sessionID)
             if (!stored) return
-            // The developer moved the Session themselves, so there is nothing left to offer.
+            // The developer moved the Session themselves, so there is nothing left to offer or to wait for. While it
+            // asks, the model they pick is an answer (`pick`).
             if (event.type === "session.model.selected") {
-              if (stored.phase !== "continued" || (stored.to && sameModel(event.data.model, stored.to))) return
+              const expected = stored.phase === "waiting" ? stored.from : stored.to
+              if (stored.phase === "asking" || (expected && sameModel(event.data.model, expected))) return
             }
             // The developer's message answers the question and ends a wait, and a finished run shows the plan works.
             // A run that something else started, such as a helper reporting back, leaves the wait alone.
