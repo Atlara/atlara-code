@@ -1,9 +1,12 @@
+import { Icon } from "@opencode/ui/icon"
 import { ProviderIcon } from "@opencode/ui/provider-icon"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { Show } from "solid-js"
 
 export function TimelineSeparator(props: {
   label: string
+  /** ATLARA: an icon in place of the provider's. */
+  icon?: "swap"
   value?: string
   tooltip?: string
   providerID?: string
@@ -25,6 +28,9 @@ export function TimelineSeparator(props: {
     <div class="flex h-8 w-full items-center gap-3 text-v2-text-text-faint">
       <span class="h-px min-w-0 flex-1 bg-v2-border-border-muted" />
       <span class="flex min-w-0 items-center gap-1 text-[13px] font-[440] leading-text-compact tracking-[-0.04px]">
+        <Show when={props.icon}>
+          {(icon) => <Icon name={icon()} class="shrink-0 text-v2-icon-icon-faint" aria-hidden="true" />}
+        </Show>
         <Show when={props.providerID}>
           {(providerID) => <ProviderIcon id={providerID()} class="text-v2-icon-icon-faint" aria-hidden="true" />}
         </Show>

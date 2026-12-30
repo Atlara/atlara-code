@@ -16,7 +16,14 @@ import {
   currentToolHasLoadedFiles,
 } from "../message/current-tool-state"
 import { TimelineRow, type PartGroup, type PartRef, type TimelineRowMap } from "./timeline-row"
-import { timelineCategory, timelineNoticePlacement, timelineNoticeRequired, type TimelineDetail } from "./detail"
+import {
+  timelineCategory,
+  dropSwitchBeforePlanLimit,
+  planLimitNote,
+  timelineNoticePlacement,
+  timelineNoticeRequired,
+  type TimelineDetail,
+} from "./detail"
 import {
   IDLE_TURN_PHASE,
   isInterruptedError,
@@ -289,6 +296,8 @@ export namespace Timeline {
 
     messages.forEach((message) => {
       if (isNotice(message)) {
+        if (current && planLimitNote(message)) dropSwitchBeforePlanLimit(current.entries) // ATLARA
+
         if (current) current.entries.push({ type: "notice", message })
 
         if (!current) leading.push(message)

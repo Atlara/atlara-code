@@ -49,7 +49,7 @@ import { taskAgentName, ToolRegistry, type ContextGroupPart } from "../tools/too
 import { GenericTool } from "../components/basic-tool"
 import { SessionRetry } from "../components/session-retry"
 import { SessionError } from "../components/session-error"
-import { timelineCategory, type TimelineDetail } from "./detail"
+import { planLimitNote, timelineCategory, type TimelineDetail } from "./detail"
 import { currentToolFailed } from "../message/current-tool-state"
 import { userMessageRuns, userRunSpring } from "./user-runs"
 import { attached } from "../components/message-file"
@@ -752,6 +752,10 @@ export function createSessionTimelineRowRenderer(input: {
     const model = createMemo(() => {
       const value = message()
 
+      // ATLARA: where the session went on after its plan ran out.
+      if (value?.type === "synthetic" && planLimitNote(value))
+        return { label: value.description ?? "", icon: "swap" as const, providerID: undefined, variant: undefined }
+
       if (value?.type !== "model-switched") return undefined
       const match = data.store.provider?.all?.get(value.model.providerID)
       const variantOnly = value.previous?.providerID === value.model.providerID && value.previous.id === value.model.id
@@ -916,7 +920,12 @@ export function createSessionTimelineRowRenderer(input: {
             >
               {(model) => (
                 <div data-slot="session-timeline-notice" data-type="model-switched" class={`w-full py-2 ${inset()}`}>
-                  <TimelineSeparator label={model().label} providerID={model().providerID} variant={model().variant} />
+                  <TimelineSeparator
+                    label={model().label}
+                    icon={model().icon}
+                    providerID={model().providerID}
+                    variant={model().variant}
+                  />
                 </div>
               )}
             </Show>

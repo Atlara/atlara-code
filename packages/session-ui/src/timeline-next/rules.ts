@@ -1,6 +1,6 @@
 import type { SessionMessageAssistant, SessionMessageAssistantTool, SessionMessageInfo } from "@opencode/client/promise"
 import { currentToolFailed, currentToolGroupedRead, currentToolInput } from "../message/current-tool-state"
-import { timelineNoticeRequired, type TimelineDetail, type TimelinePlacement } from "../timeline/detail"
+import { planLimitNote, timelineNoticeRequired, type TimelineDetail, type TimelinePlacement } from "../timeline/detail"
 import { isInterruptedError } from "../timeline/turn-phase-machine"
 import { Predicate } from "effect"
 
@@ -230,7 +230,7 @@ export function sessionEvent(message: SessionMessageInfo) {
   )
     return true
 
-  return goal(message)
+  return goal(message) || planLimitNote(message) // ATLARA: the plan ran out, and where the session went on
 }
 
 /** A move to where the session already is changes nothing, so it shows nothing. */

@@ -40,6 +40,7 @@ import { AtlaraModelSuggestPlugin } from "./atlara-model-suggest.js" // ATLARA
 import { AtlaraCachePlugin } from "./atlara-cache.js" // ATLARA
 import { AtlaraFeedbackPlugin } from "./atlara-feedback.js" // ATLARA
 import { AtlaraKeepWarmPlugin } from "./atlara-keep-warm.js" // ATLARA
+import { AtlaraPlanLimitPlugin } from "./atlara-plan-limit.js" // ATLARA
 import { AtlaraLocalProgressPlugin } from "./atlara-local-progress.js" // ATLARA
 import { AtlaraLocalExplorePlugin } from "./atlara-local-explore.js" // ATLARA
 import { ConfigLocationWatcherPlugin } from "../config/plugin/location-watcher.js"
@@ -76,6 +77,7 @@ import { Integration } from "../integration.js"
 import { Job } from "../job.js"
 import { KV } from "../kv.js"
 import { Location } from "../location.js"
+import { LocationLifecycle } from "../location-lifecycle.js" // ATLARA
 import { ModelsDev } from "../models-dev.js"
 import { Mcp } from "../mcp/index.js"
 import { Npm } from "@opencode/util/npm"
@@ -177,6 +179,7 @@ const services = [
   KV.Service,
   LLMClient.Service,
   Location.Service,
+  LocationLifecycle.Service, // ATLARA: a Session waiting for its plan keeps its project loaded
   ModelsDev.Service,
   Mcp.Service,
   Npm.Service,
@@ -241,6 +244,7 @@ export const requirements = LayerNode.group([
   KV.node,
   llmClient,
   Location.node,
+  LocationLifecycle.node, // ATLARA
   ModelsDev.node,
   Mcp.node,
   Npm.node,
@@ -333,6 +337,7 @@ const post = [
   AtlaraModelSuggestPlugin.Plugin, // ATLARA: a cheaper good-enough model, offered at the start of a session
   AtlaraCachePlugin.Plugin, // ATLARA: ask before a switch drops a warm cache; suggest a model once it expired
   AtlaraFeedbackPlugin.Plugin, // ATLARA: thumbs on a turn, sent to the router for the requests it made
+  AtlaraPlanLimitPlugin.Plugin, // ATLARA: goes on elsewhere, or later, when a ChatGPT or Claude plan runs out
   AtlaraKeepWarmPlugin.Plugin, // ATLARA: keeps a prompt cache warm for a while, when the developer asks
   AtlaraLocalProgressPlugin.Plugin, // ATLARA: shows what the local model is doing; stops a request only when nothing moves
   AtlaraImportPlugin.Plugin, // ATLARA: /import a Claude Code or Codex conversation

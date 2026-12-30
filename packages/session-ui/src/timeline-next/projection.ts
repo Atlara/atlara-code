@@ -9,7 +9,12 @@ import type {
 } from "@opencode/client/promise"
 import { Effect, Option, Predicate, Schema } from "effect"
 import { createComputed, createMemo, createSignal, mapArray, untrack, type Accessor } from "solid-js"
-import { timelineNoticeRequired, type TimelineDetail } from "../timeline/detail"
+import {
+  dropSwitchBeforePlanLimit,
+  planLimitNote,
+  timelineNoticeRequired,
+  type TimelineDetail,
+} from "../timeline/detail"
 import { TimelineRow, type PartGroup, type PartRef } from "../timeline/timeline-row"
 import {
   IDLE_TURN_PHASE,
@@ -383,6 +388,8 @@ function constructTurns(input: Input) {
       // A notice still waiting for delivery, such as a subagent reporting back, already happened, so it joins the
       // working turn above the status line, even when input the user steered in meanwhile waits below it.
       const turn = input.pendingInputIDs?.has(message.id) ? (execution?.turn ?? current) : current
+
+      if (turn && planLimitNote(message)) dropSwitchBeforePlanLimit(turn.entries) // ATLARA
 
       if (turn) turn.entries.push({ type: "notice", message })
       else leading.push(message)

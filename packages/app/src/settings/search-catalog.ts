@@ -57,6 +57,13 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
   },
   {
     tab: "general",
+    label: "settings.general.row.planLimit.title",
+    target: "settings-plan-limit",
+    description: "settings.general.row.planLimit.description",
+    keywords: "chatgpt claude plan limit usage quota runs out wait atlara cloud computer",
+  },
+  {
+    tab: "general",
     label: "settings.general.row.pinchZoom.title",
     target: "settings-pinch-zoom",
     available: "desktop",

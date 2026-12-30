@@ -423,6 +423,16 @@ const icons = {
     viewBox: "0 0 16 16",
     body: `<path d="M2.5 8H13.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>`,
   },
+  // ATLARA: for a session that went on with another model.
+  swap: {
+    viewBox: "0 0 16 16",
+    body: `<path d="M10.5 3L13 5.5L10.5 8M12.5 5.5H3M5.5 8L3 10.5L5.5 13M3.5 10.5H13" stroke="currentColor"/>`,
+  },
+  // ATLARA: for "wait until the plan is back".
+  clock: {
+    viewBox: "0 0 16 16",
+    body: `<path d="M14 8C14 11.3137 11.3137 14 8 14C4.68629 14 2 11.3137 2 8C2 4.68629 4.68629 2 8 2C11.3137 2 14 4.68629 14 8Z" stroke="currentColor"/><path d="M8 4.5V8L10.5 9.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>`,
+  },
   monitor: {
     viewBox: "0 0 16 16",
     body: `<path d="M4.5 14.5H11.5" stroke-linecap="round" stroke="currentColor"/><path d="M8 12V14" stroke-linecap="square" stroke="currentColor"/><path d="M1.5 11.5V2.5H14.5V11.5H1.5Z" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>`,

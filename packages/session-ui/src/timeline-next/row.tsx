@@ -34,7 +34,7 @@ import { SessionReadToolGroup, SessionUserMessage } from "../message/current-mes
 import { taskAgentName } from "../tools/tool-renderer"
 import { SessionRetry } from "../components/session-retry"
 import { SessionError } from "../components/session-error"
-import type { TimelineDetail } from "../timeline/detail"
+import { planLimitNote, type TimelineDetail } from "../timeline/detail"
 import { TimelineRow, type PartRef } from "../timeline/timeline-row"
 import { userMessageRuns, userRunSpring } from "../timeline/user-runs"
 import { IDLE_TURN_PHASE, sameRef, viewTurnPhase } from "../timeline/turn-phase-machine"
@@ -741,6 +741,10 @@ export function createNextTimelineRowRenderer(input: {
           variant: undefined,
         }
 
+      // ATLARA: where the session went on after its plan ran out.
+      if (value?.type === "synthetic" && planLimitNote(value))
+        return { label: value.description ?? "", icon: "swap" as const, providerID: undefined, variant: undefined }
+
       if (value?.type !== "model-switched") return undefined
       const match = data.store.provider?.all?.get(value.model.providerID)
       const variantOnly = value.previous?.providerID === value.model.providerID && value.previous.id === value.model.id
@@ -926,7 +930,12 @@ export function createNextTimelineRowRenderer(input: {
             >
               {(switched) => (
                 <div data-slot="session-timeline-notice" data-type={message()?.type} class={`w-full ${inset()}`}>
-                  <Separator label={switched().label} providerID={switched().providerID} variant={switched().variant} />
+                  <Separator
+                    label={switched().label}
+                    icon={switched().icon}
+                    providerID={switched().providerID}
+                    variant={switched().variant}
+                  />
                 </div>
               )}
             </Show>

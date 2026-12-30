@@ -13,6 +13,7 @@ import { Dynamic } from "solid-js/web"
 import { CommandProvider } from "@/shell/commands/command"
 import { DesktopCommands } from "@/shell/commands/desktop"
 import { ProjectIconsProvider } from "@/shell/layout/project-icons"
+import { AtlaraPlanLimitPreference } from "@/session/composer/atlara-plan-limit-preference" // ATLARA
 import { GlobalProvider } from "@/runtime/server/runtime"
 import { LanguageProvider, UiI18nBridge, type Locale } from "@/runtime/i18n/language"
 import { ServerConnection, ServersProvider } from "@/runtime/server/registry"
@@ -98,6 +99,7 @@ export function AppInterface(props: {
       <GlobalProvider>
         <ProjectIconsProvider>
           <BodyTypography />
+          <AtlaraPlanLimitPreference />
           <CommandProvider>
             <DesktopCommands />
             <VoiceProvider>

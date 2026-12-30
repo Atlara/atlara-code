@@ -117,12 +117,24 @@ export function timelineCategory(
 // Like the TUI, background work reports its outcome as its own row where it finished, never folded into a group.
 // A subagent's outcome follows the subagent setting, so it shows wherever its launch does.
 export function timelineNoticePlacement(message: SessionMessageInfo, detail: TimelineDetail): TimelinePlacement {
+  if (planLimitNote(message)) return "separate" // ATLARA
   const source = message.type === "synthetic" ? message.metadata?.source : undefined
   const placement = source === "subagent" ? detail.subagents.placement : detail.notices.placement
 
   if (placement === "hidden") return timelineNoticeRequired(message) ? "separate" : "hidden"
 
   return source === "subagent" || source === "shell" ? "separate" : placement
+}
+
+// ATLARA: the note that takes a session on after its ChatGPT or Claude plan ran out (`atlara-plan-limit.ts` in core).
+// It names the switch, so the "Switched to" line right before it is left out.
+export function planLimitNote(message: SessionMessageInfo) {
+  return message.type === "synthetic" && message.metadata?.source === "atlara.plan-limit"
+}
+
+export function dropSwitchBeforePlanLimit(entries: { type: string; message?: { type: string } }[]) {
+  const at = entries.findLastIndex((entry) => entry.type !== "notice" || entry.message?.type === "model-switched")
+  if (entries[at]?.type === "notice") entries.splice(at, 1)
 }
 
 export function timelineNoticeRequired(message: SessionMessageInfo) {
