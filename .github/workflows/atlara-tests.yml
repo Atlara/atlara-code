@@ -56,6 +56,8 @@ jobs:
       - name: Layout settings
         working-directory: packages/app
         run: bun test --conditions=solid --isolate --preload ../ui/test/solid-jsx.ts --preload ./happydom.ts src/settings/model.test.ts
+      - name: Plan sign-ins (the name OpenAI shows, and the provider order)
+        run: (cd packages/core && bun run test test/plugin/provider-chatgpt.test.ts) && (cd packages/cli && bun test --timeout 30000 test/auth-login-choices.test.ts) && (cd packages/tui && bun run typecheck && bun test --timeout 30000 test/cli/cmd/tui/integration-options.test.ts)
       - name: Prompt cache estimate and chip
         run: (cd packages/util && bun test src/atlara-cache-state.test.ts) && (cd packages/app && bun test src/composer/atlara-cache-chip-state.test.ts)
       - name: Desktop onboarding tests
