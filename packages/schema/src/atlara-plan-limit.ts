@@ -38,7 +38,10 @@ export type State = typeof State.Type
 
 const Output = Schema.toStandardSchemaV1(Schema.NullOr(State))
 const SessionInput = Schema.toStandardSchemaV1(Schema.Struct({ sessionID: Schema.String }))
-const PreferenceValue = Schema.toStandardSchemaV1(Schema.Struct({ preference: Preference }))
+/** The preference and when the developer chose it (epoch ms), 0 when they never did. */
+export const ChosenPreference = Schema.Struct({ preference: Preference, at: Schema.Number })
+export type ChosenPreference = typeof ChosenPreference.Type
+const PreferenceValue = Schema.toStandardSchemaV1(ChosenPreference)
 
 export const Definition = Rpc.define({
   id: "atlara.plan-limit",
@@ -62,8 +65,11 @@ export const Definition = Rpc.define({
     back: { input: SessionInput, output: Output },
     /** Put the question, or the "plan is back" note, away. */
     dismiss: { input: SessionInput, output: Output },
-    /** What to do from now on. It is kept here because a Session no client shows runs out as well. */
-    setPreference: { input: PreferenceValue, output: PreferenceValue },
+    /**
+     * What to do from now on. It is kept here because a Session no client shows runs out as well. The latest choice
+     * wins and is returned, so a client that was away cannot bring an older one back.
+     */
+    syncPreference: { input: PreferenceValue, output: PreferenceValue },
   },
   events: {
     changed: { schema: SessionInput },

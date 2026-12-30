@@ -1,4 +1,4 @@
-// ATLARA: copies Settings > "When a plan runs out" to every connected server. The servers act on it by themselves,
+// ATLARA: keeps Settings > "When a plan runs out" the same on every connected server; the latest choice wins. The servers act on it by themselves,
 // because Sessions that are not on screen run out as well, so this runs for as long as the app does.
 
 import { createEffect, For, onCleanup } from "solid-js"
@@ -22,15 +22,20 @@ function Sync(props: { server: ServerConnection.Key }) {
     const sdk = global.serverCtx(props.server)?.sdk
     if (sdk?.connection.status() !== "connected") return
     const rpc = sdk.api.rpc(AtlaraPlanLimit.Definition)
-    const preference = settings.general.planLimit()
+    const preference = { preference: settings.general.planLimit(), at: settings.general.planLimitAt() }
     // A server that has just started has not loaded its plugins yet, and one without this plugin never answers.
     let timer: ReturnType<typeof setTimeout> | undefined
     let left = 12
     let done = false
     const send = () =>
-      void rpc.setPreference({ preference }).catch(() => {
-        if (!done && left-- > 0) timer = setTimeout(send, RETRY_MS)
-      })
+      void rpc.syncPreference(preference).then(
+        (latest) => {
+          if (!done && latest.at > preference.at) settings.general.adoptPlanLimit(latest)
+        },
+        () => {
+          if (!done && left-- > 0) timer = setTimeout(send, RETRY_MS)
+        },
+      )
     send()
     onCleanup(() => {
       done = true

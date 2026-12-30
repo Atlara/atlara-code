@@ -56,7 +56,7 @@ const Stored = Schema.Struct({
 type Stored = typeof Stored.Type
 const decodeStored = Schema.decodeUnknownOption(Stored)
 const encodeStored = Schema.encodeSync(Schema.toCodecJson(Stored))
-const decodePreference = Schema.decodeUnknownOption(AtlaraPlanLimit.Preference)
+const decodePreference = Schema.decodeUnknownOption(AtlaraPlanLimit.ChosenPreference)
 const decodeTodos = Schema.decodeUnknownOption(
   Schema.Struct({ todos: Schema.Array(Schema.Struct({ status: Schema.String })) }),
 )
@@ -129,7 +129,14 @@ export const Plugin = define({
       ctx.storage.get(PREFIX + sessionID).pipe(Effect.map((value) => Option.getOrUndefined(decodeStored(value))))
     const preference = ctx.storage
       .get(PREFERENCE)
-      .pipe(Effect.map((value) => Option.getOrElse(decodePreference(value), () => "ask" as const)))
+      .pipe(
+        Effect.map((value) =>
+          Option.getOrElse(
+            decodePreference(value),
+            (): AtlaraPlanLimit.ChosenPreference => ({ preference: "ask", at: 0 }),
+          ),
+        ),
+      )
 
     // The coding model Atlara chose for this computer, if Atlara Code offers it.
     const localModel = Effect.gen(function* () {
@@ -310,7 +317,13 @@ export const Plugin = define({
             Effect.andThen(write(input.sessionID, undefined)),
             Effect.as(null),
           ),
-        setPreference: (input) => ctx.storage.set(PREFERENCE, input.preference).pipe(Effect.as(input)),
+        syncPreference: (input) =>
+          Effect.gen(function* () {
+            const current = yield* preference
+            if (input.at <= current.at) return current
+            yield* ctx.storage.set(PREFERENCE, { preference: input.preference, at: input.at })
+            return input
+          }),
       })
       .pipe(Effect.orDie)
     publish = (sessionID) => rpc.events.emit("changed", { sessionID })
@@ -326,14 +339,19 @@ export const Plugin = define({
       const from = session.model ?? (last?.type === "assistant" ? last.model : undefined)
       if (!from) return
       const now = yield* Clock.currentTimeMillis
+      // Something else woke the Session during a wait, such as a finished helper: the wait stands.
+      const current = yield* read(sessionID)
+      const waiting = current?.phase === "waiting" ? current : undefined
+      const resetsAt = retryAfterMs === undefined ? waiting?.resetsAt : now + retryAfterMs
       const stored: Stored = {
         plan,
         phase: "asking",
         at: now,
         from,
-        ...(retryAfterMs === undefined ? {} : { resetsAt: now + retryAfterMs }),
+        ...(resetsAt === undefined ? {} : { resetsAt }),
       }
-      const chosen = yield* preference
+      if (waiting && (yield* carryOut(sessionID, stored, "wait"))) return
+      const chosen = (yield* preference).preference
       const looping = chosen === "wait" && now - (resumed.get(sessionID) ?? -Infinity) < TOO_SOON_MS
       if (chosen !== "ask" && !looping && (yield* carryOut(sessionID, stored, chosen))) return
       yield* write(sessionID, stored)
@@ -348,7 +366,14 @@ export const Plugin = define({
 
     yield* ctx.event
       .subscribe({
-        types: ["session.execution.started", "session.execution.failed", "session.model.selected", "session.deleted"],
+        types: [
+          "session.inbox.enqueued",
+          "session.execution.started",
+          "session.execution.succeeded",
+          "session.execution.failed",
+          "session.model.selected",
+          "session.deleted",
+        ],
       })
       .pipe(
         Stream.runForEach((event) =>
@@ -365,8 +390,15 @@ export const Plugin = define({
             if (event.type === "session.model.selected") {
               if (stored.phase !== "continued" || (stored.to && sameModel(event.data.model, stored.to))) return
             }
-            // A new message answers the question, and ends a wait.
-            if (event.type === "session.execution.started" && stored.phase === "continued") return
+            // The developer's message answers the question and ends a wait, and a finished run shows the plan works.
+            // A run that something else started, such as a helper reporting back, leaves the wait alone.
+            if (
+              event.type === "session.inbox.enqueued" &&
+              (event.data.item.type !== "user" || stored.phase === "continued")
+            )
+              return
+            if (event.type === "session.execution.started" && stored.phase !== "asking") return
+            if (event.type === "session.execution.succeeded" && stored.phase === "continued") return
             yield* FiberMap.remove(waits, sessionID)
             yield* write(sessionID, undefined)
           }).pipe(

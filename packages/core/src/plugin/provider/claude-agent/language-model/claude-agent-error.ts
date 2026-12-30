@@ -39,13 +39,14 @@ export function make() {
     const billing = code === "billing_error" ? " Check your Claude plan and extra-usage settings." : ""
     const text = limit + reset + billing
 
-    // ATLARA: a plan limit keeps its type and reset time.
-    if (limited) {
-      const resetsAt = rejected?.resetsAt
+    // ATLARA: a plan limit keeps its type and reset time. Only a rejected plan window counts: a passing rate limit
+    // must not move the Session elsewhere.
+    if (limited && rejected) {
+      const resetsAt = rejected.resetsAt
       return new AIError({
         reason: new QuotaExceededError({
           message: text,
-          body: JSON.stringify({ error: { code: LIMIT_CODE, window: rejected?.rateLimitType } }),
+          body: JSON.stringify({ error: { code: LIMIT_CODE, window: rejected.rateLimitType } }),
           ...(resetsAt === undefined ? {} : { retryAfterMs: Math.max(0, Math.round(resetsAt * 1000 - Date.now())) }),
         }),
       })

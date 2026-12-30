@@ -343,9 +343,11 @@ draws them above the composer; the two talk over the RPC in `packages/schema/src
   not sent again. The note is drawn as a divider in place of "Switched to".
 - **This computer** is suggested when the coding model Atlara chose can hold the conversation, otherwise **Atlara
   Cloud** is. The credits shown are an estimate from the conversation's size: Auto picks its model per request.
-- **Wait** needs a reset time. It survives a restart, keeps its project loaded, and ends when the developer writes.
+- **Wait** needs a reset time. It survives a restart, keeps its project loaded, and ends when the developer writes, not
+  when a helper reports back.
 - Atlara Cloud is used without asking only when Settings > "When a plan runs out" says so ("Do this every time" sets
-  it). The app owns that setting and copies it to the plugin, because sessions that are not on screen run out as well.
+  it). The app copies that setting to the plugin, because sessions that are not on screen run out as well; the latest
+  choice wins, so a window that was away cannot bring an older one back.
 - What is available can change while the card is open. The selection never moves by itself from a free way to Atlara
   Cloud, so a click meant for this computer cannot spend credits.
 - A session never goes back by itself. Once the plan is back, a line above the composer offers it.

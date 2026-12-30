@@ -146,6 +146,8 @@ const generalSchema = Persistence.struct({
   followUpBehavior: Schema.Literals(["queue", "steer"]),
   // ATLARA: what to do when a ChatGPT or Claude plan reaches its limit.
   planLimit: AtlaraPlanLimit.Preference,
+  // When it was chosen (epoch ms): the latest choice wins on every connected server.
+  planLimitAt: Persistence.optional(Schema.Number),
 })
 
 const appearanceSchema = Persistence.struct({
@@ -523,7 +525,13 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         },
         planLimit: withFallback(() => store.general?.planLimit, defaultSettings.general.planLimit),
         setPlanLimit(value: AtlaraPlanLimit.Preference) {
-          setStore("general", "planLimit", value)
+          const at = Math.max(Date.now(), (store.general?.planLimitAt ?? 0) + 1)
+          setStore("general", (general) => ({ ...general, planLimit: value, planLimitAt: at }))
+        },
+        planLimitAt: withFallback(() => store.general?.planLimitAt, 0),
+        /** Takes over a later choice made in another window or on another device. */
+        adoptPlanLimit(value: AtlaraPlanLimit.ChosenPreference) {
+          setStore("general", (general) => ({ ...general, planLimit: value.preference, planLimitAt: value.at }))
         },
       },
       visibility: {

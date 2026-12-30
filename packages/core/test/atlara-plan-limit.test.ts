@@ -44,7 +44,7 @@ type Handlers = {
   choose: (input: { sessionID: string; choice: AtlaraPlanLimit.Choice }) => Effect.Effect<AtlaraPlanLimit.State | null>
   reopen: Handlers["get"]
   back: Handlers["get"]
-  setPreference: (input: { preference: AtlaraPlanLimit.Preference }) => Effect.Effect<unknown>
+  syncPreference: (input: AtlaraPlanLimit.ChosenPreference) => Effect.Effect<AtlaraPlanLimit.ChosenPreference>
 }
 
 /** Runs the plugin against stubbed domains, on a computer with Atlara Cloud connected and no local model. */
@@ -172,11 +172,41 @@ describe("a plan that runs out", () => {
       yield* plugin.rpc.choose({ sessionID, choice: "wait" })
       expect(yield* plugin.rpc.reopen({ sessionID })).toMatchObject({ phase: "asking" })
       yield* plugin.rpc.choose({ sessionID, choice: "wait" })
-      yield* plugin.emit("session.execution.started")
+      yield* plugin.emit("session.inbox.enqueued", { item: { type: "user" } })
       yield* TestClock.adjust("1 hour")
       yield* plugin.settle
       expect(plugin.did).toEqual([])
       expect(yield* plugin.get).toBeNull()
+    }),
+  )
+
+  it.effect("keeps waiting when a helper wakes the session, but not once a run succeeds", () =>
+    Effect.gen(function* () {
+      const plugin = yield* run()
+      yield* plugin.limit(600_000)
+      yield* plugin.rpc.choose({ sessionID, choice: "wait" })
+      yield* plugin.emit("session.inbox.enqueued", { item: { type: "synthetic" } })
+      yield* plugin.emit("session.execution.started")
+      yield* plugin.limit()
+      expect(yield* plugin.get).toMatchObject({ phase: "waiting", resetsAt: 600_000 })
+      yield* TestClock.adjust("11 minutes")
+      yield* plugin.settle
+      expect(plugin.did).toEqual(["ChatGPT is back. Carrying on."])
+      yield* TestClock.adjust("1 hour")
+      yield* plugin.limit(600_000)
+      yield* plugin.rpc.choose({ sessionID, choice: "wait" })
+      yield* plugin.emit("session.execution.succeeded")
+      expect(yield* plugin.get).toBeNull()
+    }),
+  )
+
+  it.effect("keeps the latest preference when an older client connects", () =>
+    Effect.gen(function* () {
+      const plugin = yield* run()
+      yield* plugin.rpc.syncPreference({ preference: "wait", at: 20 })
+      expect(yield* plugin.rpc.syncPreference({ preference: "cloud", at: 10 })).toEqual({ preference: "wait", at: 20 })
+      expect(yield* plugin.rpc.syncPreference({ preference: "ask", at: 0 })).toEqual({ preference: "wait", at: 20 })
+      expect(yield* plugin.rpc.syncPreference({ preference: "ask", at: 30 })).toEqual({ preference: "ask", at: 30 })
     }),
   )
 
@@ -196,12 +226,12 @@ describe("a plan that runs out", () => {
   it.effect("uses credits without asking only when that is the preference", () =>
     Effect.gen(function* () {
       const plugin = yield* run()
-      yield* plugin.rpc.setPreference({ preference: "cloud" })
+      yield* plugin.rpc.syncPreference({ preference: "cloud", at: 1 })
       yield* plugin.limit(600_000)
       expect(plugin.did[0]).toBe("model atlara-cloud/auto")
       // No model on this computer: ask, rather than spend credits instead.
       const local = yield* run()
-      yield* local.rpc.setPreference({ preference: "computer" })
+      yield* local.rpc.syncPreference({ preference: "computer", at: 1 })
       yield* local.limit(600_000)
       expect(local.did).toEqual([])
       expect(yield* local.get).toMatchObject({ phase: "asking" })
@@ -211,7 +241,7 @@ describe("a plan that runs out", () => {
   it.effect("asks instead of waiting in a loop when the plan is not back after all", () =>
     Effect.gen(function* () {
       const plugin = yield* run()
-      yield* plugin.rpc.setPreference({ preference: "wait" })
+      yield* plugin.rpc.syncPreference({ preference: "wait", at: 1 })
       yield* plugin.limit(60_000)
       yield* TestClock.adjust("2 minutes")
       yield* plugin.settle
@@ -253,6 +283,16 @@ describe("plan limit errors", () => {
       expect(shown.type).toBe("provider.claude-limit")
       expect(shown.message).toContain("Claude Code subscription limit reached (five hour).")
       expect(Math.abs((shown.retryAfterMs ?? 0) - 3_600_000)).toBeLessThan(2_000)
+    }),
+  )
+
+  it.effect("a passing rate limit is not the plan's limit", () =>
+    Effect.sync(() => {
+      const next = ClaudeAgentError.make()
+      // SAFETY: only the fields the converter reads.
+      next({ type: "assistant", parent_tool_use_id: null, error: "rate_limit" } as never)
+      const error = next({ type: "result", subtype: "success", is_error: true, result: "Slow down" } as never)
+      expect(toSessionError(error).type).not.toBe("provider.claude-limit")
     }),
   )
 
