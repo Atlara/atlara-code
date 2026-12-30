@@ -1,4 +1,5 @@
 import { createMemo, Show, type JSX } from "solid-js"
+import { AtlaraCreditsDock, isCreditsForm } from "@/session/requests/atlara-credits-dock" // ATLARA
 import { SessionElicitationDock } from "@/session/requests/session-elicitation-dock"
 import { SessionPermissionDock } from "@/session/requests/session-permission-dock"
 import { SessionQuestionDock } from "@/session/requests/session-question-dock"
@@ -74,7 +75,14 @@ export function SessionComposerRegion(props: {
                   card
                   class={controller.child() ? "mb-2" : undefined}
                 >
-                  {(request) => <SessionQuestionDock request={request} onSubmit={controller.onResponseSubmit} />}
+                  {(request) =>
+                    // ATLARA: a form keeps its kind for as long as it is shown.
+                    isCreditsForm(request) ? (
+                      <AtlaraCreditsDock request={request} onSubmit={controller.onResponseSubmit} />
+                    ) : (
+                      <SessionQuestionDock request={request} onSubmit={controller.onResponseSubmit} />
+                    )
+                  }
                 </Grow>
 
                 <Grow when={current().elicitation} fade card class={controller.child() ? "mb-2" : undefined}>

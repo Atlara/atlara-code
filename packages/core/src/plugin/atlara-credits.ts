@@ -17,6 +17,10 @@ export * as AtlaraCreditsPlugin from "./atlara-credits.js"
 // Two refusals (HTTP 402) get a notice too, since only an error line said so before: today's free allowance is used
 // up, and a model that needs credits the workspace does not have.
 //
+// The second one stops the task, so its first choice goes on: "Continue on Auto" moves the session to Auto, which goes
+// on with free models when credits run out, and has it take up the developer's message. It shows on every such refusal,
+// not once per session, and goes away when the session runs again. Nothing moves to Auto without that choice.
+//
 // Each becomes a short form (shown like the model suggestion): what happened and the ways forward. It is an offer,
 // not a question: the reply goes on while it shows, it closes by itself after NOTICE_TIMEOUT, and each kind is shown
 // once per session ("low" once per run). Sub-agent sessions never show it. Choosing a link opens it in the browser.
@@ -24,12 +28,15 @@ export * as AtlaraCreditsPlugin from "./atlara-credits.js"
 // they always have.
 
 import { define } from "@opencode/plugin/effect/plugin"
+import { AtlaraCredits } from "@opencode/schema/atlara-credits"
+import { Model } from "@opencode/schema/model"
 import type { Session } from "@opencode/schema/session"
 import { openUrl } from "@opencode/util/open"
-import { Duration, Effect, FiberMap, Option } from "effect"
+import { Duration, Effect, FiberMap, Option, Stream } from "effect"
 import { Form } from "../form.js"
 import { Provider } from "../provider.js"
 import { PROVIDER_ID } from "./atlara-cloud.js"
+import { SOURCE as SWITCH_SOURCE } from "./atlara-plan-limit.js"
 import { remember } from "./atlara-titles.js"
 
 export const BILLING_URL = "https://cloud.atlara.ai/enterprise#/billing"
@@ -39,6 +46,10 @@ export const APP_URL = "https://cloud.atlara.ai/enterprise#/addmachine"
 
 /** Long enough to read; it never blocks the session, so it can stay up a while. */
 export const NOTICE_TIMEOUT = Duration.seconds(90)
+/** A refused model stopped the task, so its card waits for the developer to come back. */
+export const REFUSAL_TIMEOUT = Duration.hours(1)
+
+export const CONTINUE_ON_AUTO = "Continue on Auto"
 
 /** The plan to offer, from the router. `first` is set while the first-months discount applies to this workspace. */
 export type PlanOffer = {
@@ -77,6 +88,16 @@ export function noticeFromRefusal(status: number, body: string, model: string): 
 }
 
 const positive = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value > 0
+
+/**
+ * What an answer says about the workspace's credits: true when they are gone, false when it was paid with them, and
+ * undefined when it does not tell. A request too large for what is left does not mean they are gone.
+ */
+export function creditsOut(ok: boolean, notice: Notice | undefined, body = ""): boolean | undefined {
+  if (notice?.kind === "free-tier") return notice.reason === "credits-exhausted" ? true : undefined
+  if (notice?.kind === "no-credits") return body.includes("not enough for a request") ? undefined : true
+  return ok && notice?.kind !== "byok-failed" ? false : undefined
+}
 
 /** The plan offer on a response, or undefined when there is none or it can't be read in full. */
 export function planOffer(headers: Headers): PlanOffer | undefined {
@@ -120,6 +141,11 @@ const PROVIDER_NAMES: Readonly<Record<string, string>> = {
 }
 
 type Choice = { readonly label: string; readonly description: string; readonly url?: string }
+
+const CONTINUATION = [
+  "The model chosen before could not answer because the workspace does not have enough credits for it, not because of a problem with the work.",
+  "Answer the developer's last message now. If work on it had already started, continue from where it stopped: files already changed are saved, so read a file's current content before you edit it again, and do not redo finished steps. If it was already answered in full, only say in one line that you are ready.",
+].join("\n")
 
 /** The form for a notice: title, what happened, and the choices. The last choice opens nothing. */
 export function noticeForm(
@@ -190,10 +216,16 @@ export function noticeForm(
         notice.auto
           ? "There are not enough credits left for this request."
           : "This model uses credits, and there are not enough left for this request. Atlara Auto can answer with " +
-            "free models instead: pick it under the message box.",
+            "free models instead. They are slower and less capable, and have a daily limit.",
         ownKey,
       ].join("\n"),
-      choices: [...plan, addCredits, app, { label: "Not now", description: "Not shown again in this session" }],
+      choices: [
+        ...(notice.auto ? [] : [{ label: CONTINUE_ON_AUTO, description: "Answers your message now with free models" }]),
+        ...plan,
+        addCredits,
+        app,
+        { label: "Not now", description: "Keeps the model you chose" },
+      ],
     }
   const provider = PROVIDER_NAMES[notice.provider ?? ""] ?? notice.provider ?? "provider"
   return {
@@ -209,6 +241,9 @@ export function noticeForm(
   }
 }
 
+/** What the last answer said about credits. Every open project runs this plugin on the same account. */
+let out = false
+
 export const Plugin = define({
   id: "atlara.credits",
   effect: Effect.fn(function* (ctx) {
@@ -218,17 +253,20 @@ export const Plugin = define({
     let lowShown = false
     const pending = yield* FiberMap.make<string>()
 
-    const show = Effect.fn("AtlaraCredits.show")(function* (
+    const ask = Effect.fn("AtlaraCredits.ask")(function* (
       sessionID: Session.ID,
       notice: Notice,
-      offer: PlanOffer | undefined,
+      form: ReturnType<typeof noticeForm>,
     ) {
-      const form = noticeForm(notice, offer)
       const answered = yield* forms
         .ask({
           sessionID,
           title: form.title,
-          metadata: { kind: "atlara.credits", notice: notice.kind },
+          metadata: {
+            kind: "atlara.credits",
+            notice: notice.kind,
+            ...(form.choices.some((choice) => choice.label === CONTINUE_ON_AUTO) ? { primary: CONTINUE_ON_AUTO } : {}),
+          },
           fields: [
             {
               key: "choice",
@@ -244,27 +282,72 @@ export const Plugin = define({
             },
           ],
         })
-        .pipe(Effect.timeoutOption(NOTICE_TIMEOUT))
-      if (Option.isNone(answered) || answered.value.status !== "answered") return
+        .pipe(Effect.timeoutOption(notice.kind === "no-credits" ? REFUSAL_TIMEOUT : NOTICE_TIMEOUT))
+      if (Option.isNone(answered) || answered.value.status !== "answered") return undefined
       const raw = answered.value.answer["choice"]
-      const url = form.choices.find((choice) => choice.label === (Array.isArray(raw) ? raw[0] : raw))?.url
-      if (url) yield* Effect.promise(() => openUrl(url).catch(() => undefined))
+      return form.choices.find((choice) => choice.label === (Array.isArray(raw) ? raw[0] : raw))
     })
+
+    const continueOnAuto = Effect.fn("AtlaraCredits.continueOnAuto")(function* (sessionID: Session.ID) {
+      // Auto now answers with free models, which this card has just said.
+      remember(shown, `${sessionID}:free-tier`)
+      yield* ctx.session.switchModel({
+        sessionID,
+        model: { providerID: Provider.ID.make(PROVIDER_ID), id: Model.ID.make("auto") },
+      })
+      yield* ctx.session.synthetic({
+        sessionID,
+        text: CONTINUATION,
+        description: "Not enough credits for the model you chose. Continuing on Auto.",
+        metadata: { source: SWITCH_SOURCE },
+      })
+    })
+
+    // Only the wait for an answer can be interrupted: going on starts a run, and a run closes the card.
+    const show = (sessionID: Session.ID, notice: Notice, offer: PlanOffer | undefined) =>
+      Effect.uninterruptibleMask((restore) =>
+        Effect.gen(function* () {
+          const choice = yield* restore(ask(sessionID, notice, noticeForm(notice, offer)))
+          if (choice?.label === CONTINUE_ON_AUTO)
+            return yield* continueOnAuto(sessionID).pipe(
+              Effect.tapCause((cause) => Effect.logWarning("could not continue on Auto", { sessionID, cause })),
+            )
+          const url = choice?.url
+          if (url) yield* Effect.promise(() => openUrl(url).catch(() => undefined))
+        }),
+      )
+
+    yield* ctx.rpc.register(AtlaraCredits.Definition, { get: () => Effect.sync(() => ({ out })) }).pipe(Effect.orDie)
+
+    // The session goes on (a new message, another model), or another account is connected.
+    yield* ctx.event
+      .subscribe({ types: ["session.execution.started", "credential.updated", "credential.switched"] })
+      .pipe(
+        Stream.runForEach((event) =>
+          event.type === "session.execution.started"
+            ? FiberMap.remove(pending, `${event.data.sessionID}:no-credits`)
+            : Effect.sync(() => void (out = false)),
+        ),
+        Effect.forkScoped({ startImmediately: true }),
+      )
 
     yield* ctx.session.hook(
       "http.response",
       (event) =>
         Effect.gen(function* () {
           const response = event.response
+          const body = response.status === 402 ? yield* Effect.promise(() => response.clone().text()) : ""
           const notice = response.ok
             ? noticeFromHeaders(response.headers)
-            : response.status === 402
-              ? noticeFromRefusal(402, yield* Effect.promise(() => response.clone().text()), String(event.model.id))
-              : undefined
+            : noticeFromRefusal(response.status, body, String(event.model.id))
+          out = creditsOut(response.ok, notice, body) ?? out
           if (!notice) return
+          const refused = notice.kind === "no-credits"
+          // The request that names the session is refused beside the developer's own, and must not ask as well.
+          if (refused && event.kind !== "primary" && event.kind !== "compaction") return
           const key = `${event.sessionID}:${notice.kind}`
-          if (shown.has(key) || (notice.kind === "low" && (lowShown || shown.has(`${event.sessionID}:free-tier`))))
-            return
+          if (!refused && shown.has(key)) return
+          if (notice.kind === "low" && (lowShown || shown.has(`${event.sessionID}:free-tier`))) return
           const session = yield* ctx.session.get({ sessionID: event.sessionID })
           if (session.parentID !== undefined) return
           remember(shown, key)

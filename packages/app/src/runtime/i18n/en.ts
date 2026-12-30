@@ -288,6 +288,10 @@ export const dict = {
 
   "model.tag.free": "Free",
   "model.tag.latest": "Latest",
+  "model.credits.auto": "Uses credits, keeps working without them",
+  "model.credits.free": "Out of credits: answers with free models",
+  "model.credits.uses": "Uses credits",
+  "model.credits.missing": "Needs credits or a plan",
   "model.provider.anthropic": "Anthropic",
   "model.provider.openai": "OpenAI",
   "model.provider.google": "Google",
