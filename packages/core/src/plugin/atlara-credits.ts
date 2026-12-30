@@ -17,9 +17,9 @@ export * as AtlaraCreditsPlugin from "./atlara-credits.js"
 // Two refusals (HTTP 402) get a notice too, since only an error line said so before: today's free allowance is used
 // up, and a model that needs credits the workspace does not have.
 //
-// The second one stops the task, so its first choice goes on: "Continue on Auto" moves the session to Auto, which
-// goes on with free models when credits run out, and has it take up the developer's message. It shows on every such refusal, not once per
-// session, and goes away when the session runs again. Nothing moves to Auto without that choice.
+// The second one stops the task, so its first choice goes on: "Continue on Auto" moves the session to Auto, which goes
+// on with free models when credits run out, and has it take up the developer's message. It shows on every such refusal,
+// not once per session, and goes away when the session runs again. Nothing moves to Auto without that choice.
 //
 // Each becomes a short form (shown like the model suggestion): what happened and the ways forward. It is an offer,
 // not a question: the reply goes on while it shows, it closes by itself after NOTICE_TIMEOUT, and each kind is shown
