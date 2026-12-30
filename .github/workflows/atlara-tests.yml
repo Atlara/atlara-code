@@ -43,7 +43,7 @@ jobs:
         run: bun run --cwd packages/app typecheck && bun run --cwd packages/desktop typecheck
       - name: Atlara Cloud models in the picker
         working-directory: packages/app
-        run: bun test --conditions=solid --isolate --preload ../ui/test/solid-jsx.ts --preload ./happydom.ts src/providers/models/models.test.ts src/providers/models/atlara-cloud-visibility.test.ts
+        run: bun test --conditions=solid --isolate --preload ../ui/test/solid-jsx.ts --preload ./happydom.ts src/providers/models/models.test.ts src/providers/models/atlara-cloud-visibility.test.ts src/providers/models/atlara-credits-need.test.ts
       - name: First launch rules
         working-directory: packages/app
         run: bun test src/new-session/atlara-setup-rules.test.ts src/new-session/atlara-terms.test.ts src/new-session/atlara-tip.test.ts src/new-session/atlara-free-credits.test.ts

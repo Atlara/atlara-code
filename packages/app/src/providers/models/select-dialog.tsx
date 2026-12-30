@@ -57,6 +57,8 @@ import {
 import { formatKeybindParts, matchKeybind, parseKeybind } from "@/shell/commands/command"
 import { createEventListener } from "@solid-primitives/event-listener"
 import { matchesModelSearch } from "./search"
+import { isAtlaraAuto } from "./atlara-credits-need" // ATLARA
+import { createCreditsNeed, CreditsTag } from "./atlara-credits-tag" // ATLARA
 import { SettingsList } from "@/settings/list"
 import {
   CONSOLE_GROUP_KEY,
@@ -124,6 +126,7 @@ const ModelList: Component<{
     collapsed: {},
   })
 
+  const creditsNeed = createCreditsNeed(controller.all) // ATLARA
   const models = createMemo(() => controller.models(store.search))
   const modelGroups = createMemo(() => controller.groups(models()))
   const managed = createMemo(() => consoleModelGroup(controller.all()))
@@ -218,6 +221,7 @@ const ModelList: Component<{
                   <Show when={item.latest}>
                     <Badge class="shrink-0">{language.t("model.tag.latest")}</Badge>
                   </Show>
+                  <CreditsTag need={creditsNeed(item)} />
                   <Show when={usage(item)}>{(value) => <ModelUsageTag usage={value()} />}</Show>
                 </div>
               </div>
@@ -494,7 +498,10 @@ function createModelSelectorController(input: {
         ? allModels().filter((item) => matchesModelSearch(query, [item.name, item.id, item.provider.name]))
         : allModels()
 
-      return [...filtered].sort((a, b) => a.name.localeCompare(b.name))
+      // ATLARA: Atlara's Auto comes first: it is the one that keeps working when credits run out.
+      return [...filtered].sort(
+        (a, b) => Number(isAtlaraAuto(b)) - Number(isAtlaraAuto(a)) || a.name.localeCompare(b.name),
+      )
     },
     groups: (models: ModelItem[]) => {
       const byProvider = new Map<string, ModelItem[]>()
@@ -637,6 +644,7 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
     onSelect: () => dialog.close(),
   })
 
+  const creditsNeed = createCreditsNeed(controller.all) // ATLARA
   const labels = createProviderLabels(controller.all)
   const chatgptPlan = createChatgptPlan(controller.current)
   const usage = createModelUsage({ refresh: true })
@@ -1024,6 +1032,7 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
           <Show when={item().latest}>
             <Badge class="shrink-0">{language.t("model.tag.latest")}</Badge>
           </Show>
+          <CreditsTag need={creditsNeed(item())} />
         </span>
         {/* The active row shows its variant instead; its flyout leads with the budget. */}
         <Show when={!active() && usage(item())}>

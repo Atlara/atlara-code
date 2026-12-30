@@ -318,7 +318,18 @@ answered on credits (`X-Atlara-Fallback-Reason: byok-failed`). Choices open Bill
 Model APIs on cloud.atlara.ai; the text also points at Settings > Providers. It never blocks the reply, closes by
 itself after 90 s, and shows once per session (low credits once per run), never in sub-agent sessions. Two
 requests refused outright (402) get the same form next to their error: today's free allowance is used up, or the
-chosen model needs credits the workspace does not have.
+chosen model needs credits the workspace does not have. `packages/app/src/session/requests/atlara-credits-dock.tsx`
+draws all of these in the app, with a button for each choice.
+
+The last one stops the task, so it works differently. Its button is **Continue on Auto**: it selects Auto, which goes on
+with free models, and admits a note to take up the developer's last message, like going on after a plan runs out (below).
+It shows on every such refusal, waits an hour, and closes when the session runs again. Nothing moves to Auto without
+that click, and it is not offered when Auto itself was refused.
+
+In the model picker, Auto comes first in Atlara Cloud and says "Uses credits, keeps working without them"; the other Atlara
+Cloud models say "Uses credits". Once Atlara's last answer showed that credits have run out, Auto says that it answers
+with free models and the others "Needs credits or a plan" (`creditsOut`, read over the RPC in `packages/schema/src/atlara-credits.ts`). It is not known before the first answer after a start, and
+the terminal's picker has no labels. The rules are in `packages/app/src/providers/models/atlara-credits-need.ts`.
 
 When the workspace could buy a plan, the router adds `X-Atlara-Plan-Offer` (name, monthly credits, price, and the
 first months' price while a discount applies to that workspace). The form then offers that plan first and opens
