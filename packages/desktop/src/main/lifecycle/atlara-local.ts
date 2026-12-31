@@ -5,7 +5,7 @@
 //     OpenCode-hosted free models, no skills picked up from ~/.claude),
 //   - the model the Atlara app chose for coding on this machine (GET /api/model-roles on the local
 //     agent), passed with Atlara's address in OPENCODE_CONFIG_CONTENT.
-// On Windows the Atlara Engine takes the app's place once a build of it is published (atlara-engine-release.ts): the
+// On Windows and Mac the Atlara Engine takes the app's place once a build of it is published (atlara-engine-release.ts): the
 // background service starts the engine and gets the models and its address from it (core/src/plugin/atlara-engine.ts), so
 // nothing is asked or started here.
 // Set before the background service starts; the service keeps them until it restarts.
@@ -150,7 +150,7 @@ export const modelFacts = Effect.gen(function* () {
 })
 
 /** Whether models on this computer are run by the Atlara Engine instead of the Atlara app. */
-export const engineRunsModels = () => usesEngine(process.env, process.platform)
+export const engineRunsModels = () => usesEngine(process.env, process.platform, process.arch)
 
 const OFFLINE_SWITCHES = {
   OPENCODE_DISABLE_CLAUDE_CODE_SKILLS: "1",

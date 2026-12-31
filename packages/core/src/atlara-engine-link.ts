@@ -12,10 +12,11 @@ export * as AtlaraEngineLink from "./atlara-engine-link.js"
 
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
-import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
+import { chmod, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
+import { homedir } from "node:os"
 import path from "node:path"
 import type { AtlaraEngine } from "@opencode/schema/atlara-engine"
-import { DATA_ENV, ENABLED_ENV, PROGRAM_ENV, RELEASE, type EngineRelease } from "@opencode/util/atlara-engine-release"
+import { DATA_ENV, ENABLED_ENV, PROGRAM_ENV, releaseFor, type EngineRelease } from "@opencode/util/atlara-engine-release"
 import { Path } from "@opencode/util/global"
 
 const APP = "atlara-code"
@@ -141,7 +142,16 @@ const sha256 = (data: Uint8Array) => createHash("sha256").update(data).digest("h
 
 type Places = { readonly release: EngineRelease; readonly shared: string; readonly folder: string }
 
-const ownProgram = (input: Places) => path.join(input.folder, input.release.version, "engine.exe")
+/** The file name the engine uses for itself on each system. */
+export const programName = (platform: string = process.platform) => (platform === "win32" ? "engine.exe" : "engine")
+
+/** Where every Atlara app's engine lives: the engine's own data folder (Go's `os.UserConfigDir`). */
+export function sharedFolder(platform: string = process.platform, home = homedir(), appData = process.env.APPDATA) {
+  if (platform === "darwin") return path.join(home, "Library", "Application Support", "AtlaraEngine")
+  return path.join(appData ?? "", "AtlaraEngine")
+}
+
+const ownProgram = (input: Places) => path.join(input.folder, input.release.version, programName())
 
 /** The engine's program when it is on this computer: put there by another Atlara app, or fetched before. */
 export async function installed(input: Places): Promise<string | undefined> {
@@ -150,7 +160,7 @@ export async function installed(input: Places): Promise<string | undefined> {
       (data) => sha256(data) === input.release.sha256,
       () => false,
     )
-  const shared = path.join(input.shared, "bin", input.release.version, "engine.exe")
+  const shared = path.join(input.shared, "bin", input.release.version, programName())
   if (await genuine(shared)) return shared
   const own = ownProgram(input)
   if (await genuine(own)) return own
@@ -225,6 +235,7 @@ export async function install(input: Source): Promise<string> {
   }
   await mkdir(path.dirname(own), { recursive: true })
   await rename(partial, own)
+  await chmod(own, 0o755) // a download is not executable on a Mac
   // The engine keeps its own copy, so earlier downloads are not needed any more.
   const old = (await readdir(input.folder)).filter((name) => name !== release.version)
   await Promise.all(
@@ -472,7 +483,8 @@ export class Link {
     while (true) {
       try {
         const data = process.env[DATA_ENV] || undefined
-        const program = process.env[PROGRAM_ENV] || (RELEASE && (await this.obtain(this.places(RELEASE, data))))
+        const release = releaseFor(process.platform, process.arch)
+        const program = process.env[PROGRAM_ENV] || (release && (await this.obtain(this.places(release, data))))
         if (!program) throw new Error("This version of Atlara Code has no engine to run models with.")
         const connection = await launch(program, data)
         this.set({ connection })
@@ -523,7 +535,7 @@ export class Link {
   }
 
   private places(release: EngineRelease, data: string | undefined): Places {
-    const shared = data ?? path.join(process.env.APPDATA ?? "", "AtlaraEngine")
+    const shared = data ?? sharedFolder()
     return { release, shared, folder: path.join(Path.data, "engine") }
   }
 

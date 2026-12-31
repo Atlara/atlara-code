@@ -43,7 +43,7 @@ describe("fetching the engine", () => {
 
   test("uses the copy another Atlara app put here, only when it is the same program", async () => {
     const shared = folder()
-    const copy = path.join(shared, "bin", release.version, "engine.exe")
+    const copy = path.join(shared, "bin", release.version, AtlaraEngineLink.programName())
     mkdirSync(path.dirname(copy), { recursive: true })
     writeFileSync(copy, "something else")
     const input = { release, shared, folder: folder() }
@@ -109,11 +109,21 @@ describe("fetching the engine", () => {
     expect(existsSync(path.join(own, release.version))).toBe(false)
   })
 
-  test("is only used on Windows, with a published build or a program named for development", () => {
-    expect(usesEngine({}, "win32", null)).toBe(false)
-    expect(usesEngine({}, "win32", release)).toBe(true)
-    expect(usesEngine({ ATLARA_CODE_ENGINE_PROGRAM: "C:/engine.exe" }, "win32", null)).toBe(true)
-    expect(usesEngine({}, "darwin", release)).toBe(false)
+  test("is used on a system with a published build or a program named for development", () => {
+    expect(usesEngine({}, "win32", "x64", {})).toBe(false)
+    expect(usesEngine({}, "win32", "arm64", { "win32-x64": release })).toBe(true)
+    expect(usesEngine({ ATLARA_CODE_ENGINE_PROGRAM: "C:/engine.exe" }, "win32", "x64", {})).toBe(true)
+    expect(usesEngine({}, "darwin", "arm64", { "win32-x64": release })).toBe(false)
+    expect(usesEngine({}, "darwin", "arm64", { "darwin-arm64": release })).toBe(true)
+    expect(usesEngine({}, "linux", "x64", { "linux-x64": release })).toBe(false)
+  })
+
+  test("uses the engine's own file name and folder on each system", () => {
+    expect(AtlaraEngineLink.programName("darwin")).toBe("engine")
+    expect(AtlaraEngineLink.programName("win32")).toBe("engine.exe")
+    expect(AtlaraEngineLink.sharedFolder("darwin", "/Users/a")).toBe(
+      path.join("/Users/a", "Library", "Application Support", "AtlaraEngine"),
+    )
   })
 })
 
