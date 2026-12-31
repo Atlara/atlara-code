@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { AtlaraEngineLink } from "../src/atlara-engine-link"
@@ -36,6 +36,7 @@ describe("fetching the engine", () => {
     expect(await AtlaraEngineLink.installed(input)).toBeUndefined()
     const file = await AtlaraEngineLink.install(input)
     expect(readFileSync(file, "utf8")).toBe("the engine")
+    if (process.platform !== "win32") expect(statSync(file).mode & 0o111).not.toBe(0)
     expect(existsSync(path.join(own, "0.1.1"))).toBe(false)
     expect(await AtlaraEngineLink.installed(input)).toBe(file)
     expect(calls).toEqual(["Bearer k"])

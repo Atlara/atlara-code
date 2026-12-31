@@ -234,8 +234,9 @@ export async function install(input: Source): Promise<string> {
     throw new Error("The download that runs models on this computer arrived damaged, so it was not used.")
   }
   await mkdir(path.dirname(own), { recursive: true })
+  // A download is not executable on a Mac. Set before the rename, so the program never sits there unable to start.
+  await chmod(partial, 0o755)
   await rename(partial, own)
-  await chmod(own, 0o755) // a download is not executable on a Mac
   // The engine keeps its own copy, so earlier downloads are not needed any more.
   const old = (await readdir(input.folder)).filter((name) => name !== release.version)
   await Promise.all(
