@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { engineNote, engineTip } from "./atlara-engine-text"
+import { engineNote, engineTip, engineWait } from "./atlara-engine-text"
 
 const ready = { phase: "ready" as const, downloads: [] }
 const offer = { model: "qwen3.5:2b-q4_K_M", sizeGB: 2.74 }
@@ -29,6 +29,19 @@ describe("a model on this computer, run by Atlara Code", () => {
     expect(engineNote(engine)).toMatchObject({ title: "Downloading Qwen3.5 2B: 43%" })
     expect(engineNote(engine)?.action).toBeUndefined()
     expect(engineTip(engine)).toEqual({ text: "Downloading Qwen3.5 2B for this computer: 43%" })
+  })
+
+  test("a message sent too early is told what it waits for", () => {
+    const engine = { ...ready, offer, downloads: [download("downloading")] }
+    expect(engineWait(engine)?.title).toBe("Qwen3.5 2B is still downloading: 43%")
+    expect(engineWait({ phase: "preparing", downloads: [] })?.title).toContain("Still checking")
+    const refused = { phase: "account" as const, downloads: [], error: "Sign in again." }
+    expect(engineNote(refused)?.text).toBe("Sign in again.")
+    expect(engineWait(refused)?.title).toBe("Sign in again.")
+    expect(engineWait({ phase: "account", downloads: [] })?.description).toContain("Sign up free")
+    expect(engineWait({ ...engine, model: "small:1b" })).toBeUndefined()
+    expect(engineWait({ ...ready, offer })).toBeUndefined()
+    expect(engineWait(undefined)).toBeUndefined()
   })
 
   test("says why a download failed and offers it again", () => {

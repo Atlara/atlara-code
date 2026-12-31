@@ -19,6 +19,8 @@ export const ATLARA_CLOUD_URL = "https://cloud.atlara.ai"
 export const ATLARA_TIP_DISMISSAL_MS = 7 * 24 * 60 * 60 * 1000
 
 export type AtlaraTip = "app" | "cloud"
+/** Needs an account before models on this computer can be downloaded; signing in happens in the app. */
+export const ATLARA_ACCOUNT_TIP = "Sign up free or sign in to code offline and with cloud models"
 
 export const ATLARA_TIP_TEXT: Readonly<Record<AtlaraTip, string>> = {
   app: "Code offline with free local models: download the Atlara app",
@@ -37,8 +39,9 @@ export function atlaraTip(input: {
   readonly dismissedAt: number
   readonly now: number
   readonly engine?: AtlaraEngine.State
-}): AtlaraTip | "engine" | undefined {
+}): AtlaraTip | "engine" | "account" | undefined {
   if (input.now - input.dismissedAt < ATLARA_TIP_DISMISSAL_MS) return undefined
+  if (input.engine?.phase === "account") return "account"
   if (engineTip(input.engine)) return "engine"
   const local =
     input.engine !== undefined ||

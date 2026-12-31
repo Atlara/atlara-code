@@ -22,22 +22,23 @@ const release = {
   sha256: createHash("sha256").update(program).digest("hex"),
 }
 const serving = (data: Uint8Array, calls: string[] = []) =>
-  (async (url: string) => {
-    calls.push(url)
+  (async (_url: string, init: RequestInit) => {
+    calls.push(new Headers(init.headers).get("authorization") ?? "")
     return new Response(new Uint8Array(data))
   }) as unknown as typeof fetch
 
 describe("fetching the engine", () => {
-  test("downloads it once, and removes earlier downloads", async () => {
+  test("downloads it with the account's key, and removes earlier downloads", async () => {
     const own = folder()
     mkdirSync(path.join(own, "0.1.1"))
     const calls: string[] = []
-    const input = { release, shared: folder(), folder: own, fetcher: serving(program, calls) }
+    const input = { release, shared: folder(), folder: own, key: "k", fetcher: serving(program, calls) }
+    expect(await AtlaraEngineLink.installed(input)).toBeUndefined()
     const file = await AtlaraEngineLink.install(input)
     expect(readFileSync(file, "utf8")).toBe("the engine")
     expect(existsSync(path.join(own, "0.1.1"))).toBe(false)
-    expect(await AtlaraEngineLink.install(input)).toBe(file)
-    expect(calls.length).toBe(1)
+    expect(await AtlaraEngineLink.installed(input)).toBe(file)
+    expect(calls).toEqual(["Bearer k"])
   })
 
   test("uses the copy another Atlara app put here, only when it is the same program", async () => {
@@ -45,17 +46,27 @@ describe("fetching the engine", () => {
     const copy = path.join(shared, "bin", release.version, "engine.exe")
     mkdirSync(path.dirname(copy), { recursive: true })
     writeFileSync(copy, "something else")
-    const calls: string[] = []
-    const input = { release, shared, folder: folder(), fetcher: serving(program, calls) }
-    expect(await AtlaraEngineLink.install(input)).not.toBe(copy)
+    const input = { release, shared, folder: folder() }
+    expect(await AtlaraEngineLink.installed(input)).toBeUndefined()
     writeFileSync(copy, program)
-    expect(await AtlaraEngineLink.install(input)).toBe(copy)
-    expect(calls.length).toBe(1)
+    expect(await AtlaraEngineLink.installed(input)).toBe(copy)
+  })
+
+  test("says so when Atlara does not accept the key", async () => {
+    const fetcher = (async () => new Response("", { status: 401 })) as unknown as typeof fetch
+    const input = { release, shared: folder(), folder: folder(), key: "old", fetcher }
+    expect(AtlaraEngineLink.install(input)).rejects.toBeInstanceOf(AtlaraEngineLink.NotSignedIn)
   })
 
   test("never keeps a download with another fingerprint", async () => {
     const own = folder()
-    const input = { release, shared: folder(), folder: own, fetcher: serving(new TextEncoder().encode("changed")) }
+    const input = {
+      release,
+      shared: folder(),
+      folder: own,
+      key: "k",
+      fetcher: serving(new TextEncoder().encode("changed")),
+    }
     expect(AtlaraEngineLink.install(input)).rejects.toThrow("damaged")
     expect(existsSync(path.join(own, release.version))).toBe(false)
   })

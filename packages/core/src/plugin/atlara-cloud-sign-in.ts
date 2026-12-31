@@ -92,7 +92,7 @@ export const authorize = (endpoints = ENDPOINTS) =>
         code_challenge_method: "S256",
         computer: hostname().slice(0, 40),
       }).toString()}`,
-      instructions: "Press Allow in your browser. Atlara Code continues on its own.",
+      instructions: "Finish signing in in your browser. Atlara Code continues on its own.",
       callback: Effect.gen(function* () {
         const reply = yield* Deferred.await(answer)
         const computer = yield* Effect.promise(() => AtlaraComputerID.get())

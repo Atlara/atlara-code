@@ -4,9 +4,11 @@ export * as AtlaraEngineLink from "./atlara-engine-link.js"
 // app. One per background service, however many projects are open.
 //
 // It fetches the engine when this computer does not have the build this version of Atlara Code names
-// (`@opencode/util/atlara-engine-release`), starts it, and holds one request open for as long as Atlara Code runs. The
-// engine ends itself a while after its last app has gone. When that request ends, another app has replaced the engine
-// with a newer one or it stopped, so it is started again. Everything here talks to 127.0.0.1 only.
+// (`@opencode/util/atlara-engine-release`). That needs an Atlara account, so without one it waits for it. Then it starts
+// the engine and holds one request open for as long as Atlara Code runs. The engine ends itself a while after its last app
+// has gone. When that request ends, another app has replaced the engine with a newer one or it stopped, so it is started
+// again. Apart from the download, everything here talks to 127.0.0.1 only: once the engine is here it works offline and
+// without the account.
 
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
@@ -37,7 +39,7 @@ export type EngineModel = {
 }
 
 export type Snapshot = {
-  readonly phase: "preparing" | "ready" | "failed"
+  readonly phase: Exclude<AtlaraEngine.State["phase"], "off">
   readonly error?: string
   readonly connection?: Connection
   /** The installed models that can chat and use tools. */
@@ -128,28 +130,40 @@ export function choose(withImages: Advice, coding: Advice, models: ReadonlyArray
 
 const sha256 = (data: Uint8Array) => createHash("sha256").update(data).digest("hex")
 
-/** The engine's program: the one other Atlara apps already put here, the one fetched before, or a new download. */
-export async function install(input: {
-  readonly release: EngineRelease
-  readonly shared: string
-  readonly folder: string
-  readonly fetcher?: typeof fetch
-}): Promise<string> {
-  const { release } = input
+type Places = { readonly release: EngineRelease; readonly shared: string; readonly folder: string }
+
+const ownProgram = (input: Places) => path.join(input.folder, input.release.version, "engine.exe")
+
+/** The engine's program when it is on this computer: put there by another Atlara app, or fetched before. */
+export async function installed(input: Places): Promise<string | undefined> {
   const genuine = (file: string) =>
     readFile(file).then(
-      (data) => sha256(data) === release.sha256,
+      (data) => sha256(data) === input.release.sha256,
       () => false,
     )
-  const shared = path.join(input.shared, "bin", release.version, "engine.exe")
+  const shared = path.join(input.shared, "bin", input.release.version, "engine.exe")
   if (await genuine(shared)) return shared
-  const own = path.join(input.folder, release.version, "engine.exe")
+  const own = ownProgram(input)
   if (await genuine(own)) return own
-  const response = await (input.fetcher ?? fetch)(release.url, { signal: AbortSignal.timeout(10 * 60_000) }).catch(
-    () => {
-      throw new Error("Couldn't download what runs models on this computer. Check your connection.")
-    },
-  )
+  return undefined
+}
+
+/** Atlara did not accept the account's key. */
+export class NotSignedIn extends Error {}
+
+/** Downloads the engine's program with the key of an Atlara account. */
+export async function install(
+  input: Places & { readonly key: string; readonly fetcher?: typeof fetch },
+): Promise<string> {
+  const { release } = input
+  const own = ownProgram(input)
+  const response = await (input.fetcher ?? fetch)(release.url, {
+    headers: { authorization: `Bearer ${input.key}` },
+    signal: AbortSignal.timeout(10 * 60_000),
+  }).catch(() => {
+    throw new Error("Couldn't download what runs models on this computer. Check your connection.")
+  })
+  if (response.status === 401) throw new NotSignedIn("Atlara didn't accept this sign-in. Sign in again.")
   if (!response.ok)
     throw new Error(`Couldn't download what runs models on this computer (HTTP ${response.status}). Try again later.`)
   const data = new Uint8Array(await response.arrayBuffer())
@@ -192,6 +206,16 @@ export class Link {
   private wake: () => void = () => {}
   /** The window each model last ran with on this computer. */
   private readonly windows = new Map<string, number>()
+  /** The Atlara account's key; null without an account, undefined until the plugin has said which. */
+  private account: string | null | undefined
+  private accountChanged: () => void = () => {}
+
+  /** Tells which account may download the engine. */
+  useAccount(key: string | undefined) {
+    if (this.account === (key ?? null)) return
+    this.account = key ?? null
+    this.accountChanged()
+  }
 
   /** Starts the engine and keeps it; asking again changes nothing. */
   start() {
@@ -317,7 +341,7 @@ export class Link {
     while (true) {
       try {
         const data = process.env[DATA_ENV] || undefined
-        const program = process.env[PROGRAM_ENV] || (RELEASE && (await install(this.places(RELEASE, data))))
+        const program = process.env[PROGRAM_ENV] || (RELEASE && (await this.obtain(this.places(RELEASE, data))))
         if (!program) throw new Error("This version of Atlara Code has no engine to run models with.")
         const connection = await launch(program, data)
         this.set({ connection })
@@ -343,7 +367,31 @@ export class Link {
     }
   }
 
-  private places(release: EngineRelease, data: string | undefined) {
+  /** The program that is here, or a download as soon as there is an account for it. */
+  private async obtain(places: Places): Promise<string> {
+    let refused: string | undefined
+    while (true) {
+      // Looked for each time: another Atlara app may put it here meanwhile.
+      const here = await installed(places)
+      if (here) return here
+      const key = this.account
+      if (key && key !== refused) {
+        this.set({ phase: "preparing", error: undefined })
+        try {
+          return await install({ ...places, key })
+        } catch (cause) {
+          if (!(cause instanceof NotSignedIn)) throw cause
+          refused = key
+          this.set({ phase: "account", error: cause.message })
+        }
+      } else if (key === null) this.set({ phase: "account", error: undefined })
+      // It may have changed while the lines above ran.
+      if (this.account !== key) continue
+      await Promise.race([wait(REFRESH_MS), new Promise<void>((resolve) => (this.accountChanged = resolve))])
+    }
+  }
+
+  private places(release: EngineRelease, data: string | undefined): Places {
     const shared = data ?? path.join(process.env.APPDATA ?? "", "AtlaraEngine")
     return { release, shared, folder: path.join(Path.data, "engine") }
   }

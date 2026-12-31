@@ -134,6 +134,7 @@ $env:OPENCODE_CONFIG = Join-Path $here "opencode.local.json"
 $env:OPENCODE_CONFIG_CONTENT = @{
   provider = @{ atlara = @{ options = @{ baseURL = $baseURL }; models = @{ $Model = @{ name = $Model; tool_call = $true } } } }
   model    = "atlara/$Model"
+  disabled_providers = @("ollama") # the Atlara app's own Ollama: its models would be listed twice
 } | ConvertTo-Json -Depth 8 -Compress
 $env:OPENCODE_DISABLE_CLAUDE_CODE_SKILLS = "1"   # ~/.claude skills were 57% of the system prompt
 $env:OPENCODE_DISABLE_MODELS_FETCH = "1"         # no model list from models.opencode.ai

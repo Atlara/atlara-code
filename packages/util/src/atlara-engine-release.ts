@@ -1,11 +1,12 @@
 // ATLARA: which build of the Atlara Engine this version of Atlara Code uses, and whether it uses one at all.
 //
 // The engine runs models on this computer for every Atlara app. It is a separate program: Atlara Code downloads it,
-// and runs only the exact file whose fingerprint is written here. Systems without an engine, and all of them if `RELEASE`
+// with the developer's Atlara account, and runs only the exact file whose fingerprint is written here. Systems without an engine, and all of them if `RELEASE`
 // is undefined, use local models from the Atlara app.
 
 export type EngineRelease = {
   readonly version: string
+  /** Answers only with an Atlara account's key; a free account is enough. */
   readonly url: string
   /** SHA-256 of the program, in hex. */
   readonly sha256: string
@@ -13,7 +14,7 @@ export type EngineRelease = {
 
 export const RELEASE: EngineRelease | undefined = {
   version: "0.1.11",
-  url: "https://cloud.atlara.ai/downloads/engine/engine-0.1.11-windows-amd64.exe",
+  url: "https://api.atlara.ai/v1/engine/builds/engine-0.1.11-windows-amd64",
   sha256: "5ea38d7fd58bdc8482d47e8c962d124883f4ec3b7522b1bb4a6eb5fae8772264",
 }
 

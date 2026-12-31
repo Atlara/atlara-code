@@ -42,7 +42,7 @@ import { BaseBranchPicker } from "./workspace/selector"
 import { AtlaraResume } from "./atlara-resume" // ATLARA
 import { watchEngine } from "./atlara-engine"
 import { engineTip } from "./atlara-engine-text"
-import { ATLARA_TIP_TEXT, atlaraTip, atlaraTipUrl } from "./atlara-tip"
+import { ATLARA_ACCOUNT_TIP, ATLARA_TIP_TEXT, atlaraTip, atlaraTipUrl } from "./atlara-tip"
 import { useServerSDK } from "@/runtime/server/client"
 import { usePlatform } from "@/runtime/platform/platform"
 
@@ -180,6 +180,13 @@ function NewSessionTips(props: { selection: ComposerModel["model"]["selection"];
       const model = engineTip(engine.state())?.download
       return model ? void engine.download(model) : undefined
     }
+    if (offer === "account") {
+      return void import("@/providers/connect/dialog").then((x) => {
+        const controller = x.useProviderConnectController()
+        controller.select("atlara-cloud")
+        void dialog.show(() => <x.DialogConnectProvider controller={controller} defaultLocation standalone />)
+      })
+    }
     if (offer) return platform.openExternal(atlaraTipUrl(offer, navigator.userAgent, platform.platform === "desktop"))
 
     void import("@/providers/connect/dialog").then(({ DialogConnectProvider }) => {
@@ -192,6 +199,7 @@ function NewSessionTips(props: { selection: ComposerModel["model"]["selection"];
   const tipText = () => {
     const offer = atlara()
     if (offer === "engine") return engineTip(engine.state())?.text
+    if (offer === "account") return engine.state()?.error ?? ATLARA_ACCOUNT_TIP
     return offer ? ATLARA_TIP_TEXT[offer] : language.t("home.providerTip")
   }
 

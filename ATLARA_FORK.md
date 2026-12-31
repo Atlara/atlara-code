@@ -240,8 +240,9 @@ several sessions side by side. It bundles the CLI and runs it as a background se
   OpenRouter, ...) can be connected when needed, with model lists from the bundled catalogue.
   OpenCode's own paid services (Console/Zen, Go) are not offered: refused by the profile
   (`disabled_providers`) and hidden in the app (`packages/app/src/providers/catalog/hidden.ts`),
-  including the Usage command. `ollama` is disabled too: Atlara's Ollama is reached through Atlara,
-  not directly, so local models are not listed twice and keep Atlara's tuning;
+  including the Usage command. A developer's own Ollama or LM Studio is found by itself, as in OpenCode,
+  with or without an Atlara account. Only where local models come from a running Atlara app is `ollama`
+  switched off (`atlara-local.ts`), because the app's own Ollama would list the same models twice;
 - product-name text says Atlara Code in every language; OpenCode's own services (Go, Console,
   Zen, free models), its documentation and the trademark notice keep their names.
 

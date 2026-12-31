@@ -7,10 +7,12 @@ export * as AtlaraEnginePlugin from "./atlara-engine.js"
 
 import { define } from "@opencode/plugin/effect/plugin"
 import { AtlaraEngine } from "@opencode/schema/atlara-engine"
-import { Effect } from "effect"
+import { DeviceCredential } from "@opencode/util/atlara-device-credential"
+import { Effect, Stream } from "effect"
 import { AtlaraEngineLink } from "../atlara-engine-link.js"
 import { Model } from "../model.js"
 import { Provider } from "../provider.js"
+import { activeKey } from "./atlara-cloud-key.js"
 import { outputLimit } from "./atlara-context-guard.js"
 import { PROVIDER_ID } from "./atlara-local-explore.js"
 
@@ -41,6 +43,18 @@ export const Plugin = define({
       })
       .pipe(Effect.orDie)
     if (!link) return
+
+    // The engine is downloaded with the developer's account, which may be connected at any time.
+    const account = activeKey(ctx).pipe(
+      Effect.map((active) => active?.key),
+      Effect.catchCause(() => Effect.succeed(undefined)),
+      Effect.map((key) => link.useAccount(key ?? DeviceCredential.key())),
+    )
+    yield* ctx.event.subscribe({ types: ["integration.updated", "credential.updated", "credential.switched"] }).pipe(
+      Stream.runForEach(() => account),
+      Effect.forkScoped({ startImmediately: true }),
+    )
+    yield* account
 
     yield* ctx.provider.transform((providers) => {
       const { connection, models } = link.snapshot

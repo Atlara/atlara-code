@@ -55,12 +55,14 @@ export function replyMessage(problem: Problem) {
   )
 }
 
-const activeKey = (ctx: Context) =>
+/** The connected Atlara account's key. */
+export const activeKey = (ctx: Context) =>
   Effect.gen(function* () {
     const connection = yield* ctx.integration.connection.active(PROVIDER_ID)
     if (!connection) return undefined
     const credential = yield* ctx.integration.connection.resolve(connection)
-    const key = credential?.type === "oauth" ? credential.access : credential?.type === "key" ? credential.key : undefined
+    const key =
+      credential?.type === "oauth" ? credential.access : credential?.type === "key" ? credential.key : undefined
     return key ? { connection, key } : undefined
   })
 
