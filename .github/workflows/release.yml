@@ -80,7 +80,7 @@ jobs:
               echo '  Not signed: the first time macOS says it cannot verify the app. Click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.'
             fi
             echo
-            echo 'For AI models on your computer, add the free Atlara app from https://atlara.ai/download. For models in the cloud, use an Atlara Cloud API key from https://cloud.atlara.ai.'
+            echo 'Sign up free or sign in when Atlara Code opens to use models on your computer and in the cloud, or go on without an account and connect your own providers. On a Mac, models on your computer also need the free Atlara app from https://atlara.ai/download.'
             echo
             echo 'SHA-256 of the Windows installer: `PENDING`'
             if [ -n "$NOTES" ]; then echo; echo "New in $VERSION: $NOTES"; fi
