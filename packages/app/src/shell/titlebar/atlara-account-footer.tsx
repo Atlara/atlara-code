@@ -3,7 +3,7 @@ import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Keybind } from "@opencode/ui/keybind"
 import { Tooltip } from "@opencode/ui/tooltip"
-import { createMemo, Show } from "solid-js"
+import { For, createMemo, Show } from "solid-js"
 import { ATLARA_CLOUD_URL } from "@/new-session/atlara-tip"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
@@ -83,7 +83,10 @@ function Account(props: { onOpenSettings: () => void }) {
               {(text) => [...text().trim()][0]?.toLocaleUpperCase()}
             </Show>
           </span>
-          <bdi class="min-w-0">{atlara.text()}</bdi>
+          <span data-slot="atlara-account-lines">
+            {/* "Ann Lee · Saara": the person, and the workspace under them. */}
+            <For each={atlara.text().split(" · ")}>{(line) => <bdi>{line}</bdi>}</For>
+          </span>
         </button>
       )}
     </Show>

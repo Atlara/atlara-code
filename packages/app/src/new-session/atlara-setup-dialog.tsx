@@ -150,41 +150,19 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
         <div class="atlara-setup-column">
           <DialogTitleGroup
             title={step() === 1 ? "How do you want to start?" : "What do you want to work on?"}
-            description={
-              step() === 2
-                ? "Nothing is created until you choose."
-                : props.lowEnd && !props.model && !props.engine?.model
-                  ? "This computer is modest, so models in Atlara Cloud will work much better here."
-                  : props.engine
-                    ? "An Atlara account is free. No card needed."
-                    : props.appRunning
-                      ? "Atlara is running on this computer."
-                      : props.appInstalled
-                        ? "The Atlara app is installed but not running."
-                        : "The Atlara app isn't running on this computer."
-            }
+            description={step() === 2 ? "Nothing is created until you choose." : undefined}
           />
           <Switch>
             <Match when={step() === 1}>
               <button type="button" aria-pressed={cloud()} classList={card(cloud())} onClick={() => setCloud(true)}>
                 <span class="atlara-setup-card-title">
-                  {connected() ? "Use your Atlara account" : "Sign up free or sign in: code offline and in the cloud"}{" "}
+                  {connected() ? "Use your Atlara account" : "Sign up or sign in"}{" "}
                   <span class="atlara-setup-pill">Recommended</span>
                 </span>
-                <span>
-                  {props.engine
-                    ? "Offline: a coding model chosen for this computer downloads in the background."
-                    : "Offline: a model on this computer, run by the free Atlara app."}
-                </span>
-                <span>
-                  {props.lowEnd
-                    ? "Cloud: larger models that are fast on any computer, using your credits."
-                    : "Cloud: larger models for bigger tasks, using your credits."}
-                </span>
-                <Show when={props.freeCredits && !connected()}>
-                  <span>{FREE_CREDITS_TEXT}</span>
+                <span>Code offline and in the cloud.</span>
+                <Show when={!connected()}>
+                  <span>{props.freeCredits ? FREE_CREDITS_TEXT : "Free. No card needed."}</span>
                 </Show>
-                <span>You can connect more providers later.</span>
               </button>
               <button
                 type="button"
@@ -200,7 +178,7 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                 <span class="atlara-setup-card-title">
                   {connected() ? "Set up my own providers" : "Continue without an account"}
                 </span>
-                <span>Connect your own providers in Settings, whenever you like.</span>
+                <span>Use your own providers.</span>
               </button>
 
               <Show when={showNote()}>
@@ -297,7 +275,7 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
               </Show>
 
               <div class="atlara-setup-actions">
-                <span class="text-v2-text-text-muted">You can change this later in Settings.</span>
+                <span class="text-v2-text-text-muted">You can add more providers later in Settings.</span>
                 <Show
                   when={needsCloud()}
                   fallback={

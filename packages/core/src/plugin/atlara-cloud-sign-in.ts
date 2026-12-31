@@ -33,11 +33,20 @@ const Token = Schema.Struct({
 })
 const Refusal = Schema.Struct({ error: Schema.Struct({ message: Schema.String }) })
 
+/** Whether a workspace is only named after its owner, as one made by signing up alone is: "Ann Lee", "ann.lee's workspace". */
+function isOwn(workspace: string, owner: readonly string[]) {
+  const name = workspace.toLowerCase().replace(/['’]s workspace$/, "")
+  return owner
+    .map((item) => item.toLowerCase())
+    .some((item) => item !== "" && (name === item || name === item.replace(/@.*$/, "")))
+}
+
 /** Who is connected: the person's name (else their email) and the workspace, e.g. "Sachin Garg · Saara". */
 export function who(credential: Credential.OAuth) {
   const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
   const person = text(credential.metadata?.name) || text(credential.metadata?.email)
-  const workspace = text(credential.metadata?.workspace)
+  const named = text(credential.metadata?.workspace)
+  const workspace = person && isOwn(named, [person, text(credential.metadata?.email)]) ? "Personal workspace" : named
   return { person, workspace, text: [person, workspace].filter(Boolean).join(" · ") }
 }
 

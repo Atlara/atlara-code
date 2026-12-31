@@ -201,12 +201,21 @@
   text-align: start;
 }
 
-[data-slot="atlara-account-name"] > bdi {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
+[data-slot="atlara-account-lines"] {
+  display: grid;
+  min-width: 0;
+
+  > bdi {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > bdi + bdi {
+    color: var(--v2-text-text-muted);
+    font-size: 12px;
+    font-weight: 400;
+  }
 }
 
 [data-slot="atlara-account-name"]:is(:hover, :focus-visible) {

@@ -12,7 +12,7 @@ export * as AtlaraEngineLink from "./atlara-engine-link.js"
 
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
-import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises"
+import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
 import path from "node:path"
 import type { AtlaraEngine } from "@opencode/schema/atlara-engine"
 import { DATA_ENV, ENABLED_ENV, PROGRAM_ENV, RELEASE, type EngineRelease } from "@opencode/util/atlara-engine-release"
@@ -28,6 +28,10 @@ const DOWNLOAD_REFRESH_MS = 1_500
 const SILENT_MS = 60_000
 const RETRY_MS = 2_000
 const MAX_RETRY_MS = 60_000
+/** Fetching the engine has no limit in total, so a slow connection gets there; this long without a byte ends a try. */
+const STALLED_MS = 60_000
+/** How the engine marks a model download that ended because of the connection. It keeps what has arrived. */
+const CONNECTION_LOST = "download_failed"
 
 export type Connection = { readonly url: string; readonly key: string; readonly version: string }
 
@@ -59,6 +63,7 @@ type DownloadEntry = {
   done_bytes?: number
   total_bytes?: number
   error?: string
+  code?: string
   next?: string
 }
 export type Machine = {
@@ -110,7 +115,11 @@ export function toDownloads(entries: ReadonlyArray<DownloadEntry>): AtlaraEngine
     state: entry.state,
     done: entry.done_bytes ?? 0,
     total: entry.total_bytes ?? 0,
-    ...(entry.error ? { error: [entry.error, entry.next].filter(Boolean).join(" ") } : {}),
+    ...(entry.code === CONNECTION_LOST
+      ? { error: "The connection was lost. The download carries on by itself once it is back." }
+      : entry.error
+        ? { error: [entry.error, entry.next].filter(Boolean).join(" ") }
+        : {}),
   }))
 }
 
@@ -151,27 +160,70 @@ export async function installed(input: Places): Promise<string | undefined> {
 /** Atlara did not accept the account's key. */
 export class NotSignedIn extends Error {}
 
-/** Downloads the engine's program with the key of an Atlara account. */
-export async function install(
-  input: Places & { readonly key: string; readonly fetcher?: typeof fetch },
-): Promise<string> {
+type Source = Places & { readonly key: string; readonly fetcher?: typeof fetch; readonly stalledMs?: number }
+
+const size = (file: string) =>
+  stat(file).then(
+    (found) => found.size,
+    () => 0,
+  )
+
+/** Adds what is missing to `partial`. True once the server has sent all of it; false when the connection was lost. */
+async function fetchRest(input: Source, partial: string): Promise<boolean> {
+  const stalled = new AbortController()
+  const limit = () => setTimeout(() => stalled.abort(), input.stalledMs ?? STALLED_MS)
+  let timer = limit()
+  const had = await size(partial)
+  try {
+    const response = await (input.fetcher ?? fetch)(input.release.url, {
+      headers: { authorization: `Bearer ${input.key}`, ...(had ? { range: `bytes=${had}-` } : {}) },
+      signal: stalled.signal,
+    }).catch(() => undefined)
+    if (!response) return false
+    if (response.status === 401) throw new NotSignedIn("Atlara didn't accept this sign-in. Sign in again.")
+    if (response.status === 416) return true // nothing is left to send; the fingerprint decides
+    if (!response.ok)
+      throw new Error(`Couldn't download what runs models on this computer (HTTP ${response.status}). Try again later.`)
+    // Anything but a partial answer starts from the first byte again.
+    const file = await open(partial, response.status === 206 ? "a" : "w")
+    try {
+      const reader = response.body!.getReader()
+      while (true) {
+        const next = await reader.read().catch(() => undefined)
+        if (!next) return false
+        if (next.done) return true
+        clearTimeout(timer)
+        timer = limit()
+        await file.write(next.value)
+      }
+    } finally {
+      await file.close()
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Downloads the engine's program with the key of an Atlara account. A lost connection is taken up again where it
+ * stopped, at once while bytes keep arriving, and otherwise the next time this is called.
+ */
+export async function install(input: Source): Promise<string> {
   const { release } = input
   const own = ownProgram(input)
-  const response = await (input.fetcher ?? fetch)(release.url, {
-    headers: { authorization: `Bearer ${input.key}` },
-    signal: AbortSignal.timeout(10 * 60_000),
-  }).catch(() => {
-    throw new Error("Couldn't download what runs models on this computer. Check your connection.")
-  })
-  if (response.status === 401) throw new NotSignedIn("Atlara didn't accept this sign-in. Sign in again.")
-  if (!response.ok)
-    throw new Error(`Couldn't download what runs models on this computer (HTTP ${response.status}). Try again later.`)
-  const data = new Uint8Array(await response.arrayBuffer())
-  if (sha256(data) !== release.sha256)
+  const partial = path.join(input.folder, `${release.version}.partial`)
+  await mkdir(input.folder, { recursive: true })
+  while (true) {
+    const had = await size(partial)
+    if (await fetchRest(input, partial)) break
+    if ((await size(partial)) <= had)
+      throw new Error("Couldn't download what runs models on this computer. Check your connection.")
+  }
+  if (sha256(await readFile(partial)) !== release.sha256) {
+    await rm(partial, { force: true })
     throw new Error("The download that runs models on this computer arrived damaged, so it was not used.")
+  }
   await mkdir(path.dirname(own), { recursive: true })
-  const partial = `${own}.${process.pid}.new`
-  await writeFile(partial, data)
   await rename(partial, own)
   // The engine keeps its own copy, so earlier downloads are not needed any more.
   const old = (await readdir(input.folder)).filter((name) => name !== release.version)
@@ -195,6 +247,23 @@ function launch(program: string, data: string | undefined): Promise<Connection> 
   })
 }
 
+/** What to do about the model the developer asked for, given what the engine says about its download. */
+export function carryOn(
+  wanted: string,
+  downloads: ReadonlyArray<DownloadEntry>,
+  models: ReadonlyArray<EngineModel>,
+): "ask" | "wait" | "arrived" | "stop" {
+  const plain = (name: string) => name.toLowerCase().replace(/:latest$/, "")
+  const entry = downloads.find((item) => plain(item.model) === plain(wanted))
+  if (entry?.state === "downloading") return "wait"
+  if (entry?.state === "done" || models.some((model) => plain(model.name) === plain(wanted))) return "arrived"
+  // Not known to the engine: it was closed before the model had arrived.
+  if (!entry || (entry.state === "failed" && entry.code === CONNECTION_LOST)) return "ask"
+  // Cancelled, or it needs the developer: a full disk, say.
+  return "stop"
+}
+
+const wantedFile = () => path.join(Path.data, "atlara-engine-wanted.json")
 const windowsFile = () => path.join(Path.data, "atlara-engine-windows.json")
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -209,6 +278,8 @@ export class Link {
   /** The Atlara account's key; null without an account, undefined until the plugin has said which. */
   private account: string | null | undefined
   private accountChanged: () => void = () => {}
+  /** The model being downloaded for the developer, kept across restarts until it is here. */
+  private wanted: string | undefined
 
   /** Tells which account may download the engine. */
   useAccount(key: string | undefined) {
@@ -259,13 +330,49 @@ export class Link {
 
   async download(model: string) {
     await this.request("/v1/engine/models/download", { method: "POST", body: JSON.stringify({ model }) })
+    await this.want(model)
     await this.refresh()
     this.wake()
   }
 
   async cancel(model: string) {
+    await this.want(undefined)
     await this.request("/v1/engine/models/download", { method: "DELETE", body: JSON.stringify({ model }) })
     await this.refresh()
+  }
+
+  private async want(model: string | undefined) {
+    if (this.wanted === model) return
+    this.wanted = model
+    await (model ? writeFile(wantedFile(), JSON.stringify({ model })) : rm(wantedFile(), { force: true })).catch(
+      () => {},
+    )
+  }
+
+  /** Takes up a download again that a lost connection or a restart ended. */
+  private async resume(downloads: ReadonlyArray<DownloadEntry>) {
+    const wanted = this.wanted
+    if (!wanted) return
+    const next = carryOn(wanted, downloads, this.snapshot.models)
+    if (next === "wait") return
+    if (next === "ask")
+      return void (await this.request("/v1/engine/models/download", {
+        method: "POST",
+        body: JSON.stringify({ model: wanted }),
+      }))
+    await this.want(undefined)
+    // The engine fetches the program that runs a model when it first loads one. Done now, the model works offline
+    // from here on. It can take as long as a slow connection needs, so nothing waits for it.
+    const connection = this.snapshot.connection
+    if (next === "arrived" && connection)
+      void fetch(`${connection.url}/v1/engine/load`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${connection.key}`, "content-type": "application/json" },
+        body: JSON.stringify({ model: wanted }),
+      }).then(
+        (response) => response.body?.cancel(),
+        () => {}, // the first message tries again and says what is wrong
+      )
   }
 
   async machine() {
@@ -319,6 +426,7 @@ export class Link {
       ...(withImages && coding ? { model: undefined, offer: undefined, ...choose(withImages, coding, models) } : {}),
       downloads: toDownloads(machine.downloads ?? []),
     })
+    await this.resume(machine.downloads ?? []).catch(() => {}) // asked again at the next refresh
   }
 
   private async refreshDownloads() {
@@ -337,6 +445,9 @@ export class Link {
       )
       .catch(() => ({}))
     for (const [name, window] of Object.entries(known)) if (window > 0) this.windows.set(name, window)
+    this.wanted = await readFile(wantedFile(), "utf8")
+      .then((text) => (JSON.parse(text) as { model?: string }).model)
+      .catch(() => undefined)
     let retry = RETRY_MS
     while (true) {
       try {

@@ -3,7 +3,10 @@ import type { ConnectionInfo, IntegrationInfo } from "@opencode/client/promise"
 export type ProviderAccount = Extract<ConnectionInfo, { type: "credential" }>
 
 export function providerAccounts(integration: IntegrationInfo | undefined) {
-  return integration?.connections.filter((connection): connection is ProviderAccount => connection.type === "credential") ?? []
+  return (
+    integration?.connections.filter((connection): connection is ProviderAccount => connection.type === "credential") ??
+    []
+  )
 }
 
 export function activeProviderAccount(integration: IntegrationInfo | undefined) {
@@ -21,5 +24,8 @@ export function accountLine(
 ): { readonly text?: string } | undefined {
   const cloud = integrations?.find((item) => item.id === "atlara-cloud")
   if (!cloud) return previous?.text ? previous : undefined
-  return { text: activeProviderAccount(cloud)?.label }
+  const text = activeProviderAccount(cloud)?.label
+  // Connections made before 0.1.22 carry a workspace of the person's own name.
+  const [person, workspace] = text?.split(" · ") ?? []
+  return { text: person && person === workspace ? `${person} · Personal workspace` : text }
 }
