@@ -7,7 +7,11 @@ import { Schema } from "effect"
 import { Rpc } from "./rpc.js"
 
 /** `out`: the last answer said credits have run out. False also means it is not known. */
-export const State = Schema.Struct({ out: Schema.Boolean })
+export const State = Schema.Struct({
+  out: Schema.Boolean,
+  /** What each model costs next to the others, by id: "$" to "$$$$$". Models without a level are left out. */
+  levels: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+})
 export type State = typeof State.Type
 
 export const Definition = Rpc.define({

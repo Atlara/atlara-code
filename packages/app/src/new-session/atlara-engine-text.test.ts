@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { engineNote, engineTip, engineWait } from "./atlara-engine-text"
+import { engineNote, engineRow, engineTip, engineWait } from "./atlara-engine-text"
 
 const ready = { phase: "ready" as const, downloads: [] }
 const offer = { model: "qwen3.5:2b-q4_K_M", sizeGB: 2.74 }
@@ -59,4 +59,20 @@ describe("a model on this computer, run by Atlara Code", () => {
     expect(engineTip(ready)).toBeUndefined()
     expect(engineTip(undefined)).toBeUndefined()
   })
+})
+
+test("the model picker shows a model that is on its way, and nothing once one is ready", () => {
+  const offer = { model: "qwen3.5:2b-q4_K_M", sizeGB: 2.7 }
+  const ready = { phase: "ready" as const, downloads: [] }
+  const downloads = [{ model: offer.model, state: "downloading" as const, done: 31, total: 100 }]
+  expect(engineRow({ ...ready, offer, downloads })).toEqual({ name: "Qwen3.5 2B", status: "Downloading 31%" })
+  expect(engineRow({ ...ready, offer })).toEqual({
+    name: "Qwen3.5 2B",
+    status: "2.7 GB",
+    action: { label: "Download", download: offer.model },
+  })
+  expect(engineRow({ phase: "account", downloads: [] })?.action?.label).toBe("Sign up or sign in")
+  expect(engineRow({ ...ready, offer, model: "small:1b" })).toBeUndefined()
+  expect(engineRow(ready)).toBeUndefined()
+  expect(engineRow(undefined)).toBeUndefined()
 })

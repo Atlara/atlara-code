@@ -8,6 +8,7 @@ export * as AtlaraEnginePlugin from "./atlara-engine.js"
 import { define } from "@opencode/plugin/effect/plugin"
 import { AtlaraEngine } from "@opencode/schema/atlara-engine"
 import { DeviceCredential } from "@opencode/util/atlara-device-credential"
+import { readableModelNames } from "@opencode/util/atlara-model-name"
 import { Effect, Stream } from "effect"
 import { AtlaraEngineLink } from "../atlara-engine-link.js"
 import { Model } from "../model.js"
@@ -67,10 +68,11 @@ export const Plugin = define({
         provider.settings = { baseURL: `${connection.url}/v1`, provider: PROVIDER_ID, apiKey: "" }
         provider.integrationID = undefined
       })
+      const names = readableModelNames(models.map((item) => item.name))
       for (const item of models) {
         providers.models.update(PROVIDER_ID, item.name, (model) => {
           model.modelID = Model.ID.make(item.name)
-          model.name = item.name
+          model.name = names.get(item.name) ?? item.name
           model.capabilities = {
             tools: item.tools,
             input: ["text", ...(item.images ? ["image"] : [])],

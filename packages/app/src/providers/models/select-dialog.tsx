@@ -57,8 +57,12 @@ import {
 import { formatKeybindParts, matchKeybind, parseKeybind } from "@/shell/commands/command"
 import { createEventListener } from "@solid-primitives/event-listener"
 import { matchesModelSearch } from "./search"
-import { isAtlaraAuto } from "./atlara-credits-need" // ATLARA
+import { atlaraGroupOrder, isAtlaraAuto } from "./atlara-credits-need" // ATLARA
 import { createCreditsNeed, CreditsTag } from "./atlara-credits-tag" // ATLARA
+import { AtlaraEngineRow } from "./atlara-engine-row" // ATLARA
+import { watchEngine } from "@/new-session/atlara-engine" // ATLARA
+import { engineRow } from "@/new-session/atlara-engine-text" // ATLARA
+import { useServerSDK } from "@/runtime/server/client" // ATLARA
 import { SettingsList } from "@/settings/list"
 import {
   CONSOLE_GROUP_KEY,
@@ -86,6 +90,10 @@ const favoriteKeybind = parseKeybind("mod+f")
 const modelKey = (model: ModelItem) => `${model.provider.id}:${model.id}`
 
 const sortModelGroups = (a: { category: string; items: ModelItem[] }, b: { category: string; items: ModelItem[] }) => {
+  // ATLARA: models on this computer first, then Atlara Cloud.
+  const atlara = atlaraGroupOrder(a.category, b.category)
+  if (atlara !== 0) return atlara
+
   const aIndex = popularProviders.indexOf(a.category)
   const bIndex = popularProviders.indexOf(b.category)
   const aPopular = aIndex >= 0
@@ -221,7 +229,7 @@ const ModelList: Component<{
                   <Show when={item.latest}>
                     <Badge class="shrink-0">{language.t("model.tag.latest")}</Badge>
                   </Show>
-                  <CreditsTag need={creditsNeed(item)} />
+                  <CreditsTag credits={creditsNeed(item)} />
                   <Show when={usage(item)}>{(value) => <ModelUsageTag usage={value()} />}</Show>
                 </div>
               </div>
@@ -646,6 +654,23 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
 
   const creditsNeed = createCreditsNeed(controller.all) // ATLARA
   const labels = createProviderLabels(controller.all)
+  // ATLARA: a model on this computer that is still on its way, or not asked for yet. The new-session screen behind this
+  // dialog starts the download that follows signing up, so this only shows it.
+  const server = useServerSDK()
+  const engine = watchEngine(() => server, false)
+  const enginePending = () =>
+    query.search.trim() || (props.provider && props.provider !== "atlara") ? undefined : engineRow(engine.state())
+  const groupNote = (category: string) => {
+    if (category === "atlara") return language.t("model.group.local.note")
+    if (category === "atlara-cloud") return language.t("model.group.cloud.note")
+    return undefined
+  }
+  const signIn = () =>
+    void import("@/providers/connect/dialog").then((x) => {
+      const connection = x.useProviderConnectController()
+      connection.select("atlara-cloud")
+      void dialog.show(() => <x.DialogConnectProvider controller={connection} defaultLocation standalone />)
+    })
   const chatgptPlan = createChatgptPlan(controller.current)
   const usage = createModelUsage({ refresh: true })
 
@@ -1032,7 +1057,10 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
           <Show when={item().latest}>
             <Badge class="shrink-0">{language.t("model.tag.latest")}</Badge>
           </Show>
-          <CreditsTag need={creditsNeed(item())} />
+          <CreditsTag credits={creditsNeed(item())} />
+          <Show when={item().provider.id === "atlara" && engine.state()?.model}>
+            <span class="ms-auto shrink-0 text-[12px] text-v2-text-text-muted">{language.t("model.local.ready")}</span>
+          </Show>
         </span>
         {/* The active row shows its variant instead; its flyout leads with the budget. */}
         <Show when={!active() && usage(item())}>
@@ -1117,12 +1145,25 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
                 </Tooltip>
               </>
             }
+            lead={
+              <Show when={enginePending()}>
+                {(row) => (
+                  <AtlaraEngineRow row={row()} onDownload={(model) => void engine.download(model)} onSignIn={signIn} />
+                )}
+              </Show>
+            }
             items={rows()}
             key={(row) => row.id}
             section={(row) => row.group.category}
             header={(row) => (
               <span data-slot="model-dialog-header-label" class="flex min-w-0 items-center gap-1.5">
-                <span class="min-w-0 truncate">{row.group.title ?? labels.name(row.item.provider)}</span>
+                <span class="min-w-0 truncate">
+                  {row.group.title ??
+                    (row.group.category === "atlara"
+                      ? language.t("model.group.local")
+                      : labels.name(row.item.provider))}
+                  <Show when={groupNote(row.group.category)}>{(note) => <> · {note()}</>}</Show>
+                </span>
                 <Show when={!row.group.title && labels.workspace(row.item.provider)}>
                   {(workspace) => <Badge class="shrink-0">{workspace()}</Badge>}
                 </Show>

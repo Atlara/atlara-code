@@ -297,8 +297,9 @@ running service): build the baseline CLI
 Atlara has two halves in Atlara Code. **Offline:** install the Atlara app; its models appear as
 "Atlara (this computer)" (local profile). **Online:** connect **Atlara Cloud**
 (`packages/core/src/plugin/atlara-cloud.ts`), at first launch or in Settings → Providers: **Connect in
-browser** (`atlara-cloud-sign-in.ts`: OAuth code with PKCE back to a `127.0.0.1` port; the developer sets a
-monthly limit and presses Allow on cloud.atlara.ai, and Atlara Code gets an API key of its own), or paste
+browser** (`atlara-cloud-sign-in.ts`: OAuth code with PKCE back to a `127.0.0.1` port; the developer signs
+in or up on cloud.atlara.ai, presses Continue, and Atlara Code gets an API key of its own; a spending limit
+is set later on the dashboard's API Keys page), or paste
 an API key, or set `ATLARA_API_KEY`. It offers every current chat model in Atlara's public catalogue that can use
 tools (`GET https://api.atlara.ai/v1/model-catalogue`), plus `auto` (Atlara picks per request); calls are
 billed to the key's workspace. The address is fixed to `https://api.atlara.ai/v1`, so the key cannot be
@@ -307,6 +308,10 @@ Other providers (OpenRouter, Anthropic, ...) can still be connected.
 All of Atlara Cloud's models, `auto` included, are listed in the model picker by default (`isListedAtAnyAge` in
 `packages/app/src/providers/models/models.tsx`): the catalogue has no release dates, and the picker otherwise
 hides models older than six months.
+The picker lists models on this computer first, with the one still downloading shown above them
+(`atlara-engine-row.tsx`), then Atlara Cloud. Cloud models show the catalogue's cost level, "$" to "$$$$$"
+(`cost_symbol`, passed on by the `atlara.credits` RPC), and ids are shown as readable names
+(`packages/util/src/atlara-model-name.ts`).
 
 ### Credits: running low, run out, own key refused
 
