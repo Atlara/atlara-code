@@ -7,7 +7,7 @@ import { execFile } from "node:child_process"
 import os from "node:os"
 import { app } from "electron"
 import { Effect } from "effect"
-import { modelFacts } from "./atlara-local"
+import { engineRunsModels, modelFacts } from "./atlara-local"
 import { isLowEnd } from "./atlara-low-end"
 import { installedAtlara } from "./atlara-needed"
 import { atlaraSetupDone } from "./atlara-setup-state"
@@ -33,7 +33,10 @@ export const atlaraSetupInfo = Effect.gen(function* () {
   const none = { show, appInstalled, cloudKeyProvided, appRunning: false, pickedByAtlara: false, lowEnd: false }
   if (!show) return { ...none, model: null, window: null }
   claim.taken = true
-  const facts = yield* modelFacts
+  // With the engine, the first launch asks the background service about models (renderer/onboarding/atlara-setup.tsx).
+  const facts = engineRunsModels()
+    ? { answered: false, pickedByAtlara: false, model: undefined, window: undefined }
+    : yield* modelFacts
   const discreteGpu = yield* Effect.promise(hasNvidiaCard)
   return {
     ...none,

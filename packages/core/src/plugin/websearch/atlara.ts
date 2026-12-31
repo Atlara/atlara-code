@@ -1,31 +1,20 @@
 export * as WebSearchAtlara from "./atlara.js"
 
-// ATLARA: the built-in "Atlara" web search: free, no key. With the Atlara app running it searches
-// through the app's agent (POST 127.0.0.1:27734/api/web-search). Without the app (not installed, not
-// running, or too old for the route) it does the same search itself, read-only: DuckDuckGo's HTML
-// page, then its Lite page, from this computer. Either way the query goes straight to DuckDuckGo and
-// never reaches Atlara's servers. The first search without the app in a session also tells the model
-// that the Atlara app adds free local models, so it can pass that on.
+// ATLARA: the built-in "Atlara" web search: free, no key. It reads DuckDuckGo's HTML page, then its Lite page, from this
+// computer. The query goes straight to DuckDuckGo and never reaches Atlara's servers.
 
 import { define } from "@opencode/plugin/effect/plugin"
 import type { WebSearch } from "@opencode/schema/websearch"
 import { Effect } from "effect"
 
 export const PROVIDER_ID = "atlara"
-export const LOCAL_URL = "http://127.0.0.1:27734/api/web-search"
 export const DDG_HTML_URL = "https://html.duckduckgo.com/html/"
 export const DDG_LITE_URL = "https://lite.duckduckgo.com/lite/"
 const MAX_RESULTS = 8
-// The agent refuses queries over 500 characters; trim rather than fail.
 const MAX_QUERY = 500
-const AGENT_TIMEOUT_MS = 30_000
 const DDG_TIMEOUT_MS = 12_000
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
-
-export const APP_NOTE =
-  "(Searched without the Atlara app. Installing Atlara, free at https://atlara.ai/download, adds free local " +
-  "models that run on this computer.)"
 
 type SearchResult = { readonly title?: string; readonly url?: string; readonly snippet?: string }
 
@@ -45,8 +34,6 @@ export function toResults(body: { results?: ReadonlyArray<SearchResult> }): WebS
   })
 }
 
-// ── Direct DuckDuckGo search (no Atlara app), the same pages and parsing as the agent's web_search.go ──
-
 const decodeEntities = (s: string) =>
   s
     .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
@@ -58,7 +45,10 @@ const decodeEntities = (s: string) =>
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
 
-const text = (html: string) => decodeEntities(html.replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim()
+const text = (html: string) =>
+  decodeEntities(html.replace(/<[^>]*>/g, ""))
+    .replace(/\s+/g, " ")
+    .trim()
 
 const hasClass = (attrs: string, name: string) =>
   (attrs.match(/\bclass\s*=\s*['"]([^'"]*)['"]/i)?.[1] ?? "").split(/\s+/).includes(name)
@@ -80,11 +70,13 @@ export function ddgTarget(href: string): string | undefined {
   } catch {
     return undefined
   }
-  if ((url.protocol !== "http:" && url.protocol !== "https:") || url.hostname.endsWith("duckduckgo.com")) return undefined
+  if ((url.protocol !== "http:" && url.protocol !== "https:") || url.hostname.endsWith("duckduckgo.com"))
+    return undefined
   return url.toString()
 }
 
-const anchors = (page: string) => Array.from(page.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi), (m) => ({ attrs: m[1], inner: m[2] }))
+const anchors = (page: string) =>
+  Array.from(page.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi), (m) => ({ attrs: m[1], inner: m[2] }))
 
 /** html.duckduckgo.com: `a.result__a` titles, each followed by its `a.result__snippet`. */
 export function parseDDGHTML(page: string, max = MAX_RESULTS): SearchResult[] {
@@ -112,7 +104,10 @@ export function parseDDGHTML(page: string, max = MAX_RESULTS): SearchResult[] {
 /** lite.duckduckgo.com: `a.result-link` titles and `td.result-snippet` snippets, in matching order. */
 export function parseDDGLite(page: string, max = MAX_RESULTS): SearchResult[] {
   const links = anchors(page).filter((a) => hasClass(a.attrs, "result-link"))
-  const snippets = Array.from(page.matchAll(/<td[^>]+class=['"]result-snippet['"][^>]*>([\s\S]*?)<\/td>/gi), (m) => m[1])
+  const snippets = Array.from(
+    page.matchAll(/<td[^>]+class=['"]result-snippet['"][^>]*>([\s\S]*?)<\/td>/gi),
+    (m) => m[1],
+  )
   const out: SearchResult[] = []
   links.forEach((link, i) => {
     if (out.length >= max) return
@@ -153,52 +148,14 @@ async function directSearch(query: string, fetcher: typeof fetch): Promise<Searc
     }
   }
   if (answered) return []
-  throw new Error(`Web search is unavailable right now (${lastError}). Try again shortly, or choose another search provider in Settings.`)
+  throw new Error(
+    `Web search is unavailable right now (${lastError}). Try again shortly, or choose another search provider in Settings.`,
+  )
 }
 
-// ── Through the Atlara app, else directly ──
-
-/** Why the Atlara app could not search: not reachable, or too old to have the route. */
-class NoAppSearch extends Error {}
-
-async function appSearch(query: string, fetcher: typeof fetch): Promise<SearchResult[]> {
-  let response: Response
-  try {
-    response = await fetcher(LOCAL_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, max_results: MAX_RESULTS }),
-      signal: AbortSignal.timeout(AGENT_TIMEOUT_MS),
-    })
-  } catch {
-    throw new NoAppSearch("not running")
-  }
-  // An Atlara app from before this search existed answers 404 (or 405) for the route.
-  if (response.status === 404 || response.status === 405) throw new NoAppSearch("too old")
-  const body = (await response.json().catch(() => ({}))) as { results?: SearchResult[]; error?: { message?: string } }
-  if (!response.ok) throw new Error(body.error?.message || `Atlara web search failed (HTTP ${response.status})`)
-  return body.results ?? []
-}
-
-let noteShown = false
-/** For tests: show the "install the Atlara app" note again. */
-export const resetNote = () => (noteShown = false)
-
-export const search = (rawQuery: string, fetcher: typeof fetch = fetch) =>
+export const search = (query: string, fetcher: typeof fetch = fetch) =>
   Effect.tryPromise({
-    try: async () => {
-      const query = rawQuery.trim().slice(0, MAX_QUERY)
-      try {
-        return toResults({ results: await appSearch(query, fetcher) })
-      } catch (error) {
-        if (!(error instanceof NoAppSearch)) throw error
-      }
-      const results = toResults({ results: await directSearch(query, fetcher) })
-      if (noteShown || results.length === 0) return results
-      noteShown = true
-      const [first, ...rest] = results
-      return [{ ...first, content: [first.content, APP_NOTE].filter(Boolean).join("\n\n") }, ...rest]
-    },
+    try: async () => toResults({ results: await directSearch(query.trim().slice(0, MAX_QUERY), fetcher) }),
     catch: (error) => (error instanceof Error ? error : new Error(String(error))),
   })
 

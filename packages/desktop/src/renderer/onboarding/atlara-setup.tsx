@@ -10,6 +10,7 @@ import {
   useFreeCredits,
   useGlobal,
   useTabs,
+  watchEngine,
 } from "@opencode/app/desktop"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { createEffect, createSignal, untrack } from "solid-js"
@@ -55,10 +56,15 @@ export function DesktopAtlaraSetup(props: { api: ElectronAPI; revealed: boolean 
   // Asked while the splash is up, and only when this first launch has no account yet.
   const freeCredits = useFreeCredits(() => prepared()?.cloudConnected === false)
 
+  // Followed from here on, so that the first screen already knows the model when it appears.
+  const engine = watchEngine(() => prepared()?.ctx.sdk)
+
   const show = ({ ctx, info, cloudConnected }: Prepared) =>
     void dialog.show(
       () => (
         <AtlaraSetupDialog
+          engine={engine.state()}
+          downloadModel={(model) => void engine.download(model)}
           model={info.model ?? undefined}
           pickedByAtlara={info.pickedByAtlara}
           lowEnd={info.lowEnd}

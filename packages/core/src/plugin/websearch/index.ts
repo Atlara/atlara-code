@@ -6,7 +6,7 @@ import { WebSearchTavily } from "./tavily.js"
 import { WebSearchTinyFish } from "./tinyfish.js"
 
 export const WebSearchPlugins = [
-  WebSearchAtlara.Plugin, // ATLARA: free with the Atlara app, listed first
+  WebSearchAtlara.Plugin, // ATLARA: free, no key, listed first
   WebSearchExa.Plugin,
   WebSearchFirecrawl.Plugin,
   WebSearchParallel.Plugin,

@@ -26,7 +26,7 @@ jobs:
         run: bun run typecheck
       - name: Test
         working-directory: packages/core
-        run: bun run test test/atlara-plan-limit.test.ts test/session-error.test.ts test/session-compaction.test.ts test/atlara-cloud.test.ts test/atlara-cloud-sign-in.test.ts test/atlara-model-suggest.test.ts test/atlara-cache.test.ts test/atlara-feedback.test.ts test/atlara-credits.test.ts test/atlara-computer-id.test.ts test/atlara-cloud-key.test.ts test/atlara-keep-warm.test.ts test/atlara-cursor-rules.test.ts test/atlara-local-explore.test.ts test/atlara-device-credential.test.ts test/atlara-app-events.test.ts test/session-environment.test.ts test/atlara-plan-approval.test.ts test/atlara-check-after-apply.test.ts test/atlara-code-review-offer.test.ts test/atlara-shell-env-files.test.ts test/shell-parse.test.ts
+        run: bun run test test/atlara-plan-limit.test.ts test/session-error.test.ts test/session-compaction.test.ts test/atlara-cloud.test.ts test/atlara-cloud-sign-in.test.ts test/atlara-model-suggest.test.ts test/atlara-cache.test.ts test/atlara-feedback.test.ts test/atlara-credits.test.ts test/atlara-computer-id.test.ts test/atlara-cloud-key.test.ts test/atlara-keep-warm.test.ts test/atlara-cursor-rules.test.ts test/atlara-local-explore.test.ts test/atlara-local-progress.test.ts test/atlara-engine-link.test.ts test/atlara-websearch.test.ts test/atlara-device-credential.test.ts test/atlara-app-events.test.ts test/session-environment.test.ts test/atlara-plan-approval.test.ts test/atlara-check-after-apply.test.ts test/atlara-code-review-offer.test.ts test/atlara-shell-env-files.test.ts test/shell-parse.test.ts
       - name: Type check CLI
         working-directory: packages/cli
         run: bun run typecheck
@@ -46,7 +46,7 @@ jobs:
         run: bun test --conditions=solid --isolate --preload ../ui/test/solid-jsx.ts --preload ./happydom.ts src/providers/models/models.test.ts src/providers/models/atlara-cloud-visibility.test.ts src/providers/models/atlara-credits-need.test.ts
       - name: First launch rules
         working-directory: packages/app
-        run: bun test src/new-session/atlara-setup-rules.test.ts src/new-session/atlara-terms.test.ts src/new-session/atlara-tip.test.ts src/new-session/atlara-free-credits.test.ts
+        run: bun test src/new-session/atlara-setup-rules.test.ts src/new-session/atlara-terms.test.ts src/new-session/atlara-tip.test.ts src/new-session/atlara-engine-text.test.ts src/new-session/atlara-free-credits.test.ts
       - name: Atlara questions are shown
         working-directory: packages/app
         run: bun test src/session/requests/session-request-tree.test.ts

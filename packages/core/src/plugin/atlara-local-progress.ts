@@ -12,11 +12,15 @@ export * as AtlaraLocalProgressPlugin from "./atlara-local-progress.js"
 // (`atlara-local-status.tsx`, via the `atlara.local-progress` RPC). The request is stopped only after a stretch with
 // NO change (`stallLimitMs`), never on total time; waiting behind other work never counts. An agent too old to report
 // progress gets no limit at all, as before: without progress a slow read cannot be told from a stuck one.
+//
+// The Atlara Engine watches its models itself and ends a request that is stuck, so there this only shows what it says it
+// is doing (`GET /v1/engine/machine`), until the first words of the reply come through.
 
 import { define } from "@opencode/plugin/effect/plugin"
 import { AtlaraLocalProgress } from "@opencode/schema/atlara-local-progress"
 import { Session } from "@opencode/schema/session"
 import { Duration, Effect, FiberMap, Option } from "effect"
+import { AtlaraEngineLink } from "../atlara-engine-link.js"
 import { Form } from "../form.js"
 import { Provider } from "../provider.js"
 
@@ -114,6 +118,59 @@ export function stateOf(watch: Watch | undefined): AtlaraLocalProgress.State {
   }
 }
 
+const same = (a: string, b: string) =>
+  a.toLowerCase().replace(/:latest$/, "") === b.toLowerCase().replace(/:latest$/, "")
+
+/** What the engine is doing for a request to `model`; undefined when it is doing nothing at all. */
+export function engineStep(
+  machine: AtlaraEngineLink.Machine,
+  model: string,
+): Pick<AtlaraLocalProgress.State, "phase" | "fetched"> | undefined {
+  const loading = machine.loading?.find((item) => same(item.name, model))
+  if (loading) return { phase: "loading", ...(loading.fetched_bytes ? { fetched: loading.fetched_bytes } : {}) }
+  const loaded = machine.loaded?.find((item) => same(item.name, model))
+  if (loaded?.in_use) return { phase: loaded.waiting ? "waiting" : "reading" }
+  const busy = Boolean(machine.loading?.length) || machine.loaded?.some((item) => item.in_use)
+  return busy ? { phase: "waiting" } : undefined
+}
+
+/** Passes a reply through, calling `begun` at its first event and `ended` when it is over or given up. */
+export function watchReply(response: Response, begun: () => void, ended: () => void): Response {
+  if (!response.body) {
+    ended()
+    return response
+  }
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let waiting = true
+  let line = ""
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const part = await reader.read().catch((error: unknown) => {
+        ended()
+        throw error
+      })
+      if (part.done) {
+        ended()
+        return controller.close()
+      }
+      if (waiting) {
+        // Comments (": the model is loading") come before the reply and are not part of it.
+        line += decoder.decode(part.value, { stream: true })
+        waiting = !/(^|\n)data:/.test(line)
+        line = line.slice(line.lastIndexOf("\n") + 1)
+        if (!waiting) begun()
+      }
+      controller.enqueue(part.value)
+    },
+    cancel(reason) {
+      ended()
+      return reader.cancel(reason)
+    },
+  })
+  return new Response(body, { status: response.status, headers: response.headers })
+}
+
 export function newRequestID(): string {
   const bytes = new Uint8Array(12)
   crypto.getRandomValues(bytes)
@@ -151,7 +208,10 @@ export const Plugin = define({
             const response = await fetch(`${watch.origin}/api/request-progress?id=${encodeURIComponent(watch.id)}`, {
               signal: AbortSignal.timeout(3_000),
             })
-            return { status: response.status, body: response.ok ? ((await response.json()) as AgentProgress) : undefined }
+            return {
+              status: response.status,
+              body: response.ok ? ((await response.json()) as AgentProgress) : undefined,
+            }
           }).pipe(Effect.option)
           if (Option.isNone(answer)) continue // agent busy or restarting: the request fails by itself if it is gone
           const { status, body } = answer.value
@@ -194,6 +254,55 @@ export const Plugin = define({
         yield* Effect.sleep(Duration.seconds(2))
         if (watches.get(sessionID) === watch && !watch.stalled) watches.delete(sessionID)
       }).pipe(Effect.catchCause((cause) => Effect.logDebug("atlara local progress poll ended", { cause })))
+
+    if (AtlaraEngineLink.enabled()) {
+      const link = AtlaraEngineLink.shared()
+      const states = new Map<string, AtlaraLocalProgress.State>()
+      // A request that failed or was stopped before any reply leaves no other sign than an engine with nothing to do.
+      const follow = (sessionID: string, model: string) =>
+        Effect.gen(function* () {
+          const startedAt = Date.now()
+          let idle = 0
+          while (idle < 4 && states.get(sessionID)?.phase !== "writing") {
+            const machine = yield* Effect.tryPromise(() => link.machine()).pipe(Effect.option)
+            const step = Option.isSome(machine) ? engineStep(machine.value, model) : undefined
+            idle = step || Option.isNone(machine) ? 0 : idle + 1
+            if (step && states.get(sessionID)?.phase !== "writing")
+              states.set(sessionID, { active: true, model, startedAt, ...step })
+            yield* Effect.sleep(POLL)
+          }
+          if (states.get(sessionID)?.phase !== "writing") states.delete(sessionID)
+        }).pipe(Effect.catchCause((cause) => Effect.logDebug("atlara engine progress ended", { cause })))
+      yield* ctx.session.hook(
+        "http.request",
+        (event) =>
+          Effect.gen(function* () {
+            if (event.kind !== "primary") return // titles and compactions are not what the person is waiting for
+            states.delete(event.sessionID)
+            yield* FiberMap.run(loops, event.sessionID, follow(event.sessionID, String(event.model.id)))
+          }),
+        { providerID: Provider.ID.make(LOCAL_PROVIDER_ID) },
+      )
+      yield* ctx.session.hook(
+        "http.response",
+        (event) =>
+          Effect.sync(() => {
+            if (event.kind !== "primary") return
+            event.response = watchReply(
+              event.response,
+              () => states.set(event.sessionID, { active: true, phase: "writing" }),
+              () => states.delete(event.sessionID),
+            )
+          }),
+        { providerID: Provider.ID.make(LOCAL_PROVIDER_ID) },
+      )
+      yield* ctx.rpc
+        .register(AtlaraLocalProgress.Definition, {
+          get: (input) => Effect.sync(() => states.get(input.sessionID) ?? { active: false }),
+        })
+        .pipe(Effect.orDie)
+      return
+    }
 
     yield* ctx.session.hook(
       "http.request",

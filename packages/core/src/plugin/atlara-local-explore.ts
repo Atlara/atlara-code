@@ -7,8 +7,8 @@ export * as AtlaraLocalExplorePlugin from "./atlara-local-explore.js"
 // and searches are a large share of a session's reading. Explore only reads and reports, which a local model that can
 // use tools does well enough, and then the cloud model reads just the short report.
 //
-// So when the Atlara app on this computer has chosen a coding model (GET /api/model-roles, "coding": installed, can use
-// tools, runs comfortably here) and Atlara Code offers that model, Explore is given it. A helper's model is: one the
+// So when a coding model has been chosen for this computer (by the Atlara Engine, or where there is none by the Atlara
+// app: GET /api/model-roles, "coding") and Atlara Code offers that model, Explore is given it. A helper's model is: one the
 // main agent names explicitly, else the helper's own model, else the session's, so an explicit choice still wins and
 // a model set for Explore in the configuration is left alone. Without Atlara, or without a coding model, Explore stays
 // on the session's model as before. The choice is checked again every few minutes, so closing Atlara or removing the
@@ -18,6 +18,7 @@ import { define } from "@opencode/plugin/effect/plugin"
 import { Model } from "@opencode/schema/model"
 import { Effect, Schedule } from "effect"
 import { Agent } from "../agent.js"
+import { AtlaraEngineLink } from "../atlara-engine-link.js"
 import { Provider } from "../provider.js"
 
 export const PROVIDER_ID = "atlara"
@@ -39,6 +40,7 @@ export function exploreModel(roles: unknown, offered: ReadonlyArray<string>): st
 }
 
 export async function fetchRoles(): Promise<unknown> {
+  if (AtlaraEngineLink.enabled()) return { coding: AtlaraEngineLink.shared().snapshot.model }
   const response = await fetch(MODEL_ROLES, { signal: AbortSignal.timeout(2_000) })
   if (!response.ok) throw new Error(`model roles answered ${response.status}`)
   return response.json()
@@ -64,15 +66,28 @@ export const Plugin = define({
     })
 
     const check = Effect.gen(function* () {
-      if (offered.length === 0) yield* ctx.provider.reload()
+      if (offered.length === 0 && !AtlaraEngineLink.enabled()) yield* ctx.provider.reload()
       const roles = yield* Effect.tryPromise(fetchRoles).pipe(Effect.orElseSucceed(() => undefined))
-      const next = exploreModel(roles, offered)
+      const link = AtlaraEngineLink.enabled() ? AtlaraEngineLink.shared() : undefined
+      const next = exploreModel(roles, link?.snapshot.models.map((model) => model.name) ?? offered)
       if (next === chosen) return
       chosen = next
       yield* ctx.agent.reload()
       yield* Effect.logInfo("Atlara Explore helper", { model: next ? `${PROVIDER_ID}/${next}` : "session model" })
     }).pipe(Effect.catchCause((cause) => Effect.logWarning("Atlara Explore model check failed", { cause })))
 
-    yield* check.pipe(Effect.repeat(Schedule.spaced(RECHECK)), Effect.forkScoped({ startImmediately: true }))
+    if (!AtlaraEngineLink.enabled())
+      return yield* check.pipe(
+        Effect.repeat(Schedule.spaced(RECHECK)),
+        Effect.forkScoped({ startImmediately: true }),
+        Effect.asVoid,
+      )
+    // The engine says when its models change.
+    const link = AtlaraEngineLink.shared()
+    yield* Effect.gen(function* () {
+      const seen = link.modelsKey()
+      yield* check
+      yield* Effect.promise((signal) => link.changed(seen, signal))
+    }).pipe(Effect.forever, Effect.forkScoped({ startImmediately: true }))
   }),
 })

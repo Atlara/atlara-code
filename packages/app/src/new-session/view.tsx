@@ -40,7 +40,10 @@ import {
 } from "./workspace/checkout-machine"
 import { BaseBranchPicker } from "./workspace/selector"
 import { AtlaraResume } from "./atlara-resume" // ATLARA
+import { watchEngine } from "./atlara-engine"
+import { engineTip } from "./atlara-engine-text"
 import { ATLARA_TIP_TEXT, atlaraTip, atlaraTipUrl } from "./atlara-tip"
+import { useServerSDK } from "@/runtime/server/client"
 import { usePlatform } from "@/runtime/platform/platform"
 
 const providerTipDismissalDuration = 30 * 24 * 60 * 60 * 1000
@@ -149,9 +152,16 @@ function NewSessionTips(props: { selection: ComposerModel["model"]["selection"];
     ProviderTipSchema,
     { dismissedAt: 0 },
   )
+  const server = useServerSDK()
+  const engine = watchEngine(() => server)
   const atlara = createMemo(() =>
-    atlaraReady() && providers.anyConnection() !== undefined
-      ? atlaraTip({ connected: providers.connected(), dismissedAt: atlaraState.dismissedAt, now: Date.now() })
+    atlaraReady() && engine.known() && providers.anyConnection() !== undefined
+      ? atlaraTip({
+          connected: providers.connected(),
+          dismissedAt: atlaraState.dismissedAt,
+          now: Date.now(),
+          engine: engine.state(),
+        })
       : undefined,
   )
 
@@ -166,6 +176,10 @@ function NewSessionTips(props: { selection: ComposerModel["model"]["selection"];
   const open = () => {
     if (!tip()) return
     const offer = atlara()
+    if (offer === "engine") {
+      const model = engineTip(engine.state())?.download
+      return model ? void engine.download(model) : undefined
+    }
     if (offer) return platform.openExternal(atlaraTipUrl(offer, navigator.userAgent, platform.platform === "desktop"))
 
     void import("@/providers/connect/dialog").then(({ DialogConnectProvider }) => {
@@ -173,6 +187,12 @@ function NewSessionTips(props: { selection: ComposerModel["model"]["selection"];
         <DialogConnectProvider directory={sdk().directory} selection={props.selection} onDone={props.onDone} />
       ))
     })
+  }
+
+  const tipText = () => {
+    const offer = atlara()
+    if (offer === "engine") return engineTip(engine.state())?.text
+    return offer ? ATLARA_TIP_TEXT[offer] : language.t("home.providerTip")
   }
 
   const dismiss = () => {
@@ -197,7 +217,7 @@ function NewSessionTips(props: { selection: ComposerModel["model"]["selection"];
             class="flex h-6 min-w-0 items-center rounded-[4px] pl-1.5 text-[13px] leading-text-compact tracking-[-0.04px] text-v2-text-text-faint transition-[background-color,color] duration-150 ease-in-out hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-text-text-muted focus-visible:bg-v2-overlay-simple-overlay-hover focus-visible:text-v2-text-text-muted focus-visible:outline-none"
             onClick={open}
           >
-            <span class="truncate">{atlara() ? ATLARA_TIP_TEXT[atlara()!] : language.t("home.providerTip")}</span>
+            <span class="truncate">{tipText()}</span>
             <span class="flex size-6 shrink-0 items-center justify-center" aria-hidden="true">
               <Icon name="chevron-down" class="-rotate-90" />
             </span>

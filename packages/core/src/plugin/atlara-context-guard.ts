@@ -7,6 +7,7 @@ export * as AtlaraContextGuardPlugin from "./atlara-context-guard.js"
 //    compressed a long conversation and Ollama silently cut off the start of the prompt (the most common
 //    complaint about local models in OpenCode). The window comes from the Atlara agent's model list
 //    (`context_window`) or, for an older agent, from the `num_ctx` Atlara bakes into each model in Ollama.
+//    Where the Atlara Engine runs the models, it says each one's window and `atlara-engine.ts` sets it.
 //    With it, OpenCode's own automatic compaction compresses older messages before the window fills.
 //
 // 2. The developer is told in time. When a conversation on a local model passes 70% of its window (and
@@ -18,6 +19,7 @@ import { Model } from "@opencode/schema/model"
 import type { Session } from "@opencode/schema/session"
 import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { Effect, FiberMap } from "effect"
+import { AtlaraEngineLink } from "../atlara-engine-link.js"
 import { Form } from "../form.js"
 import { Provider } from "../provider.js"
 
@@ -73,7 +75,8 @@ export function largerModel(current: string, windows: ReadonlyMap<string, number
   return best
 }
 
-const thousands = (tokens: number) => (tokens >= 10_000 ? `${Math.round(tokens / 1000)}K` : `${(tokens / 1000).toFixed(1)}K`)
+const thousands = (tokens: number) =>
+  tokens >= 10_000 ? `${Math.round(tokens / 1000)}K` : `${(tokens / 1000).toFixed(1)}K`
 
 /** The form's explanation. */
 export function describeFill(model: string, used: number, window: number): string {
@@ -122,7 +125,12 @@ export async function localWindows(ids: ReadonlyArray<string>, fetcher = fetchJS
 type ContextMessage = {
   readonly type: string
   readonly model?: { readonly id: string; readonly providerID: string }
-  readonly tokens?: { readonly input: number; readonly output: number; readonly reasoning?: number; readonly cache?: { readonly read: number; readonly write: number } }
+  readonly tokens?: {
+    readonly input: number
+    readonly output: number
+    readonly reasoning?: number
+    readonly cache?: { readonly read: number; readonly write: number }
+  }
 }
 
 /** The local model the conversation last ran on and how many tokens its last turn held, if it was local. */
@@ -171,24 +179,31 @@ export const Plugin = define({
       yield* ctx.provider.reload()
       yield* Effect.logInfo("Atlara local model windows", { windows: Object.fromEntries(found) })
     }).pipe(Effect.catchCause((cause) => Effect.logWarning("Atlara local model windows unavailable", { cause })))
-    yield* learnWindows.pipe(Effect.forkScoped({ startImmediately: true }))
+    if (!AtlaraEngineLink.enabled()) yield* learnWindows.pipe(Effect.forkScoped({ startImmediately: true }))
 
     const cloudConnected = Effect.gen(function* () {
       if (DeviceCredential.key()) return true
       return (yield* ctx.integration.connection.active(CLOUD_PROVIDER_ID)) !== undefined
     }).pipe(Effect.orElseSucceed(() => false))
 
-    const warn = Effect.fn("AtlaraContextGuard.warn")(function* (sessionID: Session.ID, model: string, used: number, window: number) {
+    const warn = Effect.fn("AtlaraContextGuard.warn")(function* (
+      sessionID: Session.ID,
+      model: string,
+      used: number,
+      window: number,
+    ) {
       const larger = largerModel(model, windows)
       const options = [
         { value: KEEP, label: KEEP, description: "Atlara compresses older messages automatically when needed" },
         { value: COMPRESS, label: COMPRESS, description: "Summarise the older part of this conversation now" },
         ...(larger
-          ? [{
-              value: SWITCH_PREFIX + larger,
-              label: SWITCH_PREFIX + larger,
-              description: `Installed here, holds about ${thousands(windows.get(larger) ?? 0)} tokens`,
-            }]
+          ? [
+              {
+                value: SWITCH_PREFIX + larger,
+                label: SWITCH_PREFIX + larger,
+                description: `Installed here, holds about ${thousands(windows.get(larger) ?? 0)} tokens`,
+              },
+            ]
           : []),
         ...((yield* cloudConnected)
           ? [{ value: CLOUD, label: CLOUD, description: "Continue on Atlara Cloud with your key (billed per use)" }]
@@ -230,6 +245,11 @@ export const Plugin = define({
         if (event.background.length > 0) return
         const turn = lastLocalTurn(yield* ctx.session.context({ sessionID: event.sessionID }))
         if (!turn) return
+        if (AtlaraEngineLink.enabled()) {
+          windows.clear()
+          for (const model of AtlaraEngineLink.shared().snapshot.models)
+            if (model.context) windows.set(model.name, model.context)
+        }
         const window = windows.get(turn.model)
         if (window === undefined) return
         const ratio = turn.used / window
@@ -245,10 +265,16 @@ export const Plugin = define({
           pending,
           event.sessionID,
           warn(event.sessionID, turn.model, turn.used, window).pipe(
-            Effect.catchCause((cause) => Effect.logWarning("context guard failed", { sessionID: event.sessionID, cause })),
+            Effect.catchCause((cause) =>
+              Effect.logWarning("context guard failed", { sessionID: event.sessionID, cause }),
+            ),
           ),
         )
-      }).pipe(Effect.catchCause((cause) => Effect.logWarning("context guard check failed", { sessionID: event.sessionID, cause }))),
+      }).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("context guard check failed", { sessionID: event.sessionID, cause }),
+        ),
+      ),
     )
   }),
 })

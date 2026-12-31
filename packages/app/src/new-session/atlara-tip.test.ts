@@ -27,6 +27,14 @@ describe("Atlara tip on the new-session screen", () => {
     expect(atlaraTip({ connected: [local, cloud], dismissedAt: 0, now })).toBeUndefined()
   })
 
+  test("models run by Atlara Code itself: offer the model, never the app", () => {
+    const engine = { phase: "ready" as const, downloads: [] }
+    const offer = { model: "qwen3.5:2b", sizeGB: 2.7 }
+    expect(atlaraTip({ connected: [], dismissedAt: 0, now, engine: { ...engine, offer } })).toBe("engine")
+    expect(atlaraTip({ connected: [], dismissedAt: 0, now, engine })).toBe("cloud")
+    expect(atlaraTip({ connected: [local, cloud], dismissedAt: 0, now, engine })).toBeUndefined()
+  })
+
   test("dismissed: hidden for a week", () => {
     expect(atlaraTip({ connected: [], dismissedAt: now - 1000, now })).toBeUndefined()
     expect(atlaraTip({ connected: [], dismissedAt: now - ATLARA_TIP_DISMISSAL_MS, now })).toBe("app")

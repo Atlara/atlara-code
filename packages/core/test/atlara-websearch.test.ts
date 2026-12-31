@@ -1,14 +1,11 @@
-import { beforeEach, describe, expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { Effect, Exit } from "effect"
 import {
-  APP_NOTE,
   DDG_HTML_URL,
   DDG_LITE_URL,
-  LOCAL_URL,
   ddgTarget,
   parseDDGHTML,
   parseDDGLite,
-  resetNote,
   search,
   toResults,
 } from "../src/plugin/websearch/atlara"
@@ -46,9 +43,7 @@ const value = <A>(exit: Exit.Exit<A, unknown>) => (Exit.isSuccess(exit) ? exit.v
 const message = (exit: Exit.Exit<unknown, unknown>) =>
   Exit.isFailure(exit) ? String((exit.cause as any).error?.message ?? exit.cause) : ""
 
-beforeEach(() => resetNote())
-
-describe("Atlara web search through the Atlara app", () => {
+describe("Atlara web search", () => {
   test("maps results and drops entries without an http(s) URL", () => {
     expect(
       toResults({
@@ -64,61 +59,24 @@ describe("Atlara web search through the Atlara app", () => {
     ])
   })
 
-  test("asks the app and does not search DuckDuckGo itself", async () => {
-    let body = ""
-    const { fetcher, calls } = fake({
-      [LOCAL_URL]: (init) => {
-        body = String(init.body)
-        return new Response(JSON.stringify({ results: [{ title: "Go", url: "https://go.dev" }] }))
-      },
-    })
-    expect(value(await run(fetcher))).toEqual([{ url: "https://go.dev", title: "Go", time: {} }])
-    expect(calls).toEqual([LOCAL_URL])
-    expect(JSON.parse(body)).toMatchObject({ query: "golang errors" })
+  test("searches DuckDuckGo from this computer", async () => {
+    const { fetcher, calls } = fake({ [DDG_HTML_URL]: () => new Response(HTML_PAGE) })
+    const found = value(await run(fetcher))!
+    expect(calls).toEqual([DDG_HTML_URL])
+    expect(found.map((r) => r.url)).toEqual(["https://go.dev/doc/", "https://pkg.go.dev/"])
+    expect(found[0].content).toBe("Learn & build with Go.")
   })
 
-  test("trims a query longer than the agent accepts", async () => {
+  test("trims a very long query", async () => {
     let sent = ""
     const { fetcher } = fake({
-      [LOCAL_URL]: (init) => {
-        sent = JSON.parse(String(init.body)).query
-        return new Response(JSON.stringify({ results: [] }))
+      [DDG_HTML_URL]: (init) => {
+        sent = new URLSearchParams(String(init.body)).get("q") ?? ""
+        return new Response(HTML_PAGE)
       },
     })
     await run(fetcher, "x".repeat(800))
     expect(sent.length).toBe(500)
-  })
-
-  test("passes the app's own search error through", async () => {
-    const { fetcher, calls } = fake({
-      [LOCAL_URL]: () =>
-        new Response(JSON.stringify({ error: { message: "web search unavailable: duckduckgo answered HTTP 429" } }), {
-          status: 502,
-        }),
-    })
-    expect(message(await run(fetcher))).toContain("HTTP 429")
-    expect(calls).toEqual([LOCAL_URL])
-  })
-})
-
-describe("Atlara web search without the app", () => {
-  test("searches DuckDuckGo itself when the app is not running, with the app note once", async () => {
-    const { fetcher, calls } = fake({ [DDG_HTML_URL]: () => new Response(HTML_PAGE) })
-    const first = value(await run(fetcher))!
-    expect(calls).toEqual([LOCAL_URL, DDG_HTML_URL])
-    expect(first.map((r) => r.url)).toEqual(["https://go.dev/doc/", "https://pkg.go.dev/"])
-    expect(first[0].content).toBe(`Learn & build with Go.\n\n${APP_NOTE}`)
-    const second = value(await run(fetcher))!
-    expect(second[0].content).toBe("Learn & build with Go.")
-  })
-
-  test("falls back the same way when the app is too old for the route", async () => {
-    const { fetcher, calls } = fake({
-      [LOCAL_URL]: () => new Response("404 page not found", { status: 404 }),
-      [DDG_HTML_URL]: () => new Response(HTML_PAGE),
-    })
-    expect(value(await run(fetcher))!.length).toBe(2)
-    expect(calls).toEqual([LOCAL_URL, DDG_HTML_URL])
   })
 
   test("uses the Lite page when the HTML page is rate-limited", async () => {
