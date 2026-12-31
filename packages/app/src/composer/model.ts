@@ -19,6 +19,7 @@ import { useServerSDK } from "@/runtime/server/client"
 import { readLocalImage } from "@/runtime/server/image"
 import { showToast } from "@/shell/notifications/toast"
 import { formatServerError } from "@/runtime/server/errors"
+import { AtlaraEngine } from "@opencode/schema/atlara-engine"
 import { Skill } from "@opencode/schema/skill"
 import { Session } from "@opencode/schema/session"
 import { abort } from "@opencode/util/abort"
@@ -36,6 +37,7 @@ import { composerSubmitView } from "./machine"
 import { isComposerPopoverOpen } from "./suggestions/machine"
 import { useAttachmentDestination } from "./attachments/destination"
 import { parseClientSlashCommand } from "./client-slash-command"
+import { engineWait } from "@/new-session/atlara-engine-text"
 
 export type ComposerModel = ComposerEditorModel & {
   readonly model: ComposerControls["model"]
@@ -318,11 +320,20 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     },
     queueFirst: (inboxID) => options?.queue?.first(inboxID),
     notify: {
+      // ATLARA: with a model on its way to this computer there is nothing to choose yet, so say that instead.
       missingSelection: () =>
-        showToast({
-          title: language.t("prompt.toast.modelAgentRequired.title"),
-          description: language.t("prompt.toast.modelAgentRequired.description"),
-        }),
+        void serverSDK.api
+          .rpc(AtlaraEngine.Definition)
+          .get({})
+          .then(engineWait, () => undefined)
+          .then((wait) =>
+            showToast(
+              wait ?? {
+                title: language.t("prompt.toast.modelAgentRequired.title"),
+                description: language.t("prompt.toast.modelAgentRequired.description"),
+              },
+            ),
+          ),
       unqueueable: () => showToast({ title: language.t("prompt.toast.unqueueable.title") }),
       failed: (kind, error) =>
         showToast({

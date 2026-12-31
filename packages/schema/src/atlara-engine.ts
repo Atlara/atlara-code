@@ -17,8 +17,9 @@ export const Download = Schema.Struct({
 export type Download = typeof Download.Type
 
 export const State = Schema.Struct({
-  /** `off`: local models come from the Atlara app here. `preparing`: the engine is being fetched or started. */
-  phase: Schema.Literals(["off", "preparing", "ready", "failed"]),
+  /** `off`: local models come from the Atlara app here. `preparing`: the engine is being fetched or started.
+   * `account`: the engine is not here yet, and downloading it needs a free Atlara account. */
+  phase: Schema.Literals(["off", "preparing", "account", "ready", "failed"]),
   error: Schema.optional(Schema.String),
   /** The coding model that answers now, and its context window in tokens. */
   model: Schema.optional(Schema.String),

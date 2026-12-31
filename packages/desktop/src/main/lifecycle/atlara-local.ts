@@ -65,8 +65,7 @@ const askRuntimes = Effect.gen(function* () {
     { concurrency: 2 },
   )
   const answered = served !== undefined
-  // Local models are only reachable through Atlara (the profile turns the plain Ollama provider off), so an
-  // Ollama running on its own has nothing usable here: listing its models hid the offer to get Atlara.
+  // An Ollama running on its own is a provider of its own; its models are not Atlara's to list or choose from.
   if (served === undefined) return { answered, installed: undefined }
   const byId = new Map<string, InstalledModel>()
   for (const model of ((tags as { models?: unknown } | undefined)?.models ?? []) as Array<{
@@ -187,6 +186,8 @@ export const applyAtlaraLocalEnvironment = Effect.gen(function* () {
     ...OFFLINE_SWITCHES,
     OPENCODE_CONFIG_CONTENT: JSON.stringify({
       provider: { atlara: { options: { baseURL }, models } },
+      // Atlara's own Ollama answers at the usual address, so its models would be listed twice.
+      ...(asked.answered ? { disabled_providers: ["ollama"] } : {}),
       ...(choice ? { model: `atlara/${choice.model}` } : {}),
     }),
   })

@@ -118,7 +118,7 @@ export OPENCODE_CONFIG="$here/opencode.local.json"
 # The model and address for this run, merged over the profile. Model names are plain
 # identifiers (letters, digits, ".", ":", "-", "_", "/"), so they need no JSON escaping.
 case "$model" in *[!A-Za-z0-9._:/-]*) fail "Unexpected characters in model name: $model" ;; esac
-export OPENCODE_CONFIG_CONTENT="{\"provider\":{\"atlara\":{\"options\":{\"baseURL\":\"$base_url\"},\"models\":{\"$model\":{\"name\":\"$model\",\"tool_call\":true}}}},\"model\":\"atlara/$model\"}"
+export OPENCODE_CONFIG_CONTENT="{\"provider\":{\"atlara\":{\"options\":{\"baseURL\":\"$base_url\"},\"models\":{\"$model\":{\"name\":\"$model\",\"tool_call\":true}}}},\"model\":\"atlara/$model\",\"disabled_providers\":[\"ollama\"]}"
 export OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1   # ~/.claude skills were 57% of the system prompt
 export OPENCODE_DISABLE_MODELS_FETCH=1         # no model list from models.opencode.ai
 export OPENCODE_DISABLE_AUTOUPDATE=1           # no update checks

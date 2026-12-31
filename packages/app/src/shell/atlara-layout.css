@@ -50,16 +50,11 @@
   background: transparent;
 }
 
-/* Content scrolls under these headers; blurring it keeps the page's gradient unbroken behind them. */
-[data-atlara-layout] [data-session-title] > :first-child {
-  background: transparent;
-  backdrop-filter: blur(20px);
-}
-
-/* Settings' cards are busier than messages, so its heading needs a little of the page's color as well. */
+/* Content scrolls under these headers. They repeat the page's gradient, placed as it is behind the whole window, so they
+   hide what passes under them and still show no edge. */
+[data-atlara-layout] [data-session-title] > :first-child,
 [data-atlara-layout] .settings-tab-header {
-  background: color-mix(in srgb, var(--v2-background-bg-deep) 65%, transparent);
-  backdrop-filter: blur(20px);
+  background: var(--atlara-page) fixed;
 }
 
 [data-atlara-layout] .session-header-fade,

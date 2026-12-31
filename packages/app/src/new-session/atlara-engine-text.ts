@@ -43,12 +43,36 @@ export function engineNote(engine: AtlaraEngine.State | undefined): EngineNote |
   }
   if (engine.phase === "failed")
     return { title: "Models on this computer aren't ready", text: engine.error ?? "Atlara Code keeps trying." }
-  if (engine.phase === "preparing")
+  // Asked for once an account is connected, so the engine is about to be fetched.
+  if (engine.phase === "preparing" || engine.phase === "account")
     return { title: "Checking what this computer can run…", text: "This takes a moment the first time." }
   return {
     title: "No coding model fits this computer",
     text: "It needs more free memory or disk space. Models in Atlara Cloud work on any computer.",
   }
+}
+
+/** Said when a message is sent before the model on this computer can answer; undefined when it is not on its way. */
+export function engineWait(engine: AtlaraEngine.State | undefined): { title: string; description: string } | undefined {
+  if (!engine || engine.model) return undefined
+  const download = running(engine)
+  if (download)
+    return {
+      title: `${modelName(download.model)} is still downloading: ${percent(download)}%`,
+      description: "Your message stays here. Send it when the download is done.",
+    }
+  if (engine.phase === "account")
+    return {
+      title: "No model is connected yet",
+      description:
+        "Sign up free for models on this computer and in the cloud, or connect your own provider in Settings > Providers. Your message stays here.",
+    }
+  if (engine.phase === "preparing")
+    return {
+      title: "Still checking what this computer can run",
+      description: "Your message stays here. Try again in a moment.",
+    }
+  return undefined
 }
 
 export type EngineTip = { readonly text: string; readonly download?: string }

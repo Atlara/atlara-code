@@ -23,6 +23,8 @@ export function watchEngine(sdk: () => SDK | undefined) {
   let look: () => void = () => {}
   const rpc = () => sdk()?.api.rpc(AtlaraEngine.Definition)
   const show = (next: AtlaraEngine.State) => {
+    // Signed up while the app was open: the model follows by itself, as it does after signing up in setup.
+    if (state()?.phase === "account" && next.phase !== "account") setWanted(true)
     setState(next.phase === "off" ? undefined : refused && !next.error ? { ...next, error: refused } : next)
     setKnown(true)
   }
@@ -41,7 +43,10 @@ export function watchEngine(sdk: () => SDK | undefined) {
           failures = 0
           show(next)
           if (next.phase === "off") return
-          const busy = next.phase === "preparing" || next.downloads.some((item) => item.state === "downloading")
+          const busy =
+            next.phase === "preparing" ||
+            (next.phase === "account" && wanted()) ||
+            next.downloads.some((item) => item.state === "downloading")
           timer = setTimeout(tick, busy ? BUSY_POLL_MS : POLL_MS)
         },
         () => {
@@ -84,6 +89,9 @@ export function watchEngine(sdk: () => SDK | undefined) {
     known,
     download,
     /** Downloads the model that suits this computer once it is known, unless there is one already. */
-    want: (value: boolean) => void setWanted(value),
+    want: (value: boolean) => {
+      setWanted(value)
+      look()
+    },
   }
 }

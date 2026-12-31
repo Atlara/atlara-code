@@ -32,6 +32,8 @@ describe("Atlara tip on the new-session screen", () => {
     const offer = { model: "qwen3.5:2b", sizeGB: 2.7 }
     expect(atlaraTip({ connected: [], dismissedAt: 0, now, engine: { ...engine, offer } })).toBe("engine")
     expect(atlaraTip({ connected: [], dismissedAt: 0, now, engine })).toBe("cloud")
+    const account = { phase: "account" as const, downloads: [] }
+    expect(atlaraTip({ connected: [], dismissedAt: 0, now, engine: account })).toBe("account")
     expect(atlaraTip({ connected: [local, cloud], dismissedAt: 0, now, engine })).toBeUndefined()
   })
 
