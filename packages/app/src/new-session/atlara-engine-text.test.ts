@@ -35,6 +35,9 @@ describe("a model on this computer, run by Atlara Code", () => {
     const engine = { ...ready, offer, downloads: [download("downloading")] }
     expect(engineWait(engine)?.title).toBe("Qwen3.5 2B is still downloading: 43%")
     expect(engineWait({ phase: "preparing", downloads: [] })?.title).toContain("Still checking")
+    const refused = { phase: "account" as const, downloads: [], error: "Sign in again." }
+    expect(engineNote(refused)?.text).toBe("Sign in again.")
+    expect(engineWait(refused)?.title).toBe("Sign in again.")
     expect(engineWait({ phase: "account", downloads: [] })?.description).toContain("Sign up free")
     expect(engineWait({ ...engine, model: "small:1b" })).toBeUndefined()
     expect(engineWait({ ...ready, offer })).toBeUndefined()

@@ -43,6 +43,7 @@ export function engineNote(engine: AtlaraEngine.State | undefined): EngineNote |
   }
   if (engine.phase === "failed")
     return { title: "Models on this computer aren't ready", text: engine.error ?? "Atlara Code keeps trying." }
+  if (engine.phase === "account" && engine.error) return { title: "Sign in again", text: engine.error }
   // Asked for once an account is connected, so the engine is about to be fetched.
   if (engine.phase === "preparing" || engine.phase === "account")
     return { title: "Checking what this computer can run…", text: "This takes a moment the first time." }
@@ -63,7 +64,7 @@ export function engineWait(engine: AtlaraEngine.State | undefined): { title: str
     }
   if (engine.phase === "account")
     return {
-      title: "No model is connected yet",
+      title: engine.error ?? "No model is connected yet",
       description:
         "Sign up free for models on this computer and in the cloud, or connect your own provider in Settings > Providers. Your message stays here.",
     }

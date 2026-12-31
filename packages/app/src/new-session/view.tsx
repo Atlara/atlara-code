@@ -199,7 +199,7 @@ function NewSessionTips(props: { selection: ComposerModel["model"]["selection"];
   const tipText = () => {
     const offer = atlara()
     if (offer === "engine") return engineTip(engine.state())?.text
-    if (offer === "account") return ATLARA_ACCOUNT_TIP
+    if (offer === "account") return engine.state()?.error ?? ATLARA_ACCOUNT_TIP
     return offer ? ATLARA_TIP_TEXT[offer] : language.t("home.providerTip")
   }
 
