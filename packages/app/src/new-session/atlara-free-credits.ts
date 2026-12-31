@@ -5,7 +5,7 @@
 import { createResource, onCleanup, type Accessor } from "solid-js"
 
 export const FREE_CREDITS_URL = "https://cloud.atlara.ai/agent/v1/app-connect/offer"
-export const FREE_CREDITS_TEXT = "Connect your account and get free starter credits. No card needed."
+export const FREE_CREDITS_TEXT = "Free starter credits. No card needed."
 
 export async function askFreeCredits(request: (url: string, init: RequestInit) => Promise<Response> = fetch) {
   try {

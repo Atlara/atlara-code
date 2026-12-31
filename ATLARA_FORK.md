@@ -313,6 +313,15 @@ The picker lists models on this computer first, with the one still downloading s
 (`cost_symbol`, passed on by the `atlara.credits` RPC), and ids are shown as readable names
 (`packages/util/src/atlara-model-name.ts`).
 
+### Downloads on a slow or broken connection
+
+`packages/core/src/atlara-engine-link.ts` fetches the engine without a limit in total: only a minute without a single
+byte ends a try, and the next one goes on from the bytes that are here (`<version>.partial`, checked against the
+fingerprint before it is used). The engine resumes a model download itself, but gives up after about 45 seconds without
+a connection and forgets it when it closes. So the model the developer asked for is kept in `atlara-engine-wanted.json`
+until it has arrived and is asked for again; a cancelled download or one that needs the developer (a full disk) is not.
+Once it is here the engine is asked to load it, which also fetches the program that runs models, so it works offline.
+
 ### Credits: running low, run out, own key refused
 
 On Auto, a workspace whose credits ran out keeps getting answers from Atlara's free tier (free models, slower and

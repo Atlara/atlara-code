@@ -39,6 +39,9 @@ test("Home's account line offers sign-up only once Atlara Cloud is listed withou
   // A sign-up line from before is not kept either: the account is unknown again.
   expect(accountLine([], { text: undefined })).toBeUndefined()
   expect(accountLine([cloud([account])], undefined)).toEqual({ text: "Ada" })
+  expect(accountLine([cloud([{ ...account, label: "Ada · Ada" }])], undefined)).toEqual({
+    text: "Ada · Personal workspace",
+  })
   // Really signed out.
   expect(accountLine([cloud([])], { text: "Ada" })).toEqual({ text: undefined })
 })

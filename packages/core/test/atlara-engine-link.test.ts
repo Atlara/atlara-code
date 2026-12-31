@@ -58,6 +58,44 @@ describe("fetching the engine", () => {
     expect(AtlaraEngineLink.install(input)).rejects.toBeInstanceOf(AtlaraEngineLink.NotSignedIn)
   })
 
+  test("carries on where a lost connection stopped, however often, and also after a restart", async () => {
+    const own = folder()
+    const ranges: (string | null)[] = []
+    let online = true
+    // Three bytes at a time, then the connection breaks.
+    const fetcher = (async (_url: string, init: RequestInit) => {
+      if (!online) throw new Error("offline")
+      const range = new Headers(init.headers).get("range")
+      ranges.push(range)
+      const from = Number(range?.match(/\d+/)?.[0] ?? 0)
+      let sent = false
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (sent && from + 3 < program.length) return controller.error(new Error("reset"))
+          if (sent) return controller.close()
+          sent = true
+          controller.enqueue(program.slice(from, from + 3))
+          if (ranges.length === 2) online = false
+        },
+      })
+      return new Response(body, { status: range ? 206 : 200 })
+    }) as unknown as typeof fetch
+    const input = { release, shared: folder(), folder: own, key: "k", fetcher }
+    await expect(AtlaraEngineLink.install(input)).rejects.toThrow("Check your connection")
+    online = true
+    expect(readFileSync(await AtlaraEngineLink.install(input), "utf8")).toBe("the engine")
+    expect(ranges).toEqual([null, "bytes=3-", "bytes=6-", "bytes=9-"])
+  })
+
+  test("a connection that goes silent ends the try instead of hanging", async () => {
+    const fetcher = (async (_url: string, init: RequestInit) =>
+      new Promise((_, reject) =>
+        init.signal!.addEventListener("abort", () => reject(new Error("aborted"))),
+      )) as unknown as typeof fetch
+    const input = { release, shared: folder(), folder: folder(), key: "k", fetcher, stalledMs: 20 }
+    await expect(AtlaraEngineLink.install(input)).rejects.toThrow("Check your connection")
+  })
+
   test("never keeps a download with another fingerprint", async () => {
     const own = folder()
     const input = {
@@ -159,4 +197,17 @@ describe("following a reply", () => {
     expect(await reply.text()).toBe(parts.join(""))
     expect(said).toEqual(["begun", "ended"])
   })
+})
+
+test("a model download goes on by itself after a lost connection or a restart, and never against the developer", () => {
+  const entry = (state: "downloading" | "done" | "failed" | "cancelled", code?: string) => [
+    { model: "A:latest", state, code },
+  ]
+  expect(AtlaraEngineLink.carryOn("a", [], [])).toBe("ask")
+  expect(AtlaraEngineLink.carryOn("a", entry("failed", "download_failed"), [])).toBe("ask")
+  expect(AtlaraEngineLink.carryOn("a", entry("downloading"), [])).toBe("wait")
+  expect(AtlaraEngineLink.carryOn("a", entry("done"), [])).toBe("arrived")
+  expect(AtlaraEngineLink.carryOn("a", [], [{ name: "a", tools: true, images: false }])).toBe("arrived")
+  expect(AtlaraEngineLink.carryOn("a", entry("failed", "disk_full"), [])).toBe("stop")
+  expect(AtlaraEngineLink.carryOn("a", entry("cancelled"), [])).toBe("stop")
 })

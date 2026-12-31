@@ -64,11 +64,10 @@ PC" for a while: click **More info**, check the publisher, then **Run anyway**.
 [`atlara-code-desktop-mac-arm64.dmg`](https://github.com/Atlara/atlara-code/releases/latest/download/atlara-code-desktop-mac-arm64.dmg),
 open it and drag Atlara Code to Applications. It is signed and notarised by Apple.
 
-**To code offline**, install the free Atlara app
-([Windows](https://cloud.atlara.ai/downloads/Atlara_latest_x64-setup.exe),
-[Mac, Apple silicon](https://cloud.atlara.ai/downloads/Atlara_latest_aarch64.pkg)) and download a model in
-it. Atlara Code asks you to start Atlara if it is not running, or carries on without it with
-other providers.
+**To code offline** on Windows, sign up free or sign in when Atlara Code opens: a coding model chosen for your
+computer downloads in the background. On a Mac, install the free
+[Atlara app](https://cloud.atlara.ai/downloads/Atlara_latest_aarch64.pkg) and download a model in it. You can also go on
+without an account and connect other providers.
 
 ## Build from source
 

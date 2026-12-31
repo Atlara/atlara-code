@@ -5,10 +5,7 @@ import { createHash } from "node:crypto"
 import { AtlaraCloudSignIn as SignIn } from "@opencode/core/plugin/atlara-cloud-sign-in"
 
 // Runs one attempt; `browser` plays the page the developer is sent to.
-async function attempt(
-  reply: () => Response,
-  browser: (callback: string, state: string) => Promise<unknown>,
-) {
+async function attempt(reply: () => Response, browser: (callback: string, state: string) => Promise<unknown>) {
   const bodies: Record<string, string>[] = []
   using server = Bun.serve({
     port: 0,
@@ -117,4 +114,11 @@ test("names the person next to the workspace, falling back to their email", asyn
     async (callback, state) => void (await fetch(`${callback}?code=c&state=${state}`)),
   )
   if (Exit.isSuccess(unnamed.exit)) expect(SignIn.label(unnamed.exit.value)).toBe("a@b.co · Saara")
+  for (const workspace of ["Ada Lee", "ada.lee's workspace"]) {
+    const own = await attempt(
+      () => Response.json({ api_key: "sk-ng-test-key", workspace, email: "ada.lee@b.co", name: "Ada Lee" }),
+      async (callback, state) => void (await fetch(`${callback}?code=c&state=${state}`)),
+    )
+    if (Exit.isSuccess(own.exit)) expect(SignIn.label(own.exit.value)).toBe("Ada Lee · Personal workspace")
+  }
 })
