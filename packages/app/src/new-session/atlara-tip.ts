@@ -20,7 +20,7 @@ export const ATLARA_TIP_DISMISSAL_MS = 7 * 24 * 60 * 60 * 1000
 
 export type AtlaraTip = "app" | "cloud"
 /** Needs an account before models on this computer can be downloaded; signing in happens in the app. */
-export const ATLARA_ACCOUNT_TIP = "Sign up free to code offline and with cloud models"
+export const ATLARA_ACCOUNT_TIP = "Sign up free or sign in to code offline and with cloud models"
 
 export const ATLARA_TIP_TEXT: Readonly<Record<AtlaraTip, string>> = {
   app: "Code offline with free local models: download the Atlara app",

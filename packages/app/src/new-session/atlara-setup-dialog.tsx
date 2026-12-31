@@ -168,7 +168,7 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
             <Match when={step() === 1}>
               <button type="button" aria-pressed={cloud()} classList={card(cloud())} onClick={() => setCloud(true)}>
                 <span class="atlara-setup-card-title">
-                  {connected() ? "Use your Atlara account" : "Sign up free: code offline and in the cloud"}{" "}
+                  {connected() ? "Use your Atlara account" : "Sign up free or sign in: code offline and in the cloud"}{" "}
                   <span class="atlara-setup-pill">Recommended</span>
                 </span>
                 <span>
@@ -322,7 +322,7 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                         disabled={busy()}
                         onClick={signIn}
                       >
-                        Sign up free
+                        Sign up or sign in
                       </Button>
                     }
                   >
@@ -336,8 +336,8 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <span role="status" class="text-v2-text-text-muted">
                     {waiting()
-                      ? "Waiting for you to press Allow in your browser…"
-                      : "Opens your browser: create a free account or sign in, press Allow and come back."}
+                      ? "Waiting for you to finish in your browser…"
+                      : "Opens your browser. Sign up or sign in there, then come back."}
                   </span>
                   <Show when={!pasting()}>
                     <Button variant="ghost" onClick={() => setPasting(true)}>

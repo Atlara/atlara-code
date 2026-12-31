@@ -66,7 +66,7 @@ export function engineWait(engine: AtlaraEngine.State | undefined): { title: str
     return {
       title: engine.error ?? "No model is connected yet",
       description:
-        "Sign up free for models on this computer and in the cloud, or connect your own provider in Settings > Providers. Your message stays here.",
+        "Sign up free or sign in for models on this computer and in the cloud, or connect your own provider in Settings > Providers. Your message stays here.",
     }
   if (engine.phase === "preparing")
     return {
