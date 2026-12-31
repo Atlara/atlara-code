@@ -61,9 +61,9 @@ describe("fetching the engine", () => {
   })
 
   test("is only used on Windows, with a published build or a program named for development", () => {
-    expect(usesEngine({}, "win32", undefined)).toBe(false)
+    expect(usesEngine({}, "win32", null)).toBe(false)
     expect(usesEngine({}, "win32", release)).toBe(true)
-    expect(usesEngine({ ATLARA_CODE_ENGINE_PROGRAM: "C:/engine.exe" }, "win32", undefined)).toBe(true)
+    expect(usesEngine({ ATLARA_CODE_ENGINE_PROGRAM: "C:/engine.exe" }, "win32", null)).toBe(true)
     expect(usesEngine({}, "darwin", release)).toBe(false)
   })
 })
@@ -94,6 +94,7 @@ describe("what the engine says", () => {
   test("a model that has not run yet is not trusted with the largest window it could have", () => {
     const entry = [{ name: "a", tools: true, context: 262144 }]
     expect(AtlaraEngineLink.toModels(entry, new Map())[0].context).toBe(16384)
+    expect(AtlaraEngineLink.toModels([{ name: "a", tools: true }], new Map())[0].context).toBe(16384)
     expect(AtlaraEngineLink.toModels([{ ...entry[0], context: 8192 }], new Map())[0].context).toBe(8192)
     expect(AtlaraEngineLink.toModels(entry, new Map([["a", 44032]]))[0].context).toBe(44032)
   })

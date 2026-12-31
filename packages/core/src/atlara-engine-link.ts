@@ -87,8 +87,7 @@ const SURE_WINDOW = 16_384
  */
 export function toModels(entries: ReadonlyArray<ModelEntry>, windows: ReadonlyMap<string, number>): EngineModel[] {
   const window = (entry: ModelEntry) =>
-    windows.get(entry.name ?? "") ??
-    (entry.context && entry.context > 0 ? Math.min(entry.context, SURE_WINDOW) : undefined)
+    windows.get(entry.name ?? "") ?? Math.min(entry.context || SURE_WINDOW, SURE_WINDOW)
   return entries.flatMap((entry) =>
     entry.name && entry.chat !== false && entry.tools
       ? [
@@ -96,7 +95,7 @@ export function toModels(entries: ReadonlyArray<ModelEntry>, windows: ReadonlyMa
             name: entry.name,
             tools: true,
             images: entry.images === true,
-            ...(window(entry) ? { context: window(entry) } : {}),
+            context: window(entry),
           },
         ]
       : [],
@@ -328,7 +327,16 @@ export class Link {
         retry = RETRY_MS
         await this.hold(connection)
       } catch (cause) {
-        this.set({ phase: "failed", error: cause instanceof Error ? cause.message : String(cause) })
+        // Nothing answers at the old address, so its models are not offered until the engine is back.
+        this.set({
+          phase: "failed",
+          error: cause instanceof Error ? cause.message : String(cause),
+          connection: undefined,
+          models: [],
+          model: undefined,
+          offer: undefined,
+          downloads: [],
+        })
       }
       await wait(retry)
       retry = Math.min(MAX_RETRY_MS, retry * 2)

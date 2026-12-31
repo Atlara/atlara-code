@@ -1,8 +1,8 @@
 // ATLARA: which build of the Atlara Engine this version of Atlara Code uses, and whether it uses one at all.
 //
 // The engine runs models on this computer for every Atlara app. It is a separate program: Atlara Code downloads it,
-// and runs only the exact file whose fingerprint is written here. While `RELEASE` is undefined there is no published
-// build to use, and local models come from the Atlara app, as they do on systems without an engine.
+// and runs only the exact file whose fingerprint is written here. Systems without an engine, and all of them if `RELEASE`
+// is undefined, use local models from the Atlara app.
 
 export type EngineRelease = {
   readonly version: string
@@ -11,7 +11,11 @@ export type EngineRelease = {
   readonly sha256: string
 }
 
-export const RELEASE: EngineRelease | undefined = undefined
+export const RELEASE: EngineRelease | undefined = {
+  version: "0.1.11",
+  url: "https://cloud.atlara.ai/downloads/engine/engine-0.1.11-windows-amd64.exe",
+  sha256: "5ea38d7fd58bdc8482d47e8c962d124883f4ec3b7522b1bb4a6eb5fae8772264",
+}
 
 /** Set for the background service when it should run models with the engine. */
 export const ENABLED_ENV = "ATLARA_CODE_USE_ENGINE"
@@ -22,8 +26,8 @@ export const DATA_ENV = "ATLARA_CODE_ENGINE_DATA"
 export function usesEngine(
   env: Readonly<Record<string, string | undefined>>,
   platform: string,
-  release: EngineRelease | undefined = RELEASE,
+  release: EngineRelease | null = RELEASE ?? null,
 ): boolean {
   if (platform !== "win32") return false
-  return Boolean(env[PROGRAM_ENV]) || release !== undefined
+  return Boolean(env[PROGRAM_ENV]) || release !== null
 }

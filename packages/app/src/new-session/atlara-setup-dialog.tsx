@@ -8,7 +8,7 @@ import { Button } from "@opencode/ui/button"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { Dialog, DialogTitleGroup } from "@opencode/ui/dialog"
 import { TextInput } from "@opencode/ui/text-input"
-import { createSignal, Match, onCleanup, Show, Switch } from "solid-js"
+import { createEffect, createSignal, Match, onCleanup, Show, Switch } from "solid-js"
 import { ATLARA_CLOUD_URL, atlaraInstallerUrl } from "./atlara-tip"
 import { FREE_CREDITS_TEXT } from "./atlara-free-credits"
 import type { AtlaraEngine } from "@opencode/schema/atlara-engine"
@@ -53,7 +53,16 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
   const [synced, setSynced] = createSignal<{ directory: string; service: string }>()
   const [waiting, setWaiting] = createSignal<AbortController>()
   const [pasting, setPasting] = createSignal(false)
+  // Set by Continue: the model may only be known a moment later, while this computer is still being checked.
+  const [wantsModel, setWantsModel] = createSignal(false)
   const needsCloud = () => cloud() && !connected()
+
+  createEffect(() => {
+    const engine = props.engine
+    if (!wantsModel() || cloud() || !engine || !(engine.offer || engine.model)) return
+    setWantsModel(false)
+    if (!engine.model && engine.offer && engineNote(engine)?.action) props.downloadModel?.(engine.offer.model)
+  })
 
   const stopWaiting = () => {
     waiting()?.abort()
@@ -94,10 +103,8 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
 
   const next = () => {
     stopWaiting()
-    // Choosing only this computer is asking for its model: the note below the choice names it and its size.
-    const offer = props.engine?.offer
-    if (!cloud() && !props.engine?.model && offer && engineNote(props.engine)?.action)
-      props.downloadModel?.(offer.model)
+    // Choosing only this computer is asking for its model: the note names it and its size.
+    setWantsModel(!cloud())
     if (!needsCloud()) return void setStep(2)
     run(async () => {
       const result = await props.connectCloud(key().trim())
@@ -383,6 +390,11 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                   </Button>
                 </div>
               </div>
+              <Show when={!cloud() && props.engine && !props.engine.model}>
+                <div class="atlara-setup-note">
+                  <EngineNote {...props} />
+                </div>
+              </Show>
               <Show when={synced()}>
                 {(folder) => (
                   <div role="alert" class="atlara-setup-note">
