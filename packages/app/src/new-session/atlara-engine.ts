@@ -14,7 +14,11 @@ const POLL_MS = 15_000
 const GIVEN_UP = 10
 
 /** `state` is undefined where local models come from the Atlara app; `known` is false until that is certain. */
-export function watchEngine(sdk: () => SDK | undefined) {
+export function watchEngine(
+  sdk: () => SDK | undefined,
+  /** False where another view already starts the download that follows signing up. */
+  follow = true,
+) {
   const [state, setState] = createSignal<AtlaraEngine.State>()
   const [known, setKnown] = createSignal(false)
   const [wanted, setWanted] = createSignal(false)
@@ -24,7 +28,7 @@ export function watchEngine(sdk: () => SDK | undefined) {
   const rpc = () => sdk()?.api.rpc(AtlaraEngine.Definition)
   const show = (next: AtlaraEngine.State) => {
     // Signed up while the app was open: the model follows by itself, as it does after signing up in setup.
-    if (state()?.phase === "account" && next.phase !== "account") setWanted(true)
+    if (follow && state()?.phase === "account" && next.phase !== "account") setWanted(true)
     setState(next.phase === "off" ? undefined : refused && !next.error ? { ...next, error: refused } : next)
     setKnown(true)
   }

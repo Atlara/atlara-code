@@ -77,6 +77,8 @@ export function SearchList<T>(props: {
   header?: (item: T) => JSX.Element
   /** Shown in place of the rows when there are none. */
   empty: JSX.Element
+  /** ATLARA: shown above the rows and scrolling with them, such as something on its way into the list. */
+  lead?: JSX.Element
   /** A note beneath the rows, such as a hint that more results are hidden. */
   footer?: JSX.Element
   /** Where the results start scrolled each time they mount, such as a position kept from an earlier visit. */
@@ -325,6 +327,7 @@ export function SearchList<T>(props: {
             }}
           >
             <div data-slot="search-list-fade" aria-hidden="true" />
+            {props.lead}
             <div
               ref={results}
               id={typeahead.listID}

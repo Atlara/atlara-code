@@ -93,3 +93,36 @@ export function engineTip(engine: AtlaraEngine.State | undefined): EngineTip | u
   if (engine.phase === "failed" && !engine.model && engine.error) return { text: engine.error }
   return undefined
 }
+
+export type EngineRow = {
+  readonly name: string
+  readonly status: string
+  /** What pressing the row's button does; absent when there is nothing to press. */
+  readonly action?: { readonly label: string; readonly download: string } | { readonly label: string }
+}
+
+/** The model picker's line for a model on this computer that can't be picked yet; undefined when there is none. */
+export function engineRow(engine: AtlaraEngine.State | undefined): EngineRow | undefined {
+  if (!engine) return undefined
+  const download = running(engine)
+  if (download) return { name: modelName(download.model), status: `Downloading ${percent(download)}%` }
+  if (engine.model) return undefined
+  if (engine.offer) {
+    const model = engine.offer.model
+    const reason = problem(engine, model)
+    return {
+      name: modelName(model),
+      status: reason ?? (engine.offer.sizeGB > 0 ? size(engine.offer.sizeGB).trim().slice(1, -1) : ""),
+      action: { label: reason ? "Try again" : "Download", download: model },
+    }
+  }
+  if (engine.phase === "account")
+    return {
+      name: "Models on this computer",
+      status: engine.error ?? "Need a free account",
+      action: { label: "Sign up or sign in" },
+    }
+  if (engine.phase === "preparing") return { name: "Checking what this computer can run…", status: "" }
+  if (engine.phase === "failed") return { name: "Models on this computer aren't ready", status: engine.error ?? "" }
+  return undefined
+}

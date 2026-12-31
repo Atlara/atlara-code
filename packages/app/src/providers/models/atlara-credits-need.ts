@@ -16,3 +16,14 @@ export function creditsNeed(item: Item, out: boolean): CreditsNeed | undefined {
   if (isAtlaraAuto(item)) return out ? "free" : "auto"
   return out ? "missing" : "uses"
 }
+
+/** A cost level as Atlara's catalogue writes it, "$" to "$$$$$"; undefined for anything else. */
+export const costLevel = (symbol: string | undefined) => (symbol && /^\${1,5}$/.test(symbol) ? symbol : undefined)
+
+const ATLARA_GROUPS = ["atlara", "atlara-cloud"]
+
+/** Models on this computer come first, then Atlara Cloud, then the other providers in their own order (0). */
+export function atlaraGroupOrder(a: string, b: string) {
+  const place = (id: string) => (ATLARA_GROUPS.includes(id) ? ATLARA_GROUPS.indexOf(id) : ATLARA_GROUPS.length)
+  return place(a) - place(b)
+}

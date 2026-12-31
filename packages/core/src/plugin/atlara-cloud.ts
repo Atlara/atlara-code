@@ -10,6 +10,7 @@ export * as AtlaraCloudPlugin from "./atlara-cloud.js"
 import { define } from "@opencode/plugin/effect/plugin"
 import { Integration } from "@opencode/schema/integration"
 import { DeviceCredential } from "@opencode/util/atlara-device-credential"
+import { readableModelNames } from "@opencode/util/atlara-model-name"
 import { Effect, Stream } from "effect"
 import { ModelsDev } from "../models-dev.js"
 import { AtlaraCloudSignIn } from "./atlara-cloud-sign-in.js"
@@ -30,6 +31,8 @@ export type CatalogueModel = {
   readonly price_out?: number
   readonly price_in_hosted?: number
   readonly price_out_hosted?: number
+  /** How much the model costs next to the others, "$" to "$$$$$"; absent when it has no price yet. */
+  readonly cost_symbol?: string
   /** Per serving provider: cached prompt tokens bill at input price x read_multiplier. */
   readonly cache_pricing?: Readonly<Record<string, { readonly read_multiplier?: number }>>
 }
@@ -54,7 +57,7 @@ const AUTO = {
   id: "auto",
   type: "chat",
   release_date: RELEASE_DATE,
-  name: "Atlara Auto (picks the model per request)",
+  name: "Atlara Auto",
   modalities: { input: ["text"], output: ["text"] },
   capabilities: { tools: { supported: true }, reasoning: { supported: false }, temperature: true },
   limit: { context: 200_000, output: 32_000 },
@@ -63,6 +66,7 @@ const AUTO = {
 
 /** The catalogue models a coding agent can use (chat with tools, not deprecated), in models.dev's raw shape. */
 export function catalogueModels(entries: ReadonlyArray<CatalogueModel>) {
+  const names = readableModelNames(entries.flatMap((entry) => entry.model_id?.trim() || []))
   return entries.flatMap((entry) => {
     const id = entry.model_id?.trim()
     const capabilities = entry.capabilities ?? []
@@ -76,7 +80,7 @@ export function catalogueModels(entries: ReadonlyArray<CatalogueModel>) {
         id,
         type: "chat",
         release_date: RELEASE_DATE,
-        name: id,
+        name: names.get(id) ?? id,
         modalities: {
           input: ["text", ...(capabilities.includes("vision") ? ["image/png", "image/jpeg", "image/webp"] : [])],
           output: ["text"],
@@ -116,10 +120,24 @@ export function rawProvider(models: ReadonlyArray<object>) {
   }
 }
 
+/** Each model's cost level, for the model picker. Atlara sets it; nothing is worked out here. */
+export function costLevels(entries: ReadonlyArray<CatalogueModel>): Record<string, string> {
+  return Object.fromEntries(
+    entries.flatMap(({ model_id: id, cost_symbol: symbol }) =>
+      id && typeof symbol === "string" && /^\${1,5}$/.test(symbol) ? [[id.trim(), symbol]] : [],
+    ),
+  )
+}
+
+/** The levels of the catalogue fetched last. Every open project shows the same catalogue. */
+let levels: Record<string, string> = {}
+export const currentCostLevels = () => levels
+
 const fetchCatalogue = Effect.tryPromise(async () => {
   const response = await fetch(CATALOGUE_URL, { signal: AbortSignal.timeout(8_000) })
   if (!response.ok) throw new Error(`Atlara catalogue answered ${response.status}`)
   const body = (await response.json()) as { data?: CatalogueModel[] }
+  levels = costLevels(body.data ?? [])
   return catalogueModels(body.data ?? [])
 })
 

@@ -46,3 +46,14 @@ test("prices cached prompt tokens from the catalogue's cache discount", async ()
   const qwen = snapshot.models.find((model) => String(model.id) === "Qwen3.5-9B")!
   expect(Number(qwen.cost[0].cache.read)).toBe(0)
 })
+
+test("cost levels are Atlara's own, and anything else is left out", () => {
+  expect(
+    Cloud.costLevels([
+      { model_id: "a", cost_symbol: "$$" },
+      { model_id: "b" },
+      { model_id: "c", cost_symbol: "$$$$$$" },
+      { model_id: "d", cost_symbol: "12" },
+    ]),
+  ).toEqual({ a: "$$" })
+})

@@ -179,6 +179,29 @@
     letter-spacing: -0.04px;
   }
 
+  /* ATLARA: lines up with the section headers and rows below it. */
+  [data-slot="atlara-engine-row"] {
+    padding: 0 6px;
+  }
+
+  [data-slot="atlara-engine-row-header"] {
+    padding: 16px 6px 2px 30px;
+    color: var(--v2-text-text-faint);
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  [data-slot="atlara-engine-row-body"] {
+    display: flex;
+    min-height: 32px;
+    align-items: center;
+    gap: 6px;
+    padding-inline: 8px;
+    font-size: 13px;
+    font-weight: 440;
+    letter-spacing: -0.04px;
+  }
+
   [data-slot="model-dialog-check"] {
     display: flex;
     width: 16px;

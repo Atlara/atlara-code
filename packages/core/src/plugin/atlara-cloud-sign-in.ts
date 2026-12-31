@@ -1,7 +1,7 @@
 export * as AtlaraCloudSignIn from "./atlara-cloud-sign-in.js"
 
 // ATLARA: "Connect in browser" for Atlara Cloud, so a developer does not have to create and paste an API key.
-// OAuth authorization code with PKCE and a loopback redirect: the developer presses Allow on cloud.atlara.ai,
+// OAuth authorization code with PKCE and a loopback redirect: the developer presses Continue on cloud.atlara.ai,
 // the browser comes back to a port opened only for this attempt with a one-time code, and that code plus the
 // verifier buy a new API key of Atlara Code's own (listed, limited and revocable on the account's API Keys
 // page). The addresses are fixed: no project or config can point the sign-in elsewhere. The code, verifier and
