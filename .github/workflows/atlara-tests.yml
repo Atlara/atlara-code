@@ -59,6 +59,9 @@ jobs:
       - name: Layout settings
         working-directory: packages/app
         run: bun test --conditions=solid --isolate --preload ../ui/test/solid-jsx.ts --preload ./happydom.ts src/settings/model.test.ts
+      - name: Models run by the Atlara Engine
+        working-directory: packages/app
+        run: bun test --conditions=browser --isolate --preload ../ui/test/solid-jsx.ts --preload ./happydom.ts ./test-browser/atlara-engine.test.ts
       - name: Plan sign-ins (the name OpenAI shows, and the provider order)
         run: (cd packages/core && bun run test test/plugin/provider-chatgpt.test.ts) && (cd packages/cli && bun test --timeout 30000 test/auth-login-choices.test.ts) && (cd packages/tui && bun run typecheck && bun test --timeout 30000 test/cli/cmd/tui/integration-options.test.ts)
       - name: Prompt cache estimate and chip

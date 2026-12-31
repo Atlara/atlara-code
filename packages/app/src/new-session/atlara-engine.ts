@@ -3,6 +3,7 @@
 import { AtlaraEngine } from "@opencode/schema/atlara-engine"
 import { createEffect, createSignal, onCleanup } from "solid-js"
 import type { useServerSDK } from "@/runtime/server/client"
+import { engineNote } from "./atlara-engine-text"
 
 type SDK = Pick<ReturnType<typeof useServerSDK>, "api">
 
@@ -16,10 +17,13 @@ const GIVEN_UP = 10
 export function watchEngine(sdk: () => SDK | undefined) {
   const [state, setState] = createSignal<AtlaraEngine.State>()
   const [known, setKnown] = createSignal(false)
+  const [wanted, setWanted] = createSignal(false)
+  // Why the last request to download was refused. The engine keeps no record of it, so later answers do not say.
+  let refused: string | undefined
   let look: () => void = () => {}
   const rpc = () => sdk()?.api.rpc(AtlaraEngine.Definition)
   const show = (next: AtlaraEngine.State) => {
-    setState(next.phase === "off" ? undefined : next)
+    setState(next.phase === "off" ? undefined : refused && !next.error ? { ...next, error: refused } : next)
     setKnown(true)
   }
 
@@ -58,15 +62,28 @@ export function watchEngine(sdk: () => SDK | undefined) {
     })
   })
 
+  const download = async (model: string) => {
+    refused = undefined
+    const next = await rpc()
+      ?.download({ model })
+      .catch(() => undefined)
+    refused = next?.error
+    if (next) show(next)
+    look()
+  }
+
+  createEffect(() => {
+    const engine = state()
+    if (!wanted() || !engine || !(engine.offer || engine.model)) return
+    setWanted(false)
+    if (!engine.model && engine.offer && engineNote(engine)?.action) void download(engine.offer.model)
+  })
+
   return {
     state,
     known,
-    download: async (model: string) => {
-      const next = await rpc()
-        ?.download({ model })
-        .catch(() => undefined)
-      if (next) show(next)
-      look()
-    },
+    download,
+    /** Downloads the model that suits this computer once it is known, unless there is one already. */
+    want: (value: boolean) => void setWanted(value),
   }
 }

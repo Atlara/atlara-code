@@ -65,6 +65,7 @@ export function DesktopAtlaraSetup(props: { api: ElectronAPI; revealed: boolean 
         <AtlaraSetupDialog
           engine={engine.state()}
           downloadModel={(model) => void engine.download(model)}
+          wantModel={engine.want}
           model={info.model ?? undefined}
           pickedByAtlara={info.pickedByAtlara}
           lowEnd={info.lowEnd}

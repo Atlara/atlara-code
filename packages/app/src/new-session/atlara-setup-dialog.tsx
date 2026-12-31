@@ -8,7 +8,7 @@ import { Button } from "@opencode/ui/button"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { Dialog, DialogTitleGroup } from "@opencode/ui/dialog"
 import { TextInput } from "@opencode/ui/text-input"
-import { createEffect, createSignal, Match, onCleanup, Show, Switch } from "solid-js"
+import { createSignal, Match, onCleanup, Show, Switch } from "solid-js"
 import { ATLARA_CLOUD_URL, atlaraInstallerUrl } from "./atlara-tip"
 import { FREE_CREDITS_TEXT } from "./atlara-free-credits"
 import type { AtlaraEngine } from "@opencode/schema/atlara-engine"
@@ -30,6 +30,8 @@ export type AtlaraSetupProps = {
   /** Set when Atlara Code runs local models itself; the Atlara app is then neither needed nor mentioned. */
   readonly engine?: AtlaraEngine.State
   readonly downloadModel?: (model: string) => void
+  /** Whether to download the model that suits this computer as soon as it is known, also after setup has closed. */
+  readonly wantModel?: (wanted: boolean) => void
   readonly appInstalled: boolean
   readonly appRunning: boolean
   readonly cloudConnected: boolean
@@ -53,16 +55,7 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
   const [synced, setSynced] = createSignal<{ directory: string; service: string }>()
   const [waiting, setWaiting] = createSignal<AbortController>()
   const [pasting, setPasting] = createSignal(false)
-  // Set by Continue: the model may only be known a moment later, while this computer is still being checked.
-  const [wantsModel, setWantsModel] = createSignal(false)
   const needsCloud = () => cloud() && !connected()
-
-  createEffect(() => {
-    const engine = props.engine
-    if (!wantsModel() || cloud() || !engine || !(engine.offer || engine.model)) return
-    setWantsModel(false)
-    if (!engine.model && engine.offer && engineNote(engine)?.action) props.downloadModel?.(engine.offer.model)
-  })
 
   const stopWaiting = () => {
     waiting()?.abort()
@@ -104,7 +97,7 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
   const next = () => {
     stopWaiting()
     // Choosing only this computer is asking for its model: the note names it and its size.
-    setWantsModel(!cloud())
+    props.wantModel?.(!cloud())
     if (!needsCloud()) return void setStep(2)
     run(async () => {
       const result = await props.connectCloud(key().trim())
@@ -166,7 +159,15 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
           />
           <Switch>
             <Match when={step() === 1}>
-              <button type="button" aria-pressed={cloud()} classList={card(cloud())} onClick={() => setCloud(true)}>
+              <button
+                type="button"
+                aria-pressed={cloud()}
+                classList={card(cloud())}
+                onClick={() => {
+                  props.wantModel?.(false)
+                  setCloud(true)
+                }}
+              >
                 <span class="atlara-setup-card-title">
                   This computer and Atlara Cloud <span class="atlara-setup-pill">Recommended</span>
                 </span>
