@@ -1,0 +1,49 @@
+import { describe, expect, test } from "bun:test"
+import { engineNote, engineTip } from "./atlara-engine-text"
+
+const ready = { phase: "ready" as const, downloads: [] }
+const offer = { model: "qwen3.5:2b-q4_K_M", sizeGB: 2.74 }
+const download = (state: "downloading" | "failed", error?: string) => ({
+  model: offer.model,
+  state,
+  done: 43,
+  total: 100,
+  ...(error ? { error } : {}),
+})
+
+describe("a model on this computer, run by Atlara Code", () => {
+  test("offers the model with its size", () => {
+    expect(engineNote({ ...ready, offer })).toMatchObject({
+      title: "For this computer: Qwen3.5 2B (2.7 GB)",
+      action: "Download",
+    })
+    expect(engineTip({ ...ready, offer })).toEqual({
+      text: "Code offline with a model on this computer: download Qwen3.5 2B (2.7 GB)",
+      download: offer.model,
+    })
+    expect(engineTip({ ...ready, offer, model: "small:1b" })?.text).toStartWith("A better coding model")
+  })
+
+  test("shows how far a download is, with nothing to press", () => {
+    const engine = { ...ready, offer, downloads: [download("downloading")] }
+    expect(engineNote(engine)).toMatchObject({ title: "Downloading Qwen3.5 2B: 43%" })
+    expect(engineNote(engine)?.action).toBeUndefined()
+    expect(engineTip(engine)).toEqual({ text: "Downloading Qwen3.5 2B for this computer: 43%" })
+  })
+
+  test("says why a download failed and offers it again", () => {
+    const engine = { ...ready, offer, downloads: [download("failed", "The disk is full. Free up some space.")] }
+    expect(engineNote(engine)).toMatchObject({ text: "The disk is full. Free up some space.", action: "Try again" })
+    expect(engineTip(engine)?.download).toBe(offer.model)
+    const named = { ...engine, downloads: [download("failed", `The download of ${offer.model} did not finish.`)] }
+    expect(engineTip(named)?.text).toBe("The download of Qwen3.5 2B did not finish.")
+  })
+
+  test("starting, failing and nothing that fits are told apart", () => {
+    expect(engineNote({ phase: "preparing", downloads: [] })?.title).toContain("Checking")
+    expect(engineNote({ phase: "failed", error: "No connection.", downloads: [] })?.text).toBe("No connection.")
+    expect(engineNote(ready)?.title).toBe("No coding model fits this computer")
+    expect(engineTip(ready)).toBeUndefined()
+    expect(engineTip(undefined)).toBeUndefined()
+  })
+})

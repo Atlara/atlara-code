@@ -6,6 +6,7 @@ export * as AtlaraModelGuardPlugin from "./atlara-model-guard.js"
 
 import { define } from "@opencode/plugin/effect/plugin"
 import { Effect } from "effect"
+import { AtlaraEngineLink } from "../atlara-engine-link.js"
 import { Provider } from "../provider.js"
 
 const providerID = Provider.ID.make("atlara")
@@ -39,6 +40,7 @@ const installedModels = Effect.tryPromise(async () => {
 export const Plugin = define({
   id: "atlara.model-guard",
   effect: Effect.fn(function* (ctx) {
+    if (AtlaraEngineLink.enabled()) return // the engine's own message already says what to do
     yield* ctx.session.hook(
       "http.response",
       Effect.fn(function* (event) {

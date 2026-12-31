@@ -11,6 +11,8 @@ import { TextInput } from "@opencode/ui/text-input"
 import { createSignal, Match, onCleanup, Show, Switch } from "solid-js"
 import { ATLARA_CLOUD_URL, atlaraInstallerUrl } from "./atlara-tip"
 import { FREE_CREDITS_TEXT } from "./atlara-free-credits"
+import type { AtlaraEngine } from "@opencode/schema/atlara-engine"
+import { engineNote } from "./atlara-engine-text"
 import { hasLittleRoom, modelName, syncedBy } from "./atlara-setup-rules"
 import "./atlara-setup.css"
 
@@ -25,6 +27,11 @@ export type AtlaraSetupProps = {
   readonly lowEnd?: boolean
   /** Connecting an account for the first time comes with free starter credits right now. */
   readonly freeCredits?: boolean
+  /** Set when Atlara Code runs local models itself; the Atlara app is then neither needed nor mentioned. */
+  readonly engine?: AtlaraEngine.State
+  readonly downloadModel?: (model: string) => void
+  /** Whether to download the model that suits this computer as soon as it is known, also after setup has closed. */
+  readonly wantModel?: (wanted: boolean) => void
   readonly appInstalled: boolean
   readonly appRunning: boolean
   readonly cloudConnected: boolean
@@ -89,6 +96,8 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
 
   const next = () => {
     stopWaiting()
+    // Choosing only this computer is asking for its model: the note names it and its size.
+    props.wantModel?.(!cloud())
     if (!needsCloud()) return void setStep(2)
     run(async () => {
       const result = await props.connectCloud(key().trim())
@@ -137,23 +146,33 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
             description={
               step() === 2
                 ? "Nothing is created until you choose."
-                : props.lowEnd && !props.model
+                : props.lowEnd && !props.model && !props.engine?.model
                   ? "This computer is modest, so models in Atlara Cloud will work much better here."
-                  : props.appRunning
-                  ? "Atlara is running on this computer."
-                  : props.appInstalled
-                    ? "The Atlara app is installed but not running."
-                    : "The Atlara app isn't running on this computer."
+                  : props.engine
+                    ? "Models on this computer work offline. Atlara Cloud adds larger ones."
+                    : props.appRunning
+                      ? "Atlara is running on this computer."
+                      : props.appInstalled
+                        ? "The Atlara app is installed but not running."
+                        : "The Atlara app isn't running on this computer."
             }
           />
           <Switch>
             <Match when={step() === 1}>
-              <button type="button" aria-pressed={cloud()} classList={card(cloud())} onClick={() => setCloud(true)}>
+              <button
+                type="button"
+                aria-pressed={cloud()}
+                classList={card(cloud())}
+                onClick={() => {
+                  props.wantModel?.(false)
+                  setCloud(true)
+                }}
+              >
                 <span class="atlara-setup-card-title">
                   This computer and Atlara Cloud <span class="atlara-setup-pill">Recommended</span>
                 </span>
                 <Show
-                  when={props.lowEnd && !props.model}
+                  when={props.lowEnd && !props.model && !props.engine?.model}
                   fallback={
                     <>
                       <span>Local models have no charge per request.</span>
@@ -184,7 +203,11 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                 }}
               >
                 <span class="atlara-setup-card-title">Only this computer</span>
-                <span>Works offline, with a model run by the free Atlara app.</span>
+                <span>
+                  {props.engine
+                    ? "Works offline, with a model on this computer."
+                    : "Works offline, with a model run by the free Atlara app."}
+                </span>
                 <span>
                   {connected()
                     ? "Atlara Cloud stays connected, and is used only if you pick a cloud model."
@@ -194,9 +217,9 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
 
               <div class="atlara-setup-note">
                 <Show
-                  when={props.model}
+                  when={props.engine ? props.engine.model : props.model}
                   fallback={
-                    <>
+                    <Show when={!props.engine} fallback={<EngineNote {...props} />}>
                       <span class="atlara-setup-note-title">
                         {props.appInstalled ? "No model on this computer yet" : "To code offline, get the Atlara app"}
                       </span>
@@ -207,7 +230,8 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                       </span>
                       <Show when={props.lowEnd}>
                         <span class="text-v2-text-text-muted">
-                          This computer has limited memory, so a local model will be slow. Use Atlara Cloud while online.
+                          This computer has limited memory, so a local model will be slow. Use Atlara Cloud while
+                          online.
                         </span>
                       </Show>
                       <Show when={!props.appInstalled}>
@@ -220,17 +244,17 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                           </Button>
                         </div>
                       </Show>
-                    </>
+                    </Show>
                   }
                 >
                   {(model) => (
                     <>
                       <span class="atlara-setup-note-title" title={model()}>
                         On this computer: {modelName(model())}
-                        {props.pickedByAtlara ? ", picked by Atlara" : ""}
+                        {props.engine || props.pickedByAtlara ? ", picked by Atlara" : ""}
                       </span>
                       <span class="text-v2-text-text-muted">
-                        {hasLittleRoom(props.window)
+                        {hasLittleRoom(props.engine ? props.engine.window : props.window)
                           ? "This model has little room for coding here. One with a larger window will work much better."
                           : "On a modest computer the first reply can take a few minutes."}
                       </span>
@@ -287,7 +311,13 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                 <Show
                   when={needsCloud()}
                   fallback={
-                    <Button class="atlara-setup-button" variant="contrast" size="large" disabled={busy()} onClick={next}>
+                    <Button
+                      class="atlara-setup-button"
+                      variant="contrast"
+                      size="large"
+                      disabled={busy()}
+                      onClick={next}
+                    >
                       Continue
                     </Button>
                   }
@@ -335,7 +365,13 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                 <span class="atlara-setup-card-title">Open a project folder</span>
                 <span>Pick the folder that holds your code.</span>
                 <div class="pt-2">
-                  <Button class="atlara-setup-button" variant="contrast" size="large" disabled={busy()} onClick={choose}>
+                  <Button
+                    class="atlara-setup-button"
+                    variant="contrast"
+                    size="large"
+                    disabled={busy()}
+                    onClick={choose}
+                  >
                     Choose folder
                   </Button>
                 </div>
@@ -355,11 +391,17 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                   </Button>
                 </div>
               </div>
+              <Show when={!cloud() && props.engine && !props.engine.model}>
+                <div class="atlara-setup-note">
+                  <EngineNote {...props} />
+                </div>
+              </Show>
               <Show when={synced()}>
                 {(folder) => (
                   <div role="alert" class="atlara-setup-note">
                     <span>
-                      {folder().directory} is synced by {folder().service}. Files the agent creates there are synced too.
+                      {folder().directory} is synced by {folder().service}. Files the agent creates there are synced
+                      too.
                     </span>
                     <div class="flex flex-wrap gap-2 pt-2">
                       <Button variant="neutral" disabled={busy()} onClick={() => run(() => open(folder().directory))}>
@@ -392,12 +434,46 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
                 >
                   Back
                 </Button>
-                <span class="text-v2-text-text-muted">A OneDrive or Dropbox folder is pointed out before it opens.</span>
+                <span class="text-v2-text-text-muted">
+                  A OneDrive or Dropbox folder is pointed out before it opens.
+                </span>
               </div>
             </Match>
           </Switch>
         </div>
       </div>
     </Dialog>
+  )
+}
+
+function EngineNote(props: AtlaraSetupProps) {
+  const note = () => engineNote(props.engine)
+  return (
+    <>
+      <span class="atlara-setup-note-title">{note()?.title}</span>
+      <span class="text-v2-text-text-muted" role="status">
+        {note()?.text}
+      </span>
+      <Show when={props.lowEnd && note()?.action}>
+        <span class="text-v2-text-text-muted">
+          This computer has limited memory, so a local model will be slow. Use Atlara Cloud while online.
+        </span>
+      </Show>
+      <Show when={note()?.action}>
+        {(action) => (
+          <div class="pt-2">
+            <Button
+              variant="neutral"
+              onClick={() => {
+                const offer = props.engine?.offer
+                if (offer) props.downloadModel?.(offer.model)
+              }}
+            >
+              {action()}
+            </Button>
+          </div>
+        )}
+      </Show>
+    </>
   )
 }

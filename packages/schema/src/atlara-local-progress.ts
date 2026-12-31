@@ -1,8 +1,8 @@
 export * as AtlaraLocalProgress from "./atlara-local-progress.js"
 
 // ATLARA: what the model on this computer is doing for a Session's request, while no reply text has arrived yet.
-// The core plugin (`packages/core/src/plugin/atlara-local-progress.ts`) reads it from the Atlara app's agent
-// (`GET /api/request-progress`); the composer's status line (`packages/app/src/composer/atlara-local-status.tsx`)
+// The core plugin (`packages/core/src/plugin/atlara-local-progress.ts`) reads it from the Atlara Engine, or
+// from the Atlara app's agent where there is no engine (`GET /api/request-progress`); the composer's status line (`packages/app/src/composer/atlara-local-status.tsx`)
 // shows it.
 
 import { Schema } from "effect"
@@ -20,6 +20,8 @@ export const State = Schema.Struct({
   read: Schema.optional(Schema.Number),
   total: Schema.optional(Schema.Number),
   cached: Schema.optional(Schema.Number),
+  /** While loading: bytes fetched so far of a part that is downloaded the first time a model runs. */
+  fetched: Schema.optional(Schema.Number),
   /** Measured reading speed of this request (tokens per second), once two reports have come in. */
   readPerSecond: Schema.optional(Schema.Number),
   /** When the request started and last moved (epoch ms). */

@@ -33,6 +33,7 @@ import { Model } from "@opencode/schema/model"
 import type { Session } from "@opencode/schema/session"
 import { openUrl } from "@opencode/util/open"
 import { Duration, Effect, FiberMap, Option, Stream } from "effect"
+import { AtlaraEngineLink } from "../atlara-engine-link.js"
 import { Form } from "../form.js"
 import { Provider } from "../provider.js"
 import { PROVIDER_ID } from "./atlara-cloud.js"
@@ -151,6 +152,8 @@ const CONTINUATION = [
 export function noticeForm(
   notice: Notice,
   offer?: PlanOffer,
+  /** Whether Atlara Code runs models on this computer itself; the Atlara app is not needed for them then. */
+  runsModels = false,
 ): { title: string; description: string; choices: ReadonlyArray<Choice> } {
   const plan = offer ? [planChoice(offer)] : []
   const addCredits = {
@@ -158,11 +161,15 @@ export function noticeForm(
     description: "Opens Billing on cloud.atlara.ai",
     url: BILLING_URL,
   }
-  const app = {
-    label: "Get the Atlara app",
-    description: "Run models on this computer: they use no credits",
-    url: APP_URL,
-  }
+  const app = runsModels
+    ? []
+    : [
+        {
+          label: "Get the Atlara app",
+          description: "Run models on this computer: they use no credits",
+          url: APP_URL,
+        },
+      ]
   const ownKey =
     "You can also connect your own provider (OpenAI, Anthropic, Gemini and more) in Settings > Providers; " +
     "those requests are billed by that provider."
@@ -184,7 +191,7 @@ export function noticeForm(
         // A budget or a computer's limit is the workspace's own setting: a plan does not lift it.
         ...(notice.reason === "credits-exhausted" ? plan : []),
         notice.reason === "credits-exhausted" ? addCredits : { ...addCredits, label: "Raise the limit or add credits" },
-        app,
+        ...app,
         { label: "Keep the free tier for now", description: "Not shown again in this session" },
       ],
     }
@@ -199,7 +206,7 @@ export function noticeForm(
       choices: [
         ...plan,
         addCredits,
-        app,
+        ...app,
         { label: "Not now", description: "Not shown again until Atlara Code restarts" },
       ],
     }
@@ -207,7 +214,12 @@ export function noticeForm(
     return {
       title: "You've used today's free allowance",
       description: ["Free models are available again at 00:00 UTC. To keep going now, use credits.", ownKey].join("\n"),
-      choices: [...plan, addCredits, app, { label: "Wait until then", description: "Not shown again in this session" }],
+      choices: [
+        ...plan,
+        addCredits,
+        ...app,
+        { label: "Wait until then", description: "Not shown again in this session" },
+      ],
     }
   if (notice.kind === "no-credits")
     return {
@@ -223,7 +235,7 @@ export function noticeForm(
         ...(notice.auto ? [] : [{ label: CONTINUE_ON_AUTO, description: "Answers your message now with free models" }]),
         ...plan,
         addCredits,
-        app,
+        ...app,
         { label: "Not now", description: "Keeps the model you chose" },
       ],
     }
@@ -307,7 +319,7 @@ export const Plugin = define({
     const show = (sessionID: Session.ID, notice: Notice, offer: PlanOffer | undefined) =>
       Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
-          const choice = yield* restore(ask(sessionID, notice, noticeForm(notice, offer)))
+          const choice = yield* restore(ask(sessionID, notice, noticeForm(notice, offer, AtlaraEngineLink.enabled())))
           if (choice?.label === CONTINUE_ON_AUTO)
             return yield* continueOnAuto(sessionID).pipe(
               Effect.tapCause((cause) => Effect.logWarning("could not continue on Auto", { sessionID, cause })),

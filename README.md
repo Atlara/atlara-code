@@ -18,8 +18,7 @@ agent, desktop app and terminal interface, and adds:
   computer, so long conversations are compressed before they overflow instead of silently losing their
   start. When a conversation passes 70% of the window you are told, and can keep going, compress now,
   switch to a larger installed model or, with a key, use Atlara Cloud.
-- **Web and browser.** The agent can fetch pages, search the web (built in, free and with no key; it
-  runs through the Atlara app when it is running) and,
+- **Web and browser.** The agent can fetch pages, search the web (built in, free and with no key) and,
   in the desktop app, drive a browser to check your app as it builds it. Small local models may use
   these tools less reliably than larger ones.
 - **Atlara Cloud when you need it.** Connect it in your browser (or paste an Atlara API key) in

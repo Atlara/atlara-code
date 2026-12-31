@@ -5,11 +5,15 @@
 //     OpenCode-hosted free models, no skills picked up from ~/.claude),
 //   - the model the Atlara app chose for coding on this machine (GET /api/model-roles on the local
 //     agent), passed with Atlara's address in OPENCODE_CONFIG_CONTENT.
+// On Windows the Atlara Engine takes the app's place once a build of it is published (atlara-engine-release.ts): the
+// background service starts the engine and gets the models and its address from it (core/src/plugin/atlara-engine.ts), so
+// nothing is asked or started here.
 // Set before the background service starts; the service keeps them until it restarts.
 
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
+import { DATA_ENV, ENABLED_ENV, PROGRAM_ENV, usesEngine } from "@opencode/util/atlara-engine-release"
 import { app } from "electron"
 import { Effect } from "effect"
 import { ensureAtlaraRunning, explainNoModel } from "./atlara-needed"
@@ -146,12 +150,29 @@ export const modelFacts = Effect.gen(function* () {
   return factsOf(asked, yield* chooseModel(asked.installed))
 })
 
+/** Whether models on this computer are run by the Atlara Engine instead of the Atlara app. */
+export const engineRunsModels = () => usesEngine(process.env, process.platform)
+
+const OFFLINE_SWITCHES = {
+  OPENCODE_DISABLE_CLAUDE_CODE_SKILLS: "1",
+  OPENCODE_DISABLE_MODELS_FETCH: "1",
+  OPENCODE_DISABLE_AUTOUPDATE: "1",
+  OPENCODE_DISABLE_FREE_MODELS: "1",
+}
+
 export const applyAtlaraLocalEnvironment = Effect.gen(function* () {
   const profile = localProfilePath()
   if (!profile) {
     yield* Effect.logWarning("Atlara local profile not found; starting with OpenCode defaults")
     return
   }
+  if (engineRunsModels()) {
+    delete process.env.OPENCODE_CONFIG_CONTENT
+    Object.assign(process.env, { OPENCODE_CONFIG: profile, ...OFFLINE_SWITCHES, [ENABLED_ENV]: "1" })
+    yield* Effect.logInfo("Atlara local environment", { profile, engine: true })
+    return
+  }
+  delete process.env[ENABLED_ENV]
   // Atlara first: the model choice below asks it which model to use.
   yield* ensureAtlaraRunning
   const asked = yield* askRuntimes
@@ -163,10 +184,7 @@ export const applyAtlaraLocalEnvironment = Effect.gen(function* () {
   const models = offeredModels(installed, choice?.model)
   Object.assign(process.env, {
     OPENCODE_CONFIG: profile,
-    OPENCODE_DISABLE_CLAUDE_CODE_SKILLS: "1",
-    OPENCODE_DISABLE_MODELS_FETCH: "1",
-    OPENCODE_DISABLE_AUTOUPDATE: "1",
-    OPENCODE_DISABLE_FREE_MODELS: "1",
+    ...OFFLINE_SWITCHES,
     OPENCODE_CONFIG_CONTENT: JSON.stringify({
       provider: { atlara: { options: { baseURL }, models } },
       ...(choice ? { model: `atlara/${choice.model}` } : {}),
@@ -196,6 +214,9 @@ const SETTINGS_KEYS = [
   "OPENCODE_DISABLE_MODELS_FETCH",
   "OPENCODE_DISABLE_AUTOUPDATE",
   "OPENCODE_DISABLE_FREE_MODELS",
+  ENABLED_ENV,
+  PROGRAM_ENV,
+  DATA_ENV,
 ] as const
 
 /**

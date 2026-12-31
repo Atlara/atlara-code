@@ -43,6 +43,7 @@ import { AtlaraKeepWarmPlugin } from "./atlara-keep-warm.js" // ATLARA
 import { AtlaraPlanLimitPlugin } from "./atlara-plan-limit.js" // ATLARA
 import { AtlaraLocalProgressPlugin } from "./atlara-local-progress.js" // ATLARA
 import { AtlaraLocalExplorePlugin } from "./atlara-local-explore.js" // ATLARA
+import { AtlaraEnginePlugin } from "./atlara-engine.js" // ATLARA
 import { ConfigLocationWatcherPlugin } from "../config/plugin/location-watcher.js"
 import { ConfigMcpPlugin } from "../config/plugin/mcp.js"
 import { ConfigProviderPlugin } from "../config/plugin/provider.js"
@@ -355,6 +356,7 @@ const post = [
   ConfigCompatibilityPlugin.Plugin,
   ConfigSkillPlugin.Plugin,
   ConfigProviderPlugin.Plugin,
+  AtlaraEnginePlugin.Plugin, // ATLARA: models on this computer from the engine; after the profile, which names the provider
   // Run the dynamic npm SDK loader after SDK, instance, and external plugins register their `sdk` hooks.
   DynamicProviderPlugin,
   ConfigWebSearchPlugin.Plugin,

@@ -8,6 +8,7 @@ export type LocalProgress = {
   readonly read?: number
   readonly total?: number
   readonly cached?: number
+  readonly fetched?: number
   readonly readPerSecond?: number
 }
 
@@ -37,6 +38,11 @@ export function localStatusLine(state: LocalProgress | undefined): StatusLine | 
   if (!state?.active || !state.phase || state.phase === "writing") return undefined
   if (state.phase === "waiting")
     return { text: "Waiting: the model on this computer is busy with another task. Yours starts when it finishes." }
+  if (state.phase === "loading" && state.fetched)
+    return {
+      text: `Getting this computer ready to run models: ${count(state.fetched / 1_000_000)} MB downloaded…`,
+      hint: "This happens once.",
+    }
   if (state.phase === "loading") return { text: `Loading ${modelName(state.model)} into memory…` }
   const total = state.total ?? 0
   if (total <= 0) return { text: "Reading your request…" }

@@ -1,0 +1,384 @@
+export * as AtlaraEngineLink from "./atlara-engine-link.js"
+
+// ATLARA: the connection to the Atlara Engine, the separate program that runs models on this computer for every Atlara
+// app. One per background service, however many projects are open.
+//
+// It fetches the engine when this computer does not have the build this version of Atlara Code names
+// (`@opencode/util/atlara-engine-release`), starts it, and holds one request open for as long as Atlara Code runs. The
+// engine ends itself a while after its last app has gone. When that request ends, another app has replaced the engine
+// with a newer one or it stopped, so it is started again. Everything here talks to 127.0.0.1 only.
+
+import { execFile } from "node:child_process"
+import { createHash } from "node:crypto"
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises"
+import path from "node:path"
+import type { AtlaraEngine } from "@opencode/schema/atlara-engine"
+import { DATA_ENV, ENABLED_ENV, PROGRAM_ENV, RELEASE, type EngineRelease } from "@opencode/util/atlara-engine-release"
+import { Path } from "@opencode/util/global"
+
+const APP = "atlara-code"
+/** What Atlara Code asks a model for: coding with tools, and reading screenshots. */
+export const PURPOSE = "coding+images"
+
+const REFRESH_MS = 30_000
+const DOWNLOAD_REFRESH_MS = 1_500
+/** The engine writes to the open request every 15 seconds; this long without one means it is gone. */
+const SILENT_MS = 60_000
+const RETRY_MS = 2_000
+const MAX_RETRY_MS = 60_000
+
+export type Connection = { readonly url: string; readonly key: string; readonly version: string }
+
+export type EngineModel = {
+  readonly name: string
+  readonly tools: boolean
+  readonly images: boolean
+  readonly context?: number
+}
+
+export type Snapshot = {
+  readonly phase: "preparing" | "ready" | "failed"
+  readonly error?: string
+  readonly connection?: Connection
+  /** The installed models that can chat and use tools. */
+  readonly models: ReadonlyArray<EngineModel>
+  /** The one that suits coding here best. */
+  readonly model?: string
+  readonly offer?: { readonly model: string; readonly sizeGB: number }
+  readonly downloads: ReadonlyArray<AtlaraEngine.Download>
+}
+
+type Choice = { model?: string; size_gb?: number }
+type Advice = { model?: string; download?: Choice }
+type ModelEntry = { name?: string; chat?: boolean; tools?: boolean; images?: boolean; context?: number }
+type DownloadEntry = {
+  model: string
+  state: AtlaraEngine.Download["state"]
+  done_bytes?: number
+  total_bytes?: number
+  error?: string
+  next?: string
+}
+export type Machine = {
+  loaded?: ReadonlyArray<{ name: string; context?: number; in_use?: number; waiting?: number }>
+  loading?: ReadonlyArray<{ name: string; fetched_bytes?: number }>
+  downloads?: ReadonlyArray<DownloadEntry>
+}
+
+export const enabled = () => process.env[ENABLED_ENV] === "1"
+
+/** The address and key that `engine start` printed. Only an address on this computer is accepted. */
+export function parseStart(output: string): Connection {
+  const answer = JSON.parse(output) as { url?: unknown; key?: unknown; version?: unknown }
+  if (typeof answer.url !== "string" || typeof answer.key !== "string") throw new Error("The engine did not start.")
+  const url = new URL(answer.url)
+  if (url.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname))
+    throw new Error("The engine gave an address that is not on this computer.")
+  return { url: url.origin, key: answer.key, version: String(answer.version ?? "") }
+}
+
+/** The window assumed for a model that has not run here yet. */
+const SURE_WINDOW = 16_384
+
+/**
+ * `windows` holds the window each model had when it last ran here. Before a model has run, only its largest possible
+ * window is known, which a computer short of memory may not reach. Believing it would let a conversation grow past what
+ * the model reads, so such a model counts as `SURE_WINDOW` at most.
+ */
+export function toModels(entries: ReadonlyArray<ModelEntry>, windows: ReadonlyMap<string, number>): EngineModel[] {
+  const window = (entry: ModelEntry) =>
+    windows.get(entry.name ?? "") ?? Math.min(entry.context || SURE_WINDOW, SURE_WINDOW)
+  return entries.flatMap((entry) =>
+    entry.name && entry.chat !== false && entry.tools
+      ? [
+          {
+            name: entry.name,
+            tools: true,
+            images: entry.images === true,
+            context: window(entry),
+          },
+        ]
+      : [],
+  )
+}
+
+export function toDownloads(entries: ReadonlyArray<DownloadEntry>): AtlaraEngine.Download[] {
+  return entries.map((entry) => ({
+    model: entry.model,
+    state: entry.state,
+    done: entry.done_bytes ?? 0,
+    total: entry.total_bytes ?? 0,
+    ...(entry.error ? { error: [entry.error, entry.next].filter(Boolean).join(" ") } : {}),
+  }))
+}
+
+/**
+ * The model to start with and the one to offer. A model that reads images is preferred; without one, any coding model
+ * here answers rather than none.
+ */
+export function choose(withImages: Advice, coding: Advice, models: ReadonlyArray<EngineModel>) {
+  const usable = (name: string | undefined) => (name && models.some((model) => model.name === name) ? name : undefined)
+  const wanted = withImages.download ?? (withImages.model ? undefined : coding.download)
+  const model = usable(withImages.model) ?? usable(coding.model)
+  return {
+    ...(model ? { model } : {}),
+    ...(wanted?.model && !usable(wanted.model) ? { offer: { model: wanted.model, sizeGB: wanted.size_gb ?? 0 } } : {}),
+  }
+}
+
+const sha256 = (data: Uint8Array) => createHash("sha256").update(data).digest("hex")
+
+/** The engine's program: the one other Atlara apps already put here, the one fetched before, or a new download. */
+export async function install(input: {
+  readonly release: EngineRelease
+  readonly shared: string
+  readonly folder: string
+  readonly fetcher?: typeof fetch
+}): Promise<string> {
+  const { release } = input
+  const genuine = (file: string) =>
+    readFile(file).then(
+      (data) => sha256(data) === release.sha256,
+      () => false,
+    )
+  const shared = path.join(input.shared, "bin", release.version, "engine.exe")
+  if (await genuine(shared)) return shared
+  const own = path.join(input.folder, release.version, "engine.exe")
+  if (await genuine(own)) return own
+  const response = await (input.fetcher ?? fetch)(release.url, { signal: AbortSignal.timeout(10 * 60_000) }).catch(
+    () => {
+      throw new Error("Couldn't download what runs models on this computer. Check your connection.")
+    },
+  )
+  if (!response.ok)
+    throw new Error(`Couldn't download what runs models on this computer (HTTP ${response.status}). Try again later.`)
+  const data = new Uint8Array(await response.arrayBuffer())
+  if (sha256(data) !== release.sha256)
+    throw new Error("The download that runs models on this computer arrived damaged, so it was not used.")
+  await mkdir(path.dirname(own), { recursive: true })
+  const partial = `${own}.${process.pid}.new`
+  await writeFile(partial, data)
+  await rename(partial, own)
+  // The engine keeps its own copy, so earlier downloads are not needed any more.
+  const old = (await readdir(input.folder)).filter((name) => name !== release.version)
+  await Promise.all(
+    old.map((name) => rm(path.join(input.folder, name), { recursive: true, force: true }).catch(() => {})),
+  )
+  return own
+}
+
+function launch(program: string, data: string | undefined): Promise<Connection> {
+  return new Promise((resolve, reject) => {
+    const args = ["start", "-app", APP, ...(data ? ["-data", data] : [])]
+    execFile(program, args, { timeout: 60_000, windowsHide: true }, (error, stdout, stderr) => {
+      if (error) return reject(new Error(stderr.trim() || "The part that runs models on this computer did not start."))
+      try {
+        resolve(parseStart(stdout))
+      } catch (cause) {
+        reject(cause)
+      }
+    })
+  })
+}
+
+const windowsFile = () => path.join(Path.data, "atlara-engine-windows.json")
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+export class Link {
+  snapshot: Snapshot = { phase: "preparing", models: [], downloads: [] }
+  private started = false
+  private readonly listeners = new Set<() => void>()
+  private wake: () => void = () => {}
+  /** The window each model last ran with on this computer. */
+  private readonly windows = new Map<string, number>()
+
+  /** Starts the engine and keeps it; asking again changes nothing. */
+  start() {
+    if (this.started) return
+    this.started = true
+    void this.run()
+  }
+
+  /** What the list of models depends on; a change means providers have to be built again. */
+  modelsKey() {
+    return JSON.stringify([this.snapshot.connection, this.snapshot.models, this.snapshot.model])
+  }
+
+  /** Resolves once the models differ from `key`. */
+  changed(key: string, signal: AbortSignal): Promise<void> {
+    return new Promise((resolve) => {
+      const check = () => {
+        if (!signal.aborted && this.modelsKey() === key) return
+        this.listeners.delete(check)
+        signal.removeEventListener("abort", check)
+        resolve()
+      }
+      this.listeners.add(check)
+      signal.addEventListener("abort", check)
+      check()
+    })
+  }
+
+  state(): AtlaraEngine.State {
+    const now = this.snapshot
+    const window = now.models.find((model) => model.name === now.model)?.context
+    return {
+      phase: now.phase,
+      ...(now.error ? { error: now.error } : {}),
+      ...(now.model ? { model: now.model } : {}),
+      ...(window ? { window } : {}),
+      ...(now.offer ? { offer: now.offer } : {}),
+      downloads: now.downloads,
+    }
+  }
+
+  async download(model: string) {
+    await this.request("/v1/engine/models/download", { method: "POST", body: JSON.stringify({ model }) })
+    await this.refresh()
+    this.wake()
+  }
+
+  async cancel(model: string) {
+    await this.request("/v1/engine/models/download", { method: "DELETE", body: JSON.stringify({ model }) })
+    await this.refresh()
+  }
+
+  async machine() {
+    const machine = await this.request<Machine>("/v1/engine/machine")
+    const learned = (machine.loaded ?? []).filter(
+      (item) => item.context && this.windows.get(item.name) !== item.context,
+    )
+    if (learned.length === 0) return machine
+    for (const item of learned) this.windows.set(item.name, item.context!)
+    await writeFile(windowsFile(), JSON.stringify(Object.fromEntries(this.windows))).catch(() => {})
+    this.set({
+      models: this.snapshot.models.map((model) => ({
+        ...model,
+        context: this.windows.get(model.name) ?? model.context,
+      })),
+    })
+    return machine
+  }
+
+  private set(next: Partial<Snapshot>) {
+    this.snapshot = { ...this.snapshot, ...next }
+    for (const listener of [...this.listeners]) listener()
+  }
+
+  private async request<T>(route: string, init: RequestInit = {}): Promise<T> {
+    const connection = this.snapshot.connection
+    if (!connection) throw new Error("Models on this computer are not ready yet. Try again in a moment.")
+    const response = await fetch(connection.url + route, {
+      ...init,
+      headers: { authorization: `Bearer ${connection.key}`, "content-type": "application/json" },
+      signal: AbortSignal.timeout(30_000),
+    })
+    const body = (await response.json().catch(() => undefined)) as T & { error?: { message?: string } }
+    if (!response.ok) throw new Error(body?.error?.message || `The engine answered HTTP ${response.status}.`)
+    return body
+  }
+
+  private async refresh() {
+    const advise = (words: string) =>
+      this.request<Advice>(`/v1/engine/recommend?for=${encodeURIComponent(words)}`).catch(() => undefined)
+    const [list, machine, withImages, coding] = await Promise.all([
+      this.request<{ models?: ModelEntry[] }>("/v1/engine/models"),
+      this.machine(),
+      advise(PURPOSE),
+      advise("coding"),
+    ])
+    const models = toModels(list.models ?? [], this.windows)
+    this.set({
+      models,
+      // Without an answer, what was chosen before stays.
+      ...(withImages && coding ? { model: undefined, offer: undefined, ...choose(withImages, coding, models) } : {}),
+      downloads: toDownloads(machine.downloads ?? []),
+    })
+  }
+
+  private async refreshDownloads() {
+    const downloads = toDownloads((await this.machine()).downloads ?? [])
+    const running = downloads.filter((item) => item.state === "downloading").length
+    // One that ended may have brought a new model.
+    if (running < this.snapshot.downloads.filter((item) => item.state === "downloading").length) return this.refresh()
+    this.set({ downloads })
+  }
+
+  private async run() {
+    const known = await readFile(windowsFile(), "utf8")
+      .then(
+        (text) => JSON.parse(text) as Record<string, number>,
+        () => ({}),
+      )
+      .catch(() => ({}))
+    for (const [name, window] of Object.entries(known)) if (window > 0) this.windows.set(name, window)
+    let retry = RETRY_MS
+    while (true) {
+      try {
+        const data = process.env[DATA_ENV] || undefined
+        const program = process.env[PROGRAM_ENV] || (RELEASE && (await install(this.places(RELEASE, data))))
+        if (!program) throw new Error("This version of Atlara Code has no engine to run models with.")
+        const connection = await launch(program, data)
+        this.set({ connection })
+        await this.request(`/v1/engine/apps/${APP}`, { method: "PUT", body: JSON.stringify({ purpose: PURPOSE }) })
+        await this.refresh()
+        this.set({ phase: "ready", error: undefined })
+        retry = RETRY_MS
+        await this.hold(connection)
+      } catch (cause) {
+        // Nothing answers at the old address, so its models are not offered until the engine is back.
+        this.set({
+          phase: "failed",
+          error: cause instanceof Error ? cause.message : String(cause),
+          connection: undefined,
+          models: [],
+          model: undefined,
+          offer: undefined,
+          downloads: [],
+        })
+      }
+      await wait(retry)
+      retry = Math.min(MAX_RETRY_MS, retry * 2)
+    }
+  }
+
+  private places(release: EngineRelease, data: string | undefined) {
+    const shared = data ?? path.join(process.env.APPDATA ?? "", "AtlaraEngine")
+    return { release, shared, folder: path.join(Path.data, "engine") }
+  }
+
+  /** Holds the request that keeps the engine running, and keeps what is known about it current, until it ends. */
+  private async hold(connection: Connection) {
+    const gone = new AbortController()
+    let heard = Date.now()
+    const listening = (async () => {
+      const response = await fetch(`${connection.url}/v1/engine/connect`, {
+        headers: { authorization: `Bearer ${connection.key}` },
+        signal: gone.signal,
+      })
+      if (!response.ok || !response.body) return
+      const reader = response.body.getReader()
+      while (!(await reader.read()).done) heard = Date.now()
+    })()
+      .catch(() => {})
+      .finally(() => gone.abort())
+    while (!gone.signal.aborted) {
+      const downloading = this.snapshot.downloads.some((item) => item.state === "downloading")
+      const pause = downloading ? DOWNLOAD_REFRESH_MS : REFRESH_MS
+      await Promise.race([wait(pause), listening, new Promise<void>((resolve) => (this.wake = resolve))])
+      if (gone.signal.aborted) break
+      if (Date.now() - heard > SILENT_MS) gone.abort()
+      await (downloading ? this.refreshDownloads() : this.refresh()).catch(() => {}) // it may be busy; the next one tells
+    }
+  }
+}
+
+const current: { link?: Link } = {}
+
+/** The background service's one connection, started on first use. */
+export function shared(): Link {
+  const link = (current.link ??= new Link())
+  link.start()
+  return link
+}
