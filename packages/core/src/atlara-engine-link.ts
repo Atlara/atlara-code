@@ -247,13 +247,15 @@ function launch(program: string, data: string | undefined): Promise<Connection> 
   })
 }
 
+/** "Model" and "model:latest" are one model. */
+const plain = (name: string) => name.toLowerCase().replace(/:latest$/, "")
+
 /** What to do about the model the developer asked for, given what the engine says about its download. */
 export function carryOn(
   wanted: string,
   downloads: ReadonlyArray<DownloadEntry>,
   models: ReadonlyArray<EngineModel>,
 ): "ask" | "wait" | "arrived" | "stop" {
-  const plain = (name: string) => name.toLowerCase().replace(/:latest$/, "")
   const entry = downloads.find((item) => plain(item.model) === plain(wanted))
   if (entry?.state === "downloading") return "wait"
   if (entry?.state === "done" || models.some((model) => plain(model.name) === plain(wanted))) return "arrived"
@@ -280,6 +282,7 @@ export class Link {
   private accountChanged: () => void = () => {}
   /** The model being downloaded for the developer, kept across restarts until it is here. */
   private wanted: string | undefined
+  private gettingReady = false
 
   /** Tells which account may download the engine. */
   useAccount(key: string | undefined) {
@@ -336,7 +339,7 @@ export class Link {
   }
 
   async cancel(model: string) {
-    await this.want(undefined)
+    if (this.wanted && plain(this.wanted) === plain(model)) await this.want(undefined)
     await this.request("/v1/engine/models/download", { method: "DELETE", body: JSON.stringify({ model }) })
     await this.refresh()
   }
@@ -355,24 +358,41 @@ export class Link {
     if (!wanted) return
     const next = carryOn(wanted, downloads, this.snapshot.models)
     if (next === "wait") return
-    if (next === "ask")
-      return void (await this.request("/v1/engine/models/download", {
+    if (next === "ask") {
+      const started = await this.request<DownloadEntry>("/v1/engine/models/download", {
         method: "POST",
         body: JSON.stringify({ model: wanted }),
-      }))
+      })
+      // Shown at once, and followed as closely as one the developer has just started.
+      return this.set({
+        downloads: toDownloads([...downloads.filter((item) => item.model !== started.model), started]),
+      })
+    }
+    if (next === "arrived") return this.makeReady(wanted)
     await this.want(undefined)
-    // The engine fetches the program that runs a model when it first loads one. Done now, the model works offline
-    // from here on. It can take as long as a slow connection needs, so nothing waits for it.
+  }
+
+  /**
+   * Has the engine load a model that has just arrived. That also fetches the program that runs it, so from then on it
+   * works offline. Nothing waits for this: it takes as long as a slow connection needs.
+   */
+  private makeReady(model: string) {
     const connection = this.snapshot.connection
-    if (next === "arrived" && connection)
-      void fetch(`${connection.url}/v1/engine/load`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${connection.key}`, "content-type": "application/json" },
-        body: JSON.stringify({ model: wanted }),
-      }).then(
-        (response) => response.body?.cancel(),
-        () => {}, // the first message tries again and says what is wrong
-      )
+    if (!connection || this.gettingReady) return
+    this.gettingReady = true
+    void fetch(`${connection.url}/v1/engine/load`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${connection.key}`, "content-type": "application/json" },
+      body: JSON.stringify({ model }),
+    })
+      .then(async (response) => {
+        const body = (await response.json().catch(() => undefined)) as { error?: { code?: string } } | undefined
+        // Without a connection it is tried again. Any other reason is told when the model is asked something.
+        if (!response.ok && body?.error?.code === CONNECTION_LOST) return
+        if (this.wanted === model) await this.want(undefined)
+      })
+      .catch(() => {}) // the engine went away; tried again when it is back
+      .finally(() => (this.gettingReady = false))
   }
 
   async machine() {
