@@ -12,10 +12,12 @@ export type EngineRelease = {
   readonly sha256: string
 }
 
+// Only ever a signed build, the same file Atlara Share uses: whichever app starts first runs the engine for both, and
+// Share takes no work from the network with an engine whose publisher it cannot check.
 export const RELEASE: EngineRelease | undefined = {
-  version: "0.1.11",
-  url: "https://api.atlara.ai/v1/engine/builds/engine-0.1.11-windows-amd64",
-  sha256: "5ea38d7fd58bdc8482d47e8c962d124883f4ec3b7522b1bb4a6eb5fae8772264",
+  version: "0.1.12",
+  url: "https://api.atlara.ai/v1/engine/builds/engine-0.1.12-windows-amd64",
+  sha256: "fbadd7cde9e80f879217ee766879ea4a6f2f968e477ab11da828bf4b43056ace",
 }
 
 /** Set for the background service when it should run models with the engine. */
