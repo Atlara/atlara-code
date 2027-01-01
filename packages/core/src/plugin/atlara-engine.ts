@@ -10,6 +10,7 @@ import { AtlaraEngine } from "@opencode/schema/atlara-engine"
 import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { readableModelNames } from "@opencode/util/atlara-model-name"
 import { Effect, Stream } from "effect"
+import { AtlaraCodingLevels } from "../atlara-coding-levels.js"
 import { AtlaraEngineLink } from "../atlara-engine-link.js"
 import { Model } from "../model.js"
 import { Provider } from "../provider.js"
@@ -23,7 +24,17 @@ export const Plugin = define({
   id: "atlara.engine",
   effect: Effect.fn(function* (ctx) {
     const link = AtlaraEngineLink.enabled() ? AtlaraEngineLink.shared() : undefined
-    const state = () => link?.state() ?? OFF
+    const state = (): AtlaraEngine.State => {
+      const now = link?.state() ?? OFF
+      if (!now.choices) return now
+      return {
+        ...now,
+        choices: now.choices.map((item) => {
+          const coding = AtlaraCodingLevels.of(item.model)
+          return coding === undefined ? item : { ...item, coding }
+        }),
+      }
+    }
     const act = (work: (link: AtlaraEngineLink.Link) => Promise<void>) =>
       Effect.gen(function* () {
         if (!link) return OFF
@@ -40,6 +51,7 @@ export const Plugin = define({
       .register(AtlaraEngine.Definition, {
         get: () => Effect.sync(state),
         download: (input) => act((link) => link.download(input.model)),
+        choose: (input) => act((link) => link.choose(input.model)),
         cancel: (input) => act((link) => link.cancel(input.model)),
       })
       .pipe(Effect.orDie)
@@ -49,7 +61,7 @@ export const Plugin = define({
     const account = activeKey(ctx).pipe(
       Effect.map((active) => active?.key),
       Effect.catchCause(() => Effect.succeed(undefined)),
-      Effect.map((key) => link.useAccount(key ?? DeviceCredential.key())),
+      Effect.map((key) => link.useAccount(key ?? DeviceCredential.key(), key !== undefined)),
     )
     yield* ctx.event.subscribe({ types: ["integration.updated", "credential.updated", "credential.switched"] }).pipe(
       Stream.runForEach(() => account),
@@ -58,7 +70,11 @@ export const Plugin = define({
     yield* account
 
     yield* ctx.provider.transform((providers) => {
-      const { connection, models } = link.snapshot
+      const { connection } = link.snapshot
+      // One that codes too badly is only shown while it is the one that answers, for want of a better.
+      const models = link.snapshot.models.filter(
+        (item) => item.name === link.snapshot.model || AtlaraCodingLevels.enoughHere(item.name),
+      )
       for (const id of [...(providers.get(PROVIDER_ID)?.models.keys() ?? [])]) providers.models.remove(PROVIDER_ID, id)
       if (!connection || models.length === 0) return
       providers.update(PROVIDER_ID, (provider) => {

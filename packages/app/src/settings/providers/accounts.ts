@@ -29,3 +29,10 @@ export function accountLine(
   const [person, workspace] = text?.split(" · ") ?? []
   return { text: person && person === workspace ? `${person} · Personal workspace` : text }
 }
+
+/**
+ * ATLARA: one sign-in covers Atlara's models on this computer and in the cloud, so the list shows one Atlara. Without an
+ * account the models on this computer (from the Atlara app) keep their own row.
+ */
+export const oneAtlara = <T extends { readonly id: string }>(items: readonly T[]) =>
+  items.some((item) => item.id === "atlara-cloud") ? items.filter((item) => item.id !== "atlara") : [...items]

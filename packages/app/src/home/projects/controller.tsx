@@ -12,7 +12,6 @@ import { Schema } from "effect"
 import { Persistence } from "@/runtime/persistence/schema"
 import type { HomeController } from "../model"
 import { createProjectActions } from "./actions"
-import { ATLARA_CLOUD_URL } from "@/new-session/atlara-tip"
 
 export const HomeServersSchema = Schema.Struct({
   collapsed: Persistence.record(Persistence.fallback(Schema.Boolean, () => false)),
@@ -107,7 +106,6 @@ export function createHomeProjectsController(home: HomeController) {
     utility: {
       settings: openSettings,
       accountServer,
-      signUp: () => platform.openExternal(ATLARA_CLOUD_URL),
       help: () => platform.openExternal("https://github.com/Atlara/atlara-code/issues"),
     },
   }

@@ -24,6 +24,7 @@ import {
   type EngineRelease,
 } from "@opencode/util/atlara-engine-release"
 import { Path } from "@opencode/util/global"
+import { AtlaraCodingLevels } from "./atlara-coding-levels.js"
 
 const APP = "atlara-code"
 /** What Atlara Code asks a model for: coding with tools, and reading screenshots. */
@@ -58,11 +59,12 @@ export type Snapshot = {
   /** The one that suits coding here best. */
   readonly model?: string
   readonly offer?: { readonly model: string; readonly sizeGB: number }
+  readonly choices?: ReadonlyArray<AtlaraEngine.Choice>
   readonly downloads: ReadonlyArray<AtlaraEngine.Download>
 }
 
 type Choice = { model?: string; size_gb?: number }
-type Advice = { model?: string; download?: Choice }
+type Advice = { model?: string; download?: Choice; better?: Choice; faster?: Choice }
 type ModelEntry = { name?: string; chat?: boolean; tools?: boolean; images?: boolean; context?: number }
 type DownloadEntry = {
   model: string
@@ -131,17 +133,81 @@ export function toDownloads(entries: ReadonlyArray<DownloadEntry>): AtlaraEngine
 }
 
 /**
+ * The engine's advice without the models that code too badly to be shown. The next one it names takes the place of a
+ * recommended one, and of an installed one the best other model that is here.
+ */
+export function goodEnough(
+  advice: Advice,
+  models: ReadonlyArray<EngineModel>,
+  levels: { readonly enoughHere: (model: string) => boolean; readonly of: (model: string) => number | undefined },
+): Advice {
+  const good = (item: Choice | undefined) => (item?.model && levels.enoughHere(item.model) ? item : undefined)
+  const other = () =>
+    models
+      .filter((item) => levels.enoughHere(item.name))
+      .toSorted((a, b) => Number(b.images) - Number(a.images) || (levels.of(b.name) ?? 0) - (levels.of(a.name) ?? 0))[0]
+      ?.name
+  const model = good(advice)?.model ?? (advice.model ? other() : undefined)
+  const better = good(advice.better)
+  const faster = good(advice.faster)
+  const download = good(advice.download) ?? (model ? undefined : (better ?? faster))
+  return {
+    ...(model ? { model } : {}),
+    ...(download ? { download } : {}),
+    ...(better && better !== download ? { better } : {}),
+    ...(faster && faster !== download ? { faster } : {}),
+  }
+}
+
+/**
  * The model to start with and the one to offer. A model that reads images is preferred; without one, any coding model
  * here answers rather than none.
  */
-export function choose(withImages: Advice, coding: Advice, models: ReadonlyArray<EngineModel>) {
+export function choose(
+  withImages: Advice,
+  coding: Advice,
+  models: ReadonlyArray<EngineModel>,
+  /** What the developer chose, which counts over what the engine recommends. */
+  chosen?: { readonly model: string; readonly sizeGB: number },
+) {
   const usable = (name: string | undefined) => (name && models.some((model) => model.name === name) ? name : undefined)
+  const here = chosen && models.find((model) => plain(model.name) === plain(chosen.model))
+  if (here) return { model: here.name }
   const wanted = withImages.download ?? (withImages.model ? undefined : coding.download)
   const model = usable(withImages.model) ?? usable(coding.model)
   return {
     ...(model ? { model } : {}),
-    ...(wanted?.model && !usable(wanted.model) ? { offer: { model: wanted.model, sizeGB: wanted.size_gb ?? 0 } } : {}),
+    ...(chosen
+      ? { offer: chosen }
+      : wanted?.model && !usable(wanted.model)
+        ? { offer: { model: wanted.model, sizeGB: wanted.size_gb ?? 0 } }
+        : {}),
   }
+}
+
+/** The recommended model and what the developer can have instead: more capable but slower, or smaller and faster. */
+export function choicesFor(
+  withImages: Advice,
+  coding: Advice,
+  models: ReadonlyArray<EngineModel>,
+  /** The choices at the last change of model. The engine stops naming a model once it is here. */
+  kept: ReadonlyArray<AtlaraEngine.Choice> = [],
+): AtlaraEngine.Choice[] {
+  const here = (name: string) => models.some((model) => plain(model.name) === plain(name))
+  if (kept.some((item) => here(item.model)))
+    return kept.map((item) => (here(item.model) ? { ...item, sizeGB: 0 } : item))
+  const from = withImages.download || withImages.model ? withImages : coding
+  const list: ReadonlyArray<readonly [AtlaraEngine.Choice["kind"], Choice | undefined]> = [
+    ["recommended", from.download ?? { model: from.model }],
+    ["capable", from.better],
+    ["faster", from.faster],
+  ]
+  const seen = new Set<string>()
+  return list.flatMap(([kind, item]) => {
+    if (!item?.model || seen.has(plain(item.model))) return []
+    seen.add(plain(item.model))
+    return [{ model: item.model, sizeGB: item.size_gb ?? 0, kind }]
+  })
 }
 
 const sha256 = (data: Uint8Array) => createHash("sha256").update(data).digest("hex")
@@ -286,7 +352,27 @@ export function carryOn(
   return "stop"
 }
 
+/**
+ * Whether the model for this computer is downloaded without being asked for: once, for a developer who signed in here
+ * and has no model that answers. `before` is true once there was a model or a download, so one that was cancelled or
+ * removed never comes back by itself.
+ */
+export function startsItself(input: {
+  readonly signedIn: boolean
+  readonly before: boolean
+  /** A model the developer chose that is not here yet. */
+  readonly wanted?: string
+  readonly model?: string
+  readonly offer?: { readonly model: string }
+  readonly downloads: ReadonlyArray<unknown>
+}): string | undefined {
+  if (!input.signedIn || input.before || input.wanted || input.model || input.downloads.length > 0) return undefined
+  return input.offer?.model
+}
+
+const beforeFile = () => path.join(Path.data, "atlara-engine-had-model.json")
 const wantedFile = () => path.join(Path.data, "atlara-engine-wanted.json")
+const chosenFile = () => path.join(Path.data, "atlara-engine-chosen.json")
 const windowsFile = () => path.join(Path.data, "atlara-engine-windows.json")
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -304,9 +390,18 @@ export class Link {
   /** The model being downloaded for the developer, kept across restarts until it is here. */
   private wanted: string | undefined
   private gettingReady = false
+  /** Signed in to Atlara in Atlara Code itself, not only in the Atlara app. */
+  private signedIn = false
+  private before = false
+  private chosen: { readonly model: string; readonly sizeGB: number } | undefined
+  private kept: ReadonlyArray<AtlaraEngine.Choice> | undefined
 
   /** Tells which account may download the engine. */
-  useAccount(key: string | undefined) {
+  useAccount(key: string | undefined, signedIn = false) {
+    if (this.signedIn !== signedIn) {
+      this.signedIn = signedIn
+      this.wake()
+    }
     if (this.account === (key ?? null)) return
     this.account = key ?? null
     this.accountChanged()
@@ -348,21 +443,50 @@ export class Link {
       ...(now.model ? { model: now.model } : {}),
       ...(window ? { window } : {}),
       ...(now.offer ? { offer: now.offer } : {}),
+      ...(now.choices ? { choices: now.choices } : {}),
       downloads: now.downloads,
     }
   }
 
   async download(model: string) {
+    await this.hadModel()
     await this.request("/v1/engine/models/download", { method: "POST", body: JSON.stringify({ model }) })
     await this.want(model)
     await this.refresh()
     this.wake()
   }
 
+  /** Has this model answer from now on. Models that are already here stay, so going back needs no download. */
+  async choose(model: string) {
+    const choice = this.snapshot.choices?.find((item) => plain(item.model) === plain(model))
+    if (!choice) throw new Error("That model is not offered for this computer.")
+    if (this.wanted && plain(this.wanted) !== plain(model)) await this.cancel(this.wanted)
+    this.chosen = { model: choice.model, sizeGB: choice.sizeGB }
+    // Sizes as they were: a model that is here now may be removed later.
+    this.kept = this.snapshot.choices?.map((item) => ({
+      ...item,
+      sizeGB: item.sizeGB || (this.kept?.find((old) => old.model === item.model)?.sizeGB ?? 0),
+    }))
+    await writeFile(chosenFile(), JSON.stringify({ chosen: this.chosen, choices: this.kept })).catch(() => {})
+    if (this.snapshot.models.some((item) => plain(item.name) === plain(model))) return this.refresh()
+    await this.download(choice.model)
+  }
+
   async cancel(model: string) {
+    await this.hadModel()
     if (this.wanted && plain(this.wanted) === plain(model)) await this.want(undefined)
     await this.request("/v1/engine/models/download", { method: "DELETE", body: JSON.stringify({ model }) })
     await this.refresh()
+  }
+
+  /** False when that could not be kept, so nothing may rely on it after a restart. */
+  private async hadModel() {
+    if (this.before) return true
+    this.before = await writeFile(beforeFile(), "true").then(
+      () => true,
+      () => false,
+    )
+    return this.before
   }
 
   private async want(model: string | undefined) {
@@ -464,10 +588,33 @@ export class Link {
     this.set({
       models,
       // Without an answer, what was chosen before stays.
-      ...(withImages && coding ? { model: undefined, offer: undefined, ...choose(withImages, coding, models) } : {}),
+      ...(withImages && coding ? this.advised(withImages, coding, models) : {}),
       downloads: toDownloads(machine.downloads ?? []),
     })
+    if (this.snapshot.model || this.wanted) await this.hadModel()
+    const first = startsItself({
+      ...this.snapshot,
+      // Which model is good enough to download is known once the catalogue has answered.
+      signedIn: this.signedIn && AtlaraCodingLevels.settled(),
+      before: this.before,
+      wanted: this.wanted,
+    })
+    if (first && (await this.hadModel())) await this.want(first)
     await this.resume(machine.downloads ?? []).catch(() => {}) // asked again at the next refresh
+  }
+
+  private advised(withImages: Advice, coding: Advice, models: ReadonlyArray<EngineModel>) {
+    const images = goodEnough(withImages, models, AtlaraCodingLevels)
+    const rest = goodEnough(coding, models, AtlaraCodingLevels)
+    const kept = this.kept?.filter((item) => AtlaraCodingLevels.enoughHere(item.model))
+    const chosen = this.chosen && AtlaraCodingLevels.enoughHere(this.chosen.model) ? this.chosen : undefined
+    return {
+      // Until a better model is here, the one that is keeps answering: taking it away would leave none offline.
+      model: choose(withImages, coding, models).model,
+      offer: undefined,
+      ...choose(images, rest, models, chosen),
+      choices: choicesFor(images, rest, models, kept),
+    }
   }
 
   private async refreshDownloads() {
@@ -479,6 +626,8 @@ export class Link {
   }
 
   private async run() {
+    AtlaraCodingLevels.onChange(() => this.wake())
+    await AtlaraCodingLevels.load()
     const known = await readFile(windowsFile(), "utf8")
       .then(
         (text) => JSON.parse(text) as Record<string, number>,
@@ -486,6 +635,17 @@ export class Link {
       )
       .catch(() => ({}))
     for (const [name, window] of Object.entries(known)) if (window > 0) this.windows.set(name, window)
+    const kept = await readFile(chosenFile(), "utf8")
+      .then(
+        (text) => JSON.parse(text) as { chosen?: { model: string; sizeGB: number }; choices?: AtlaraEngine.Choice[] },
+      )
+      .catch(() => undefined)
+    this.chosen = kept?.chosen
+    this.kept = kept?.choices
+    this.before = await access(beforeFile()).then(
+      () => true,
+      () => false,
+    )
     this.wanted = await readFile(wantedFile(), "utf8")
       .then((text) => (JSON.parse(text) as { model?: string }).model)
       .catch(() => undefined)
@@ -512,6 +672,7 @@ export class Link {
           models: [],
           model: undefined,
           offer: undefined,
+          choices: undefined,
           downloads: [],
         })
       }

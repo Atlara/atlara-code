@@ -21,6 +21,7 @@ import { Duration, Effect, FiberMap, Option } from "effect"
 import { Form } from "../form.js"
 import { Provider } from "../provider.js"
 import { BASE_URL, PROVIDER_ID } from "./atlara-cloud.js"
+import { AtlaraCodingLevels } from "../atlara-coding-levels.js"
 import { remember } from "./atlara-titles.js"
 
 /** A model suggestion is an offer, not a question: it closes by itself, keeping the developer's model, unless answered. */
@@ -139,6 +140,7 @@ export const Plugin = define({
       if (!key) return
       const found = suggestion(yield* advise(key, chosen, text))
       if (!found || kept.has(chosen)) return
+      if (!AtlaraCodingLevels.enoughForCloud(AtlaraCodingLevels.of(found.model))) return // not in the model list
       // Closes by itself after SUGGESTION_TIMEOUT (interrupting the ask cancels the form): an offer, not a question.
       const answered = yield* forms.ask({
         sessionID,

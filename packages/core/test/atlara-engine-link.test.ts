@@ -225,3 +225,77 @@ test("a model download goes on by itself after a lost connection or a restart, a
   expect(AtlaraEngineLink.carryOn("a", entry("failed", "disk_full"), [])).toBe("stop")
   expect(AtlaraEngineLink.carryOn("a", entry("cancelled"), [])).toBe("stop")
 })
+
+test("the model for this computer starts by itself once, and only for a developer who signed in here", () => {
+  const input = { signedIn: true, before: false, offer: { model: "a" }, downloads: [] }
+  expect(AtlaraEngineLink.startsItself(input)).toBe("a")
+  expect(AtlaraEngineLink.startsItself({ ...input, signedIn: false })).toBeUndefined()
+  expect(AtlaraEngineLink.startsItself({ ...input, before: true })).toBeUndefined()
+  expect(AtlaraEngineLink.startsItself({ ...input, model: "b" })).toBeUndefined()
+  expect(AtlaraEngineLink.startsItself({ ...input, wanted: "b" })).toBeUndefined()
+  expect(AtlaraEngineLink.startsItself({ ...input, downloads: [{}] })).toBeUndefined()
+  expect(AtlaraEngineLink.startsItself({ ...input, offer: undefined })).toBeUndefined()
+})
+
+describe("choosing another model", () => {
+  const big = { model: "big", size_gb: 7 }
+  const mid = { model: "mid", size_gb: 6 }
+  const small = { model: "small", size_gb: 3 }
+  const engineModel = (name: string) => ({ name, tools: true, images: true })
+
+  test("lists the recommended model first, and each model once", () => {
+    const list = AtlaraEngineLink.choicesFor({ download: mid, better: big, faster: small }, {}, [])
+    expect(list).toEqual([
+      { model: "mid", sizeGB: 6, kind: "recommended" },
+      { model: "big", sizeGB: 7, kind: "capable" },
+      { model: "small", sizeGB: 3, kind: "faster" },
+    ])
+    expect(AtlaraEngineLink.choicesFor({ download: small, better: small }, {}, [])).toHaveLength(1)
+    expect(AtlaraEngineLink.choicesFor({}, {}, [])).toEqual([])
+  })
+
+  test("keeps the way back once the engine stops naming the others", () => {
+    const kept = AtlaraEngineLink.choicesFor({ download: big, faster: mid }, {}, [])
+    expect(AtlaraEngineLink.choicesFor({ model: "mid" }, {}, [engineModel("mid")], kept)).toEqual([
+      { model: "big", sizeGB: 7, kind: "recommended" },
+      { model: "mid", sizeGB: 0, kind: "faster" },
+    ])
+    // With none of them here, the engine's answer counts again.
+    expect(AtlaraEngineLink.choicesFor({ download: small }, {}, [], kept)).toEqual([
+      { model: "small", sizeGB: 3, kind: "recommended" },
+    ])
+  })
+
+  test("the chosen model is offered until it is here, and then answers without offers of another", () => {
+    const chosen = { model: "small", sizeGB: 3 }
+    const advice = { model: "big", download: big }
+    expect(AtlaraEngineLink.choose({ download: big }, {}, [], chosen)).toEqual({ offer: chosen })
+    expect(AtlaraEngineLink.choose(advice, {}, [engineModel("big")], chosen)).toEqual({ model: "big", offer: chosen })
+    expect(AtlaraEngineLink.choose(advice, {}, [engineModel("big"), engineModel("small:latest")], chosen)).toEqual({
+      model: "small:latest",
+    })
+  })
+})
+
+describe("models that code too badly", () => {
+  const level: Record<string, number> = { zero: 0, one: 1, two: 2 }
+  const levels = { of: (name: string) => level[name], enoughHere: (name: string) => (level[name] ?? 1) >= 1 }
+  const here = (name: string, images = false) => ({ name, tools: true, images })
+  const good = (advice: Parameters<typeof AtlaraEngineLink.goodEnough>[0], models: ReturnType<typeof here>[] = []) =>
+    AtlaraEngineLink.goodEnough(advice, models, levels)
+
+  test("the next one named takes the place of a recommended one", () => {
+    const [zero, one, two] = ["zero", "one", "two"].map((model) => ({ model }))
+    expect(good({ download: zero, better: one })).toEqual({ download: one })
+    expect(good({ download: zero, faster: one })).toEqual({ download: one })
+    expect(good({ download: one, better: two, faster: zero })).toEqual({ download: one, better: two })
+    expect(good({ download: zero })).toEqual({})
+    expect(good({ download: { model: "unrated" } })).toEqual({ download: { model: "unrated" } })
+  })
+
+  test("an installed one gives way to the best other model here, else to a download", () => {
+    expect(good({ model: "zero" }, [here("zero", true), here("two"), here("one", true)])).toEqual({ model: "one" })
+    expect(good({ model: "zero", better: { model: "one" } }, [here("zero")])).toEqual({ download: { model: "one" } })
+    expect(good({ model: "one", download: { model: "zero" } }, [here("one")])).toEqual({ model: "one" })
+  })
+})

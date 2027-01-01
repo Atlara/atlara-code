@@ -139,10 +139,7 @@ describe("a plan that runs out", () => {
         phase: "continued",
         on: "cloud",
       })
-      expect(plugin.did).toEqual([
-        "model atlara-cloud/auto",
-        "ChatGPT has reached its limit. Continuing with Atlara Cloud.",
-      ])
+      expect(plugin.did).toEqual(["model atlara-cloud/auto", "ChatGPT has reached its limit. Continuing with Atlara."])
       // The run it started, and its own switch, leave the state alone.
       yield* plugin.emit("session.model.selected", { model: auto })
       yield* plugin.emit("session.execution.started")

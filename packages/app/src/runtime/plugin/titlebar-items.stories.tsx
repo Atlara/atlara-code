@@ -87,7 +87,7 @@ export default {
   ),
 }
 
-/** The update pill in every updater locale; hover or focus a pill to expand its label. */
+/** The update bar and pill in every updater locale. */
 export const UpdateLabels = {}
 
 export const ReadyToInstall = { args: { locale: "en", action: "install", layout: "horizontal" } }

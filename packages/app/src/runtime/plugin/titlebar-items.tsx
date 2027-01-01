@@ -27,10 +27,39 @@ export function TitlebarItems(props: { items: ReturnType<typeof useTitlebarItems
     <For each={props.items.ids()}>
       {(id) => (
         <Show when={props.items.item(id)}>
-          {(item) => <TitlebarItemButton item={item()} vertical={props.vertical} />}
+          {(item) => (
+            // ATLARA: an item without an icon of its own, such as an update, says what it is without being hovered.
+            <Show when={item().icon} fallback={<AtlaraUpdateBar item={item()} vertical={props.vertical} />}>
+              <TitlebarItemButton item={item()} vertical={props.vertical} />
+            </Show>
+          )}
         </Show>
       )}
     </For>
+  )
+}
+
+/** ATLARA: the update as in the Assistant: a bar over the account at the bottom of the sidebar, or a pill on top. */
+function AtlaraUpdateBar(props: { item: TitlebarItem; vertical?: boolean }) {
+  return (
+    <button
+      type="button"
+      data-slot="atlara-update"
+      data-vertical={props.vertical ? "" : undefined}
+      class="[app-region:no-drag]"
+      onClick={() => props.item.run?.()}
+      disabled={!!props.item.busy}
+      aria-busy={!!props.item.busy}
+      title={props.item.title}
+    >
+      <Show
+        when={!props.item.busy}
+        fallback={<span ref={syncSpinPhase} data-slot="titlebar-update-loader" aria-hidden="true" />}
+      >
+        <span data-slot="atlara-update-dot" aria-hidden="true" />
+      </Show>
+      <span class="truncate">{props.item.label}</span>
+    </button>
   )
 }
 

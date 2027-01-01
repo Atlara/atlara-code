@@ -16,6 +16,16 @@ export const Download = Schema.Struct({
 })
 export type Download = typeof Download.Type
 
+/** A model the developer can have on this computer instead. `sizeGB` is 0 when it is already here. */
+export const Choice = Schema.Struct({
+  model: Schema.String,
+  sizeGB: Schema.Number,
+  kind: Schema.Literals(["recommended", "capable", "faster"]),
+  /** How well it codes, 0 to 5; absent when it is not rated. */
+  coding: Schema.optional(Schema.Number),
+})
+export type Choice = typeof Choice.Type
+
 export const State = Schema.Struct({
   /** `off`: local models come from the Atlara app here. `preparing`: the engine is being fetched or started.
    * `account`: the engine is not here yet, and downloading it needs a free Atlara account. */
@@ -26,6 +36,8 @@ export const State = Schema.Struct({
   window: Schema.optional(Schema.Number),
   /** A coding model worth downloading for this computer: there is none yet, or this one is clearly better. */
   offer: Schema.optional(Schema.Struct({ model: Schema.String, sizeGB: Schema.Number })),
+  /** The recommended model first; absent or one where there is nothing to choose between. */
+  choices: Schema.optional(Schema.Array(Choice)),
   downloads: Schema.Array(Download),
 })
 export type State = typeof State.Type
@@ -39,6 +51,8 @@ export const Definition = Rpc.define({
   methods: {
     get: { input: Nothing, output: Output },
     download: { input: Model, output: Output },
+    /** Has this model answer from now on, in place of the one that is here or on its way. */
+    choose: { input: Model, output: Output },
     cancel: { input: Model, output: Output },
   },
   events: {},

@@ -10,8 +10,9 @@ export * as AtlaraCloudPlugin from "./atlara-cloud.js"
 import { define } from "@opencode/plugin/effect/plugin"
 import { Integration } from "@opencode/schema/integration"
 import { DeviceCredential } from "@opencode/util/atlara-device-credential"
-import { readableModelNames } from "@opencode/util/atlara-model-name"
+import { plainCopy, readableModelNames } from "@opencode/util/atlara-model-name"
 import { Effect, Stream } from "effect"
+import { AtlaraCodingLevels } from "../atlara-coding-levels.js"
 import { ModelsDev } from "../models-dev.js"
 import { AtlaraCloudSignIn } from "./atlara-cloud-sign-in.js"
 
@@ -33,6 +34,9 @@ export type CatalogueModel = {
   readonly price_out_hosted?: number
   /** How much the model costs next to the others, "$" to "$$$$$"; absent when it has no price yet. */
   readonly cost_symbol?: string
+  /** How well the model codes, 0 to 5; absent when Atlara has not rated it. */
+  readonly coding_level?: number
+  readonly ollama_name?: string
   /** Per serving provider: cached prompt tokens bill at input price x read_multiplier. */
   readonly cache_pricing?: Readonly<Record<string, { readonly read_multiplier?: number }>>
 }
@@ -64,13 +68,14 @@ const AUTO = {
   api,
 }
 
-/** The catalogue models a coding agent can use (chat with tools, not deprecated), in models.dev's raw shape. */
+/** The catalogue models a coding agent can use (chat with tools, not deprecated, not known to code badly), in models.dev's raw shape. */
 export function catalogueModels(entries: ReadonlyArray<CatalogueModel>) {
   const names = readableModelNames(entries.flatMap((entry) => entry.model_id?.trim() || []))
   return entries.flatMap((entry) => {
     const id = entry.model_id?.trim()
     const capabilities = entry.capabilities ?? []
     if (!id || entry.deprecated || !capabilities.includes("chat") || !capabilities.includes("tool_use")) return []
+    if (!AtlaraCodingLevels.enoughForCloud(entry.coding_level)) return []
     const context = entry.context_window && entry.context_window > 0 ? entry.context_window : 128_000
     const input = entry.price_in_hosted ?? entry.price_in
     const output = entry.price_out_hosted ?? entry.price_out
@@ -112,7 +117,7 @@ export function rawProvider(models: ReadonlyArray<object>) {
   return {
     [PROVIDER_ID]: {
       id: PROVIDER_ID,
-      name: "Atlara Cloud",
+      name: "Atlara",
       doc: "https://atlara.ai",
       env: [ENV_KEY],
       models: Object.fromEntries([AUTO, ...models].map((model) => [(model as { id: string }).id, model])),
@@ -133,11 +138,25 @@ export function costLevels(entries: ReadonlyArray<CatalogueModel>): Record<strin
 let levels: Record<string, string> = {}
 export const currentCostLevels = () => levels
 
+/** Each rated model's coding level, by its id and, for one that runs on computers, by its plain name there. */
+export function codingLevels(entries: ReadonlyArray<CatalogueModel>): Record<string, number> {
+  const levels: Record<string, number> = {}
+  for (const { model_id: id, ollama_name: local, coding_level: level } of entries) {
+    if (!id || level === undefined || !Number.isInteger(level) || level < 0 || level > 5) continue
+    levels[id.trim()] = level
+    if (!local) continue
+    const name = plainCopy(local)
+    levels[name] = Math.min(level, levels[name] ?? level)
+  }
+  return levels
+}
+
 const fetchCatalogue = Effect.tryPromise(async () => {
   const response = await fetch(CATALOGUE_URL, { signal: AbortSignal.timeout(8_000) })
   if (!response.ok) throw new Error(`Atlara catalogue answered ${response.status}`)
   const body = (await response.json()) as { data?: CatalogueModel[] }
   levels = costLevels(body.data ?? [])
+  AtlaraCodingLevels.use(codingLevels(body.data ?? []))
   return catalogueModels(body.data ?? [])
 })
 
@@ -162,7 +181,10 @@ export const Plugin = define({
             Effect.catch((error) =>
               Effect.logWarning("Atlara Cloud catalogue unavailable; offering auto only", {
                 error: String(error),
-              }).pipe(Effect.as([] as object[])),
+              }).pipe(
+                Effect.tap(() => Effect.sync(() => AtlaraCodingLevels.use(undefined))),
+                Effect.as([] as object[]),
+              ),
             ),
           )
         : []
@@ -174,7 +196,7 @@ export const Plugin = define({
 
     yield* build()
     yield* ctx.integration.transform((integrations) => {
-      integrations.update(integrationID, (integration) => (integration.name = "Atlara Cloud"))
+      integrations.update(integrationID, (integration) => (integration.name = "Atlara"))
       integrations.method.update({
         integrationID,
         method: AtlaraCloudSignIn.METHOD,

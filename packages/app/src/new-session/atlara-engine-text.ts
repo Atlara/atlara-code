@@ -49,7 +49,7 @@ export function engineNote(engine: AtlaraEngine.State | undefined): EngineNote |
     return { title: "Checking what this computer can run…", text: "This takes a moment the first time." }
   return {
     title: "No coding model fits this computer",
-    text: "It needs more free memory or disk space. Models in Atlara Cloud work on any computer.",
+    text: "It needs more free memory or disk space. Atlara's cloud models work on any computer.",
   }
 }
 
@@ -125,4 +125,22 @@ export function engineRow(engine: AtlaraEngine.State | undefined): EngineRow | u
   if (engine.phase === "preparing") return { name: "Checking what this computer can run…", status: "" }
   if (engine.phase === "failed") return { name: "Models on this computer aren't ready", status: engine.error ?? "" }
   return undefined
+}
+
+const KIND: Readonly<Record<AtlaraEngine.Choice["kind"], string>> = {
+  recommended: "Recommended",
+  capable: "More capable, slower",
+  faster: "Smaller and faster",
+}
+
+/** The models the developer can choose between for this computer, and which of them is here or on its way. */
+export function engineChoices(engine: AtlaraEngine.State | undefined) {
+  const current = engine && (running(engine)?.model ?? engine.offer?.model ?? engine.model)
+  return (engine?.choices ?? []).map((item) => ({
+    model: item.model,
+    name: modelName(item.model),
+    note: `${KIND[item.kind]}${item.sizeGB > 0 ? ` ·${size(item.sizeGB).replace(/[()]/g, "")}` : " · on this computer"}`,
+    coding: item.coding,
+    current: item.model === current,
+  }))
 }

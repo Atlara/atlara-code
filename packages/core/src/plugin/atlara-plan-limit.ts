@@ -205,7 +205,7 @@ export const Plugin = define({
       on: NonNullable<Stored["on"]>,
     ) {
       const now = yield* Clock.currentTimeMillis
-      const where = { computer: "on this computer", cloud: "with Atlara Cloud", other: "with another model" }[on]
+      const where = { computer: "on this computer", cloud: "with Atlara", other: "with another model" }[on]
       const paused =
         stored.resetsAt !== undefined && stored.resetsAt > now
           ? `${NAMES[stored.plan]} is paused until ${clock(stored.resetsAt, now)}.`

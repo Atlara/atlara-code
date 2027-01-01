@@ -209,7 +209,6 @@ function HomeStory(props: HomeArgs) {
           utility: {
             settings: () => setActivity("Opened settings"),
             accountServer: () => undefined,
-            signUp: () => setActivity("Opened sign up"),
             help: () => setActivity("Opened help"),
           },
           project: {

@@ -33,6 +33,7 @@ import { Model } from "@opencode/schema/model"
 import type { Session } from "@opencode/schema/session"
 import { openUrl } from "@opencode/util/open"
 import { Duration, Effect, FiberMap, Option, Stream } from "effect"
+import { AtlaraCodingLevels } from "../atlara-coding-levels.js"
 import { AtlaraEngineLink } from "../atlara-engine-link.js"
 import { Form } from "../form.js"
 import { Provider } from "../provider.js"
@@ -330,7 +331,9 @@ export const Plugin = define({
       )
 
     yield* ctx.rpc
-      .register(AtlaraCredits.Definition, { get: () => Effect.sync(() => ({ out, levels: currentCostLevels() })) })
+      .register(AtlaraCredits.Definition, {
+        get: () => Effect.sync(() => ({ out, levels: currentCostLevels(), coding: AtlaraCodingLevels.current() })),
+      })
       .pipe(Effect.orDie)
 
     // The session goes on (a new message, another model), or another account is connected.

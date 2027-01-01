@@ -3,11 +3,17 @@
 
 import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
-import { Show } from "solid-js"
+import { Show, type JSX } from "solid-js"
 import type { EngineRow } from "@/new-session/atlara-engine-text"
 import { useLanguage } from "@/runtime/i18n/language"
 
-export function AtlaraEngineRow(props: { row: EngineRow; onDownload: (model: string) => void; onSignIn: () => void }) {
+export function AtlaraEngineRow(props: {
+  row: EngineRow
+  /** Shown next to the model's name. */
+  choices: JSX.Element
+  onDownload: (model: string) => void
+  onSignIn: () => void
+}) {
   const language = useLanguage()
   return (
     <div data-slot="atlara-engine-row">
@@ -17,6 +23,7 @@ export function AtlaraEngineRow(props: { row: EngineRow; onDownload: (model: str
       <div data-slot="atlara-engine-row-body">
         <Icon name="download" class="shrink-0 text-v2-icon-icon-muted" />
         <span class="shrink-0">{props.row.name}</span>
+        {props.choices}
         <span class="ms-auto min-w-0 truncate text-[12px] text-v2-text-text-muted" title={props.row.status}>
           {props.row.status}
         </span>

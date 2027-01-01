@@ -42,7 +42,6 @@ export function HomeProjects(props: {
       onClearNotifications={props.projects.project.clearNotifications}
       onHideProject={props.projects.project.hide}
       accountServer={props.projects.utility.accountServer()}
-      onSignUp={props.projects.utility.signUp}
       onOpenSettings={props.projects.utility.settings}
       onOpenHelp={props.projects.utility.help}
     />

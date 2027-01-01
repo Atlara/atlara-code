@@ -42,6 +42,7 @@ import { BaseBranchPicker } from "./workspace/selector"
 import { AtlaraResume } from "./atlara-resume" // ATLARA
 import { watchEngine } from "./atlara-engine"
 import { engineTip } from "./atlara-engine-text"
+import { AtlaraModelChoices } from "./atlara-model-choices"
 import { ATLARA_ACCOUNT_TIP, ATLARA_TIP_TEXT, atlaraTip, atlaraTipUrl } from "./atlara-tip"
 import { useServerSDK } from "@/runtime/server/client"
 import { usePlatform } from "@/runtime/platform/platform"
@@ -230,6 +231,9 @@ function NewSessionTips(props: { selection: ComposerModel["model"]["selection"];
               <Icon name="chevron-down" class="-rotate-90" />
             </span>
           </button>
+          <Show when={atlara() === "engine"}>
+            <AtlaraModelChoices engine={engine.state()} onChoose={(model) => void engine.choose(model)} />
+          </Show>
           <Tooltip
             class="hover-reveal absolute left-full top-0 flex h-6 w-7 items-center justify-end delay-0 duration-0 group-hover/new-session-tip:delay-[250ms] group-hover/new-session-tip:duration-150 group-hover/new-session-tip:opacity-100 focus-within:delay-0 focus-within:duration-0 focus-within:opacity-100"
             placement="top"

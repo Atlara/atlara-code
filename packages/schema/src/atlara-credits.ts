@@ -11,6 +11,8 @@ export const State = Schema.Struct({
   out: Schema.Boolean,
   /** What each model costs next to the others, by id: "$" to "$$$$$". Models without a level are left out. */
   levels: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+  /** How well each rated model codes, 0 to 5, by id; for models on this computer by their plain name ("gemma4:12b"). */
+  coding: Schema.optional(Schema.Record(Schema.String, Schema.Number)),
 })
 export type State = typeof State.Type
 
