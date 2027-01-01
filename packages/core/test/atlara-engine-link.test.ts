@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { AtlaraEngineLink } from "../src/atlara-engine-link"
@@ -46,11 +46,14 @@ describe("fetching the engine", () => {
     const shared = folder()
     const copy = path.join(shared, "bin", release.version, AtlaraEngineLink.programName())
     mkdirSync(path.dirname(copy), { recursive: true })
-    writeFileSync(copy, "something else")
+    writeFileSync(copy, "something else", { mode: 0o755 })
     const input = { release, shared, folder: folder() }
     expect(await AtlaraEngineLink.installed(input)).toBeUndefined()
     writeFileSync(copy, program)
     expect(await AtlaraEngineLink.installed(input)).toBe(copy)
+    if (process.platform === "win32") return
+    chmodSync(copy, 0o644)
+    expect(await AtlaraEngineLink.installed(input)).toBeUndefined()
   })
 
   test("says so when Atlara does not accept the key", async () => {

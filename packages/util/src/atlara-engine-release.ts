@@ -1,7 +1,8 @@
 // ATLARA: which build of the Atlara Engine this version of Atlara Code uses, and whether it uses one at all.
 //
 // The engine runs models on this computer for every Atlara app. It is a separate program: Atlara Code downloads it,
-// with the developer's Atlara account, and runs only the exact file whose fingerprint is written here. Systems without an entry in `RELEASES` use local models from the Atlara app.
+// with the developer's Atlara account, and runs only the exact file whose fingerprint is written here. Systems without an
+// entry in `RELEASES` use local models from the Atlara app.
 
 export type EngineRelease = {
   readonly version: string
@@ -20,8 +21,11 @@ export const RELEASES: Readonly<Record<string, EngineRelease | undefined>> = {
     url: "https://api.atlara.ai/v1/engine/builds/engine-0.1.12-windows-amd64",
     sha256: "fbadd7cde9e80f879217ee766879ea4a6f2f968e477ab11da828bf4b43056ace",
   },
-  // Add after the signed Mac build is on the server (atlara-engine: scripts/release-mac.sh prints this entry).
-  // "darwin-arm64": { version, url, sha256 },
+  "darwin-arm64": {
+    version: "0.1.12",
+    url: "https://api.atlara.ai/v1/engine/builds/engine-0.1.12-darwin-arm64",
+    sha256: "9404f0d36dd1569ed00b70aeeae0b7b160ff1ca22db9d24eeab7b0f39f591819",
+  },
 }
 
 /** The engine for this system. Windows on Arm runs the x64 build. */

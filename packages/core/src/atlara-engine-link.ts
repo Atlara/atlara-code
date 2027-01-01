@@ -12,11 +12,17 @@ export * as AtlaraEngineLink from "./atlara-engine-link.js"
 
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
-import { chmod, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
+import { access, chmod, constants, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import path from "node:path"
 import type { AtlaraEngine } from "@opencode/schema/atlara-engine"
-import { DATA_ENV, ENABLED_ENV, PROGRAM_ENV, releaseFor, type EngineRelease } from "@opencode/util/atlara-engine-release"
+import {
+  DATA_ENV,
+  ENABLED_ENV,
+  PROGRAM_ENV,
+  releaseFor,
+  type EngineRelease,
+} from "@opencode/util/atlara-engine-release"
 import { Path } from "@opencode/util/global"
 
 const APP = "atlara-code"
@@ -155,11 +161,14 @@ const ownProgram = (input: Places) => path.join(input.folder, input.release.vers
 
 /** The engine's program when it is on this computer: put there by another Atlara app, or fetched before. */
 export async function installed(input: Places): Promise<string | undefined> {
+  // A copy that may not be run is no use, and would be chosen again at every try.
   const genuine = (file: string) =>
-    readFile(file).then(
-      (data) => sha256(data) === input.release.sha256,
-      () => false,
-    )
+    access(file, constants.X_OK)
+      .then(() => readFile(file))
+      .then(
+        (data) => sha256(data) === input.release.sha256,
+        () => false,
+      )
   const shared = path.join(input.shared, "bin", input.release.version, programName())
   if (await genuine(shared)) return shared
   const own = ownProgram(input)
