@@ -607,11 +607,12 @@ export class Link {
     const images = goodEnough(withImages, models, AtlaraCodingLevels)
     const rest = goodEnough(coding, models, AtlaraCodingLevels)
     const kept = this.kept?.filter((item) => AtlaraCodingLevels.enoughHere(item.model))
+    const chosen = this.chosen && AtlaraCodingLevels.enoughHere(this.chosen.model) ? this.chosen : undefined
     return {
       // Until a better model is here, the one that is keeps answering: taking it away would leave none offline.
       model: choose(withImages, coding, models).model,
       offer: undefined,
-      ...choose(images, rest, models, this.chosen),
+      ...choose(images, rest, models, chosen),
       choices: choicesFor(images, rest, models, kept),
     }
   }

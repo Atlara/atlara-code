@@ -42,10 +42,11 @@ export function use(next: Readonly<Record<string, number>> | undefined) {
 }
 
 /** Reads the levels of the last time there was a connection. */
-export async function load() {
-  const known = await readFile(file(), "utf8")
+export async function load(from = file()) {
+  const known = await readFile(from, "utf8")
     .then((text) => JSON.parse(text) as unknown)
     .catch(() => undefined)
-  if (asked || !known || typeof known !== "object") return
+  // The catalogue may have answered in the meantime. When it could not be read, these still count.
+  if (Object.keys(levels).length > 0 || !known || typeof known !== "object") return
   levels = Object.fromEntries(Object.entries(known).filter(([, level]) => Number.isInteger(level)))
 }
