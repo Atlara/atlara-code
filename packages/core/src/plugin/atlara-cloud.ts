@@ -12,6 +12,7 @@ import { Integration } from "@opencode/schema/integration"
 import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { plainCopy, readableModelNames } from "@opencode/util/atlara-model-name"
 import { Effect, Stream } from "effect"
+import { AtlaraCodingLevels } from "../atlara-coding-levels.js"
 import { ModelsDev } from "../models-dev.js"
 import { AtlaraCloudSignIn } from "./atlara-cloud-sign-in.js"
 
@@ -67,13 +68,14 @@ const AUTO = {
   api,
 }
 
-/** The catalogue models a coding agent can use (chat with tools, not deprecated), in models.dev's raw shape. */
+/** The catalogue models a coding agent can use (chat with tools, not deprecated, not known to code badly), in models.dev's raw shape. */
 export function catalogueModels(entries: ReadonlyArray<CatalogueModel>) {
   const names = readableModelNames(entries.flatMap((entry) => entry.model_id?.trim() || []))
   return entries.flatMap((entry) => {
     const id = entry.model_id?.trim()
     const capabilities = entry.capabilities ?? []
     if (!id || entry.deprecated || !capabilities.includes("chat") || !capabilities.includes("tool_use")) return []
+    if (!AtlaraCodingLevels.enoughForCloud(entry.coding_level)) return []
     const context = entry.context_window && entry.context_window > 0 ? entry.context_window : 128_000
     const input = entry.price_in_hosted ?? entry.price_in
     const output = entry.price_out_hosted ?? entry.price_out
@@ -149,16 +151,12 @@ export function codingLevels(entries: ReadonlyArray<CatalogueModel>): Record<str
   return levels
 }
 
-let coding: Record<string, number> = {}
-export const currentCodingLevels = () => coding
-export const codingLevel = (model: string): number | undefined => coding[model] ?? coding[plainCopy(model)]
-
 const fetchCatalogue = Effect.tryPromise(async () => {
   const response = await fetch(CATALOGUE_URL, { signal: AbortSignal.timeout(8_000) })
   if (!response.ok) throw new Error(`Atlara catalogue answered ${response.status}`)
   const body = (await response.json()) as { data?: CatalogueModel[] }
   levels = costLevels(body.data ?? [])
-  coding = codingLevels(body.data ?? [])
+  AtlaraCodingLevels.use(codingLevels(body.data ?? []))
   return catalogueModels(body.data ?? [])
 })
 
@@ -183,7 +181,10 @@ export const Plugin = define({
             Effect.catch((error) =>
               Effect.logWarning("Atlara Cloud catalogue unavailable; offering auto only", {
                 error: String(error),
-              }).pipe(Effect.as([] as object[])),
+              }).pipe(
+                Effect.tap(() => Effect.sync(() => AtlaraCodingLevels.use(undefined))),
+                Effect.as([] as object[]),
+              ),
             ),
           )
         : []

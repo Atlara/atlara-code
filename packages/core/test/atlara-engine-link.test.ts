@@ -276,3 +276,26 @@ describe("choosing another model", () => {
     })
   })
 })
+
+describe("models that code too badly", () => {
+  const level: Record<string, number> = { zero: 0, one: 1, two: 2 }
+  const levels = { of: (name: string) => level[name], enoughHere: (name: string) => (level[name] ?? 1) >= 1 }
+  const here = (name: string, images = false) => ({ name, tools: true, images })
+  const good = (advice: Parameters<typeof AtlaraEngineLink.goodEnough>[0], models: ReturnType<typeof here>[] = []) =>
+    AtlaraEngineLink.goodEnough(advice, models, levels)
+
+  test("the next one named takes the place of a recommended one", () => {
+    const [zero, one, two] = ["zero", "one", "two"].map((model) => ({ model }))
+    expect(good({ download: zero, better: one })).toEqual({ download: one })
+    expect(good({ download: zero, faster: one })).toEqual({ download: one })
+    expect(good({ download: one, better: two, faster: zero })).toEqual({ download: one, better: two })
+    expect(good({ download: zero })).toEqual({})
+    expect(good({ download: { model: "unrated" } })).toEqual({ download: { model: "unrated" } })
+  })
+
+  test("an installed one gives way to the best other model here, else to a download", () => {
+    expect(good({ model: "zero" }, [here("zero", true), here("two"), here("one", true)])).toEqual({ model: "one" })
+    expect(good({ model: "zero", better: { model: "one" } }, [here("zero")])).toEqual({ download: { model: "one" } })
+    expect(good({ model: "one", download: { model: "zero" } }, [here("one")])).toEqual({ model: "one" })
+  })
+})

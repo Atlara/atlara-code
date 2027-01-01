@@ -33,10 +33,11 @@ import { Model } from "@opencode/schema/model"
 import type { Session } from "@opencode/schema/session"
 import { openUrl } from "@opencode/util/open"
 import { Duration, Effect, FiberMap, Option, Stream } from "effect"
+import { AtlaraCodingLevels } from "../atlara-coding-levels.js"
 import { AtlaraEngineLink } from "../atlara-engine-link.js"
 import { Form } from "../form.js"
 import { Provider } from "../provider.js"
-import { currentCodingLevels, currentCostLevels, PROVIDER_ID } from "./atlara-cloud.js"
+import { currentCostLevels, PROVIDER_ID } from "./atlara-cloud.js"
 import { SOURCE as SWITCH_SOURCE } from "./atlara-plan-limit.js"
 import { remember } from "./atlara-titles.js"
 
@@ -331,7 +332,7 @@ export const Plugin = define({
 
     yield* ctx.rpc
       .register(AtlaraCredits.Definition, {
-        get: () => Effect.sync(() => ({ out, levels: currentCostLevels(), coding: currentCodingLevels() })),
+        get: () => Effect.sync(() => ({ out, levels: currentCostLevels(), coding: AtlaraCodingLevels.current() })),
       })
       .pipe(Effect.orDie)
 

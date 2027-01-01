@@ -10,10 +10,10 @@ import { AtlaraEngine } from "@opencode/schema/atlara-engine"
 import { DeviceCredential } from "@opencode/util/atlara-device-credential"
 import { readableModelNames } from "@opencode/util/atlara-model-name"
 import { Effect, Stream } from "effect"
+import { AtlaraCodingLevels } from "../atlara-coding-levels.js"
 import { AtlaraEngineLink } from "../atlara-engine-link.js"
 import { Model } from "../model.js"
 import { Provider } from "../provider.js"
-import { codingLevel } from "./atlara-cloud.js"
 import { activeKey } from "./atlara-cloud-key.js"
 import { outputLimit } from "./atlara-context-guard.js"
 import { PROVIDER_ID } from "./atlara-local-explore.js"
@@ -30,7 +30,7 @@ export const Plugin = define({
       return {
         ...now,
         choices: now.choices.map((item) => {
-          const coding = codingLevel(item.model)
+          const coding = AtlaraCodingLevels.of(item.model)
           return coding === undefined ? item : { ...item, coding }
         }),
       }
@@ -70,7 +70,11 @@ export const Plugin = define({
     yield* account
 
     yield* ctx.provider.transform((providers) => {
-      const { connection, models } = link.snapshot
+      const { connection } = link.snapshot
+      // One that codes too badly is only shown while it is the one that answers, for want of a better.
+      const models = link.snapshot.models.filter(
+        (item) => item.name === link.snapshot.model || AtlaraCodingLevels.enoughHere(item.name),
+      )
       for (const id of [...(providers.get(PROVIDER_ID)?.models.keys() ?? [])]) providers.models.remove(PROVIDER_ID, id)
       if (!connection || models.length === 0) return
       providers.update(PROVIDER_ID, (provider) => {

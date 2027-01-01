@@ -24,6 +24,7 @@ import {
   type EngineRelease,
 } from "@opencode/util/atlara-engine-release"
 import { Path } from "@opencode/util/global"
+import { AtlaraCodingLevels } from "./atlara-coding-levels.js"
 
 const APP = "atlara-code"
 /** What Atlara Code asks a model for: coding with tools, and reading screenshots. */
@@ -129,6 +130,33 @@ export function toDownloads(entries: ReadonlyArray<DownloadEntry>): AtlaraEngine
         ? { error: [entry.error, entry.next].filter(Boolean).join(" ") }
         : {}),
   }))
+}
+
+/**
+ * The engine's advice without the models that code too badly to be shown. The next one it names takes the place of a
+ * recommended one, and of an installed one the best other model that is here.
+ */
+export function goodEnough(
+  advice: Advice,
+  models: ReadonlyArray<EngineModel>,
+  levels: { readonly enoughHere: (model: string) => boolean; readonly of: (model: string) => number | undefined },
+): Advice {
+  const good = (item: Choice | undefined) => (item?.model && levels.enoughHere(item.model) ? item : undefined)
+  const other = () =>
+    models
+      .filter((item) => levels.enoughHere(item.name))
+      .toSorted((a, b) => Number(b.images) - Number(a.images) || (levels.of(b.name) ?? 0) - (levels.of(a.name) ?? 0))[0]
+      ?.name
+  const model = good(advice)?.model ?? (advice.model ? other() : undefined)
+  const better = good(advice.better)
+  const faster = good(advice.faster)
+  const download = good(advice.download) ?? (model ? undefined : (better ?? faster))
+  return {
+    ...(model ? { model } : {}),
+    ...(download ? { download } : {}),
+    ...(better && better !== download ? { better } : {}),
+    ...(faster && faster !== download ? { faster } : {}),
+  }
 }
 
 /**
@@ -560,25 +588,32 @@ export class Link {
     this.set({
       models,
       // Without an answer, what was chosen before stays.
-      ...(withImages && coding
-        ? {
-            model: undefined,
-            offer: undefined,
-            ...choose(withImages, coding, models, this.chosen),
-            choices: choicesFor(withImages, coding, models, this.kept),
-          }
-        : {}),
+      ...(withImages && coding ? this.advised(withImages, coding, models) : {}),
       downloads: toDownloads(machine.downloads ?? []),
     })
     if (this.snapshot.model || this.wanted) await this.hadModel()
     const first = startsItself({
       ...this.snapshot,
-      signedIn: this.signedIn,
+      // Which model is good enough to download is known once the catalogue has answered.
+      signedIn: this.signedIn && AtlaraCodingLevels.settled(),
       before: this.before,
       wanted: this.wanted,
     })
     if (first && (await this.hadModel())) await this.want(first)
     await this.resume(machine.downloads ?? []).catch(() => {}) // asked again at the next refresh
+  }
+
+  private advised(withImages: Advice, coding: Advice, models: ReadonlyArray<EngineModel>) {
+    const images = goodEnough(withImages, models, AtlaraCodingLevels)
+    const rest = goodEnough(coding, models, AtlaraCodingLevels)
+    const kept = this.kept?.filter((item) => AtlaraCodingLevels.enoughHere(item.model))
+    return {
+      // Until a better model is here, the one that is keeps answering: taking it away would leave none offline.
+      model: choose(withImages, coding, models).model,
+      offer: undefined,
+      ...choose(images, rest, models, this.chosen),
+      choices: choicesFor(images, rest, models, kept),
+    }
   }
 
   private async refreshDownloads() {
@@ -590,6 +625,8 @@ export class Link {
   }
 
   private async run() {
+    AtlaraCodingLevels.onChange(() => this.wake())
+    await AtlaraCodingLevels.load()
     const known = await readFile(windowsFile(), "utf8")
       .then(
         (text) => JSON.parse(text) as Record<string, number>,

@@ -69,3 +69,13 @@ test("reads coding levels by id and by a local model's plain name, and leaves ou
     ]),
   ).toEqual({ "gemma4:12b": 2, "qwen/qwen3.8-27b": 4, "qwen3.8:27b": 4, "small:3b": 0 })
 })
+
+test("cloud models known to code below level 2 are left out; unrated ones stay", () => {
+  const model = (model_id: string, coding_level?: number) => ({
+    model_id,
+    capabilities: ["chat", "tool_use"],
+    ...(coding_level === undefined ? {} : { coding_level }),
+  })
+  const shown = Cloud.catalogueModels([model("zero", 0), model("one", 1), model("two", 2), model("unrated")])
+  expect(shown.map((item) => item.id)).toEqual(["two", "unrated"])
+})
