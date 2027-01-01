@@ -5,15 +5,31 @@
 </p>
 
 A local-first AI coding agent. It reads your project, plans a change, and makes it once you
-approve, using a model that runs on your own computer through the
-[Atlara app](https://atlara.ai), or any model in Atlara's cloud when you want one.
+approve, using a model that runs on your own computer, or any model in
+[Atlara](https://atlara.ai)'s cloud when you want one.
+
+## Tuned to your computer, automatically
+
+Ollama runs the model you pick. Atlara Code also:
+
+- **Picks the model:** a coding model that suits your computer's memory and graphics card.
+- **Sizes its context window** to the memory you have free, so it can read as much of your project as your
+  computer allows.
+- **Finds settings that load:** if the model won't start, it tries lighter settings by itself.
+- **Remembers what it has read:** instructions it has already read are saved, so it doesn't start from zero
+  each time.
+- **Recovers:** a model that gets stuck is started again.
+
+Nothing else to install: sign up free or sign in, and the model downloads in the background. This works on
+Windows and on Macs with Apple silicon. If you would rather run models with Ollama, connect it as a provider.
+
+## What it adds to OpenCode
 
 Atlara Code is based on [OpenCode](https://github.com/anomalyco/opencode). It keeps OpenCode's
 agent, desktop app and terminal interface, and adds:
 
-- **Offline by default.** With the Atlara app installed, models run on your machine. Atlara picks
-  the coding model that suits your computer and keeps it tuned for it; your code and prompts are
-  not sent to any cloud model.
+- **Works offline.** Once its model has downloaded, you can code without a connection. While you use a
+  model on your computer, your code and prompts are not sent to any cloud model.
 - **Looks after local models.** Each local model gets the context window Atlara sized for your
   computer, so long conversations are compressed before they overflow instead of silently losing their
   start. When a conversation passes 70% of the window you are told, and can keep going, compress now,
@@ -22,7 +38,7 @@ agent, desktop app and terminal interface, and adds:
   in the desktop app, drive a browser to check your app as it builds it. Small local models may use
   these tools less reliably than larger ones.
 - **Atlara Cloud when you need it.** Connect it in your browser (or paste an Atlara API key) in
-  Settings → Providers → Atlara Cloud to use any model in Atlara's catalogue, or `auto` to let Atlara
+  Settings → Providers → Atlara to use any model in Atlara's catalogue, or `auto` to let Atlara
   pick one per request. Other
   well-known providers (OpenRouter, Anthropic, OpenAI and the rest) work as in OpenCode; to keep memory
   for local models, rarely used ones are left out (set `ATLARA_ALL_PROVIDERS=1` to list them all).
