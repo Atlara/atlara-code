@@ -59,7 +59,7 @@ import { createEventListener } from "@solid-primitives/event-listener"
 import { matchesModelSearch } from "./search"
 import { atlaraGroupOrder, isAtlaraAuto } from "./atlara-credits-need" // ATLARA
 import { createModelNotes, CreditsTag } from "./atlara-credits-tag" // ATLARA
-import { CodingBars } from "./atlara-coding-bars" // ATLARA
+import { CodingLevel } from "./atlara-coding-level" // ATLARA
 import { AtlaraEngineRow } from "./atlara-engine-row" // ATLARA
 import { watchEngine } from "@/new-session/atlara-engine" // ATLARA
 import { AtlaraModelChoices } from "@/new-session/atlara-model-choices" // ATLARA
@@ -232,7 +232,7 @@ const ModelList: Component<{
                     <Badge class="shrink-0">{language.t("model.tag.latest")}</Badge>
                   </Show>
                   <span class="ms-auto flex shrink-0 items-center gap-2">
-                    <CodingBars level={notes(item).coding} />
+                    <CodingLevel level={notes(item).coding} />
                     <CreditsTag credits={notes(item).credits} />
                   </span>
                   <Show when={usage(item)}>{(value) => <ModelUsageTag usage={value()} />}</Show>
@@ -1064,7 +1064,7 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
             <Badge class="shrink-0">{language.t("model.tag.latest")}</Badge>
           </Show>
           <span class="ms-auto flex shrink-0 items-center gap-2">
-            <CodingBars level={notes(item()).coding} />
+            <CodingLevel level={notes(item()).coding} />
             <CreditsTag credits={notes(item()).credits} />
             <Show when={item().provider.id === "atlara" && engine.state()?.model}>
               <span class="min-w-10 text-end text-[12px] text-v2-text-text-muted">
@@ -1184,7 +1184,7 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
                 <Show when={!row.group.title && labels.workspace(row.item.provider)}>
                   {(workspace) => <Badge class="shrink-0">{workspace()}</Badge>}
                 </Show>
-                {/* Ends where the bars below it end, left of the cost signs. */}
+                {/* Ends where the levels below it end, left of the cost signs. */}
                 <Show when={row.group.items.some((item) => notes(item).coding !== undefined)}>
                   <span class="ms-auto shrink-0 pe-12">{language.t("model.coding.title")}</span>
                 </Show>

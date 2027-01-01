@@ -6,7 +6,7 @@ import { IconButton } from "@opencode/ui/icon-button"
 import { Menu } from "@opencode/ui/menu"
 import type { AtlaraEngine } from "@opencode/schema/atlara-engine"
 import { For, Show } from "solid-js"
-import { CodingBars } from "@/providers/models/atlara-coding-bars"
+import { CodingLevel } from "@/providers/models/atlara-coding-level"
 import { engineChoices } from "./atlara-engine-text"
 
 export function AtlaraModelChoices(props: {
@@ -43,7 +43,7 @@ export function AtlaraModelChoices(props: {
                           <span>{item.name}</span>
                           <span class="text-[12px] text-v2-text-text-muted">{item.note}</span>
                         </span>
-                        <CodingBars level={item.coding} />
+                        <CodingLevel level={item.coding} />
                       </span>
                     </Menu.RadioItem>
                   )}
