@@ -1,0 +1,150 @@
+# The VS Code extension (sdks/vscode): builds atlara-code.vsix and, only when asked, publishes it to the
+# Visual Studio Marketplace (VS Code) and Open VSX (Cursor, Windsurf, VSCodium and other VS Code-based editors).
+#
+# Pull requests that touch sdks/vscode: type check, lint and package only. Nothing is published, and no secret is
+# available to the job.
+#
+# Releases: started by hand only (Actions -> "VS Code extension" -> Run workflow), from main. Each store is a
+# separate tick box, both off by default, and each publish job runs in the "vscode-publish" environment, so
+# GitHub can hold it for an approval first (Settings -> Environments -> vscode-publish -> Required reviewers).
+# Atlara Code is public, so ubuntu-latest costs nothing.
+#
+# Secrets (repository or "vscode-publish" environment):
+#   VSCE_PAT      Azure DevOps personal access token, scope Marketplace > Manage, for the "atlara" publisher
+#   OVSX_PAT      Open VSX access token for an account that owns the "atlara" namespace
+name: VS Code extension
+
+on:
+  pull_request:
+    paths:
+      - "sdks/vscode/**"
+      - "atlara/opencode.local.json"
+      - ".github/workflows/vscode-extension.yml"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Extension version, plain x.y.z (e.g. 0.1.0); the stores accept no -beta suffixes"
+        required: true
+      pre_release:
+        description: "Publish as a pre-release (both stores show it only to people who opt in)"
+        type: boolean
+        default: false
+      marketplace:
+        description: "Publish to the Visual Studio Marketplace"
+        type: boolean
+        default: false
+      openvsx:
+        description: "Publish to Open VSX"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vscode-extension-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: sdks/vscode
+
+jobs:
+  package:
+    name: Build the .vsix
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sdks/vscode/package-lock.json
+
+      - run: npm ci
+
+      - name: Set the version
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ inputs.version }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Release from main (this run is on $REF)."; exit 1
+          fi
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version must be plain x.y.z (e.g. 0.1.0), got: $VERSION"; exit 1
+          fi
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+
+      # vscode:prepublish copies the licences and the local profile, type checks, lints and bundles.
+      - name: Package
+        env:
+          PRE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.pre_release }}
+        run: |
+          flag=""; [ "$PRE_RELEASE" = true ] && flag="--pre-release"
+          npx vsce package --no-dependencies $flag -o atlara-code.vsix
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atlara-code-vsix
+          path: sdks/vscode/atlara-code.vsix
+          if-no-files-found: error
+
+  marketplace:
+    name: Publish to the Visual Studio Marketplace
+    needs: package
+    if: github.event_name == 'workflow_dispatch' && inputs.marketplace
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: vscode-publish
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sdks/vscode/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: atlara-code-vsix
+          path: sdks/vscode
+      - name: Publish
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          PRE_RELEASE: ${{ inputs.pre_release }}
+        run: |
+          if [ -z "$VSCE_PAT" ]; then echo "::error::VSCE_PAT is not set."; exit 1; fi
+          flag=""; [ "$PRE_RELEASE" = true ] && flag="--pre-release"
+          npx vsce publish --packagePath atlara-code.vsix $flag
+
+  openvsx:
+    name: Publish to Open VSX
+    needs: package
+    if: github.event_name == 'workflow_dispatch' && inputs.openvsx
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: vscode-publish
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sdks/vscode/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: atlara-code-vsix
+          path: sdks/vscode
+      - name: Publish
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+          PRE_RELEASE: ${{ inputs.pre_release }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then echo "::error::OVSX_PAT is not set."; exit 1; fi
+          flag=""; [ "$PRE_RELEASE" = true ] && flag="--pre-release"
+          npx ovsx publish atlara-code.vsix $flag

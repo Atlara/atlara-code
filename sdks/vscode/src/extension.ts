@@ -1,17 +1,15 @@
-// This method is called when your extension is deactivated
-export function deactivate() {}
-
 import * as vscode from "vscode"
+import { DOWNLOAD_ATLARA, DOWNLOAD_CODE, chooseLocalModel, findCli, localEnvironment, localProfile } from "./atlara"
 
-const TERMINAL_NAME = "opencode"
+const TERMINAL_NAME = "Atlara Code"
 
 export function activate(context: vscode.ExtensionContext) {
-  const openNewTerminalDisposable = vscode.commands.registerCommand("opencode.openNewTerminal", async () => {
+  const openNewTerminalDisposable = vscode.commands.registerCommand("atlaraCode.openNewTerminal", async () => {
     await openTerminal()
   })
 
-  const openTerminalDisposable = vscode.commands.registerCommand("opencode.openTerminal", async () => {
-    // An opencode terminal already exists => focus it
+  const openTerminalDisposable = vscode.commands.registerCommand("atlaraCode.openTerminal", async () => {
+    // An Atlara Code terminal already exists => focus it
     const existingTerminal = vscode.window.terminals.find((t) => t.name === TERMINAL_NAME)
     if (existingTerminal) {
       existingTerminal.show()
@@ -21,7 +19,7 @@ export function activate(context: vscode.ExtensionContext) {
     await openTerminal()
   })
 
-  let addFilepathDisposable = vscode.commands.registerCommand("opencode.addFilepathToTerminal", async () => {
+  const addFilepathDisposable = vscode.commands.registerCommand("atlaraCode.addFilepathToTerminal", async () => {
     const fileRef = getActiveFile()
     if (!fileRef) {
       return
@@ -41,6 +39,38 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(openNewTerminalDisposable, openTerminalDisposable, addFilepathDisposable)
 
   async function openTerminal() {
+    const config = vscode.workspace.getConfiguration("atlaraCode")
+    const cli = findCli(config.get<string>("cliPath"))
+    if (!cli) {
+      const action = await vscode.window.showErrorMessage(
+        "Atlara Code is not installed on this computer. Install the Atlara Code app, then try again " +
+          "(or set atlaraCode.cliPath to the agent's path).",
+        "Download Atlara Code",
+      )
+      if (action) {await vscode.env.openExternal(vscode.Uri.parse(DOWNLOAD_CODE))}
+      return
+    }
+
+    // ATLARA: with the Atlara app running, start on the model it chose for coding on this computer.
+    let env: Record<string, string> = {}
+    let args = ""
+    if (config.get<boolean>("useLocalModels", true)) {
+      const choice = await chooseLocalModel(config.get<string>("model"))
+      if (choice) {
+        env = localEnvironment(choice, localProfile(cli, context.extensionPath))
+        // A private server: the shared background service may be running with other settings.
+        args = " --standalone"
+        if (!choice.model) {
+          void vscode.window
+            .showWarningMessage(
+              "Atlara is running, but no local model that can use tools is installed. Download one in the Atlara app.",
+              "Open Atlara",
+            )
+            .then((action) => action && vscode.env.openExternal(vscode.Uri.parse(DOWNLOAD_ATLARA)))
+        }
+      }
+    }
+
     // Create a new terminal in split screen
     const terminal = vscode.window.createTerminal({
       name: TERMINAL_NAME,
@@ -53,12 +83,13 @@ export function activate(context: vscode.ExtensionContext) {
         preserveFocus: false,
       },
       env: {
+        ...env,
         OPENCODE_CALLER: "vscode",
       },
     })
 
     terminal.show()
-    terminal.sendText("opencode")
+    terminal.sendText(`${quote(cli)}${args}`)
   }
 
   function getActiveFile() {
@@ -96,3 +127,21 @@ export function activate(context: vscode.ExtensionContext) {
     return filepathWithAt
   }
 }
+
+/**
+ * The agent's path as a command for the user's default shell. Paths with spaces ("Atlara Code.app") need
+ * quoting, and PowerShell, Windows' default, runs a quoted path only after the call operator `&`.
+ */
+function quote(file: string): string {
+  if (!/[\s'"&()]/u.test(file)) {return file}
+  if (process.platform === "win32") {
+    const shell = (vscode.env.shell ?? "").toLowerCase()
+    if (shell.endsWith("cmd.exe")) {return `"${file}"`}
+    if (shell.includes("bash") || shell.includes("wsl")) {return `'${file.replace(/'/gu, `'\\''`)}'`}
+    return `& '${file.replace(/'/gu, "''")}'`
+  }
+  return `'${file.replace(/'/gu, `'\\''`)}'`
+}
+
+// This method is called when your extension is deactivated
+export function deactivate() {}

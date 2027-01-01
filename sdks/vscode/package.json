@@ -1,108 +1,150 @@
 {
-  "name": "opencode",
-  "displayName": "opencode",
-  "description": "opencode for VS Code",
-  "version": "2.3.0",
-  "publisher": "sst-dev",
+  "name": "atlara-code",
+  "displayName": "Atlara Code",
+  "description": "Local-first AI coding agent: vibe code anywhere, even offline, with a model running on your own computer through Atlara, or any cloud model when you want one.",
+  "version": "0.1.0",
+  "publisher": "atlara",
+  "author": "Atlara",
+  "homepage": "https://atlara.ai",
   "repository": {
     "type": "git",
-    "url": "https://github.com/sst/opencode"
+    "url": "https://github.com/Atlara/atlara-code",
+    "directory": "sdks/vscode"
   },
-  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/Atlara/atlara-code/issues"
+  },
+  "license": "Apache-2.0",
   "icon": "images/icon.png",
   "galleryBanner": {
-    "color": "#000000",
+    "color": "#0B1020",
     "theme": "dark"
   },
   "engines": {
     "vscode": "^1.94.0"
   },
   "categories": [
+    "AI",
+    "Programming Languages",
     "Other"
+  ],
+  "keywords": [
+    "ai",
+    "coding agent",
+    "local llm",
+    "offline",
+    "ollama",
+    "opencode",
+    "atlara"
   ],
   "activationEvents": [],
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
       {
-        "command": "opencode.openTerminal",
-        "title": "Open opencode",
+        "command": "atlaraCode.openTerminal",
+        "title": "Open Atlara Code",
+        "category": "Atlara Code",
         "icon": {
           "light": "images/button-dark.svg",
           "dark": "images/button-light.svg"
         }
       },
       {
-        "command": "opencode.openNewTerminal",
-        "title": "Open opencode in new tab",
+        "command": "atlaraCode.openNewTerminal",
+        "title": "Open Atlara Code in new tab",
+        "category": "Atlara Code",
         "icon": {
           "light": "images/button-dark.svg",
           "dark": "images/button-light.svg"
         }
       },
       {
-        "command": "opencode.addFilepathToTerminal",
-        "title": "Add Filepath to Terminal"
+        "command": "atlaraCode.addFilepathToTerminal",
+        "title": "Add Filepath to Atlara Code",
+        "category": "Atlara Code"
       }
     ],
     "menus": {
       "editor/title": [
         {
-          "command": "opencode.openNewTerminal",
+          "command": "atlaraCode.openNewTerminal",
           "group": "navigation"
         }
       ]
     },
     "keybindings": [
       {
-        "command": "opencode.openTerminal",
-        "title": "Run opencode",
+        "command": "atlaraCode.openTerminal",
         "key": "cmd+escape",
         "mac": "cmd+escape",
         "win": "ctrl+escape",
         "linux": "ctrl+escape"
       },
       {
-        "command": "opencode.openNewTerminal",
-        "title": "Run opencode",
+        "command": "atlaraCode.openNewTerminal",
         "key": "cmd+shift+escape",
         "mac": "cmd+shift+escape",
         "win": "ctrl+shift+escape",
         "linux": "ctrl+shift+escape"
       },
       {
-        "command": "opencode.addFilepathToTerminal",
-        "title": "opencode: Insert At-Mentioned",
+        "command": "atlaraCode.addFilepathToTerminal",
         "key": "cmd+alt+k",
         "mac": "cmd+alt+k",
         "win": "ctrl+alt+K",
         "linux": "ctrl+alt+K"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Atlara Code",
+      "properties": {
+        "atlaraCode.useLocalModels": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "When the [Atlara app](https://atlara.ai/download) is running on this computer, start on the coding model it chose for this machine, fully offline. Off: start with the providers you set up in Atlara Code (Atlara Cloud, OpenRouter and others)."
+        },
+        "atlaraCode.model": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "A local model to use instead of the one Atlara chose, for example `qwen3.5:9b`. Empty: Atlara's choice."
+        },
+        "atlaraCode.cliPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Path to the Atlara Code agent. Empty: `atlara-code` on PATH, else the one installed with the Atlara Code app."
+        }
+      }
+    }
   },
   "scripts": {
-    "vscode:prepublish": "bun run package",
-    "compile": "bun run check-types && bun run lint && node esbuild.js",
+    "vscode:prepublish": "npm run package",
+    "prepare-files": "node script/prepare.mjs",
+    "compile": "npm run prepare-files && npm run check-types && npm run lint && node esbuild.js",
     "watch:esbuild": "node esbuild.js --watch",
     "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
-    "package": "bun run check-types && bun run lint && node esbuild.js --production",
+    "package": "npm run prepare-files && npm run check-types && npm run lint && node esbuild.js --production",
+    "vsix": "vsce package --no-dependencies -o atlara-code.vsix",
     "compile-tests": "tsc -p . --outDir out",
     "watch-tests": "tsc -p . -w --outDir out",
-    "pretest": "bun run compile-tests && bun run compile && bun run lint",
+    "pretest": "npm run compile-tests && npm run compile && npm run lint",
     "check-types": "tsc --noEmit",
     "lint": "eslint src",
     "test": "vscode-test"
   },
   "devDependencies": {
-    "@types/vscode": "^1.94.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "20.x",
+    "@types/vscode": "~1.94.0",
     "@typescript-eslint/eslint-plugin": "^8.31.1",
     "@typescript-eslint/parser": "^8.31.1",
-    "eslint": "^9.25.1",
-    "esbuild": "^0.25.3",
-    "typescript": "^5.8.3",
     "@vscode/test-cli": "^0.0.11",
-    "@vscode/test-electron": "^2.5.2"
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.3",
+    "eslint": "^9.25.1",
+    "ovsx": "^0.10.5",
+    "typescript": "^5.8.3"
   }
 }

@@ -6,7 +6,7 @@ src/**
 script/**
 .gitignore
 .yarnrc
-bun.lock
+package-lock.json
 esbuild.js
 vsc-extension-quickstart.md
 **/tsconfig.json
@@ -14,3 +14,4 @@ vsc-extension-quickstart.md
 **/*.map
 **/*.ts
 **/.vscode-test.*
+*.vsix
