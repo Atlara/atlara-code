@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { AtlaraEngineLink } from "../src/atlara-engine-link"
@@ -36,6 +36,7 @@ describe("fetching the engine", () => {
     expect(await AtlaraEngineLink.installed(input)).toBeUndefined()
     const file = await AtlaraEngineLink.install(input)
     expect(readFileSync(file, "utf8")).toBe("the engine")
+    if (process.platform !== "win32") expect(statSync(file).mode & 0o111).not.toBe(0)
     expect(existsSync(path.join(own, "0.1.1"))).toBe(false)
     expect(await AtlaraEngineLink.installed(input)).toBe(file)
     expect(calls).toEqual(["Bearer k"])
@@ -43,13 +44,16 @@ describe("fetching the engine", () => {
 
   test("uses the copy another Atlara app put here, only when it is the same program", async () => {
     const shared = folder()
-    const copy = path.join(shared, "bin", release.version, "engine.exe")
+    const copy = path.join(shared, "bin", release.version, AtlaraEngineLink.programName())
     mkdirSync(path.dirname(copy), { recursive: true })
-    writeFileSync(copy, "something else")
+    writeFileSync(copy, "something else", { mode: 0o755 })
     const input = { release, shared, folder: folder() }
     expect(await AtlaraEngineLink.installed(input)).toBeUndefined()
     writeFileSync(copy, program)
     expect(await AtlaraEngineLink.installed(input)).toBe(copy)
+    if (process.platform === "win32") return
+    chmodSync(copy, 0o644)
+    expect(await AtlaraEngineLink.installed(input)).toBeUndefined()
   })
 
   test("says so when Atlara does not accept the key", async () => {
@@ -109,11 +113,21 @@ describe("fetching the engine", () => {
     expect(existsSync(path.join(own, release.version))).toBe(false)
   })
 
-  test("is only used on Windows, with a published build or a program named for development", () => {
-    expect(usesEngine({}, "win32", null)).toBe(false)
-    expect(usesEngine({}, "win32", release)).toBe(true)
-    expect(usesEngine({ ATLARA_CODE_ENGINE_PROGRAM: "C:/engine.exe" }, "win32", null)).toBe(true)
-    expect(usesEngine({}, "darwin", release)).toBe(false)
+  test("is used on a system with a published build or a program named for development", () => {
+    expect(usesEngine({}, "win32", "x64", {})).toBe(false)
+    expect(usesEngine({}, "win32", "arm64", { "win32-x64": release })).toBe(true)
+    expect(usesEngine({ ATLARA_CODE_ENGINE_PROGRAM: "C:/engine.exe" }, "win32", "x64", {})).toBe(true)
+    expect(usesEngine({}, "darwin", "arm64", { "win32-x64": release })).toBe(false)
+    expect(usesEngine({}, "darwin", "arm64", { "darwin-arm64": release })).toBe(true)
+    expect(usesEngine({}, "linux", "x64", { "linux-x64": release })).toBe(false)
+  })
+
+  test("uses the engine's own file name and folder on each system", () => {
+    expect(AtlaraEngineLink.programName("darwin")).toBe("engine")
+    expect(AtlaraEngineLink.programName("win32")).toBe("engine.exe")
+    expect(AtlaraEngineLink.sharedFolder("darwin", "/Users/a")).toBe(
+      path.join("/Users/a", "Library", "Application Support", "AtlaraEngine"),
+    )
   })
 })
 
