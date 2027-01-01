@@ -286,6 +286,23 @@ export function carryOn(
   return "stop"
 }
 
+/**
+ * Whether the model for this computer is downloaded without being asked for: once, for a developer who signed in here
+ * and has no model that answers. `before` is true once there was a model or a download, so one that was cancelled or
+ * removed never comes back by itself.
+ */
+export function startsItself(input: {
+  readonly signedIn: boolean
+  readonly before: boolean
+  readonly model?: string
+  readonly offer?: { readonly model: string }
+  readonly downloads: ReadonlyArray<unknown>
+}): string | undefined {
+  if (!input.signedIn || input.before || input.model || input.downloads.length > 0) return undefined
+  return input.offer?.model
+}
+
+const beforeFile = () => path.join(Path.data, "atlara-engine-had-model.json")
 const wantedFile = () => path.join(Path.data, "atlara-engine-wanted.json")
 const windowsFile = () => path.join(Path.data, "atlara-engine-windows.json")
 
@@ -304,9 +321,16 @@ export class Link {
   /** The model being downloaded for the developer, kept across restarts until it is here. */
   private wanted: string | undefined
   private gettingReady = false
+  /** Signed in to Atlara in Atlara Code itself, not only in the Atlara app. */
+  private signedIn = false
+  private before = false
 
   /** Tells which account may download the engine. */
-  useAccount(key: string | undefined) {
+  useAccount(key: string | undefined, signedIn = false) {
+    if (this.signedIn !== signedIn) {
+      this.signedIn = signedIn
+      this.wake()
+    }
     if (this.account === (key ?? null)) return
     this.account = key ?? null
     this.accountChanged()
@@ -353,6 +377,7 @@ export class Link {
   }
 
   async download(model: string) {
+    await this.hadModel()
     await this.request("/v1/engine/models/download", { method: "POST", body: JSON.stringify({ model }) })
     await this.want(model)
     await this.refresh()
@@ -360,9 +385,20 @@ export class Link {
   }
 
   async cancel(model: string) {
+    await this.hadModel()
     if (this.wanted && plain(this.wanted) === plain(model)) await this.want(undefined)
     await this.request("/v1/engine/models/download", { method: "DELETE", body: JSON.stringify({ model }) })
     await this.refresh()
+  }
+
+  /** False when that could not be kept, so nothing may rely on it after a restart. */
+  private async hadModel() {
+    if (this.before) return true
+    this.before = await writeFile(beforeFile(), "true").then(
+      () => true,
+      () => false,
+    )
+    return this.before
   }
 
   private async want(model: string | undefined) {
@@ -467,6 +503,9 @@ export class Link {
       ...(withImages && coding ? { model: undefined, offer: undefined, ...choose(withImages, coding, models) } : {}),
       downloads: toDownloads(machine.downloads ?? []),
     })
+    if (this.snapshot.model) await this.hadModel()
+    const first = startsItself({ ...this.snapshot, signedIn: this.signedIn, before: this.before })
+    if (first && (await this.hadModel())) await this.want(first)
     await this.resume(machine.downloads ?? []).catch(() => {}) // asked again at the next refresh
   }
 
@@ -486,6 +525,10 @@ export class Link {
       )
       .catch(() => ({}))
     for (const [name, window] of Object.entries(known)) if (window > 0) this.windows.set(name, window)
+    this.before = await access(beforeFile()).then(
+      () => true,
+      () => false,
+    )
     this.wanted = await readFile(wantedFile(), "utf8")
       .then((text) => (JSON.parse(text) as { model?: string }).model)
       .catch(() => undefined)

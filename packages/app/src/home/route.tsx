@@ -113,7 +113,6 @@ export function HomeView(props: {
         <HomeUtilityNav
           class="flex"
           accountServer={props.projects.utility.accountServer()}
-          onSignUp={props.projects.utility.signUp}
           onOpenSettings={props.projects.utility.settings}
           onOpenHelp={props.projects.utility.help}
           language={props.projects.copy.language}

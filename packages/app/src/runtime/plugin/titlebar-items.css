@@ -18,3 +18,45 @@
     );
   }
 }
+
+/* ATLARA: the update bar, the same as the Assistant's. */
+[data-slot="atlara-update"] {
+  --atlara-update: light-dark(#0b7f78, #5eead4);
+
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  height: 22px;
+  margin-inline-end: 12px;
+  padding-inline: 9px;
+  border: 1px solid color-mix(in srgb, var(--atlara-update) 30%, transparent);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--atlara-update) 10%, transparent);
+  color: var(--atlara-update);
+  font-size: 12px;
+  font-weight: 530;
+  text-align: start;
+}
+
+[data-slot="atlara-update"][data-vertical] {
+  width: 100%;
+  height: 34px;
+  margin-inline-end: 0;
+  padding-inline: 10px;
+  border-radius: 8px;
+}
+
+[data-slot="atlara-update"]:is(:hover, :focus-visible):not(:disabled) {
+  background: color-mix(in srgb, var(--atlara-update) 18%, transparent);
+  outline: none;
+}
+
+[data-slot="atlara-update-dot"] {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: var(--atlara-update);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--atlara-update) 18%, transparent);
+}

@@ -225,3 +225,13 @@ test("a model download goes on by itself after a lost connection or a restart, a
   expect(AtlaraEngineLink.carryOn("a", entry("failed", "disk_full"), [])).toBe("stop")
   expect(AtlaraEngineLink.carryOn("a", entry("cancelled"), [])).toBe("stop")
 })
+
+test("the model for this computer starts by itself once, and only for a developer who signed in here", () => {
+  const input = { signedIn: true, before: false, offer: { model: "a" }, downloads: [] }
+  expect(AtlaraEngineLink.startsItself(input)).toBe("a")
+  expect(AtlaraEngineLink.startsItself({ ...input, signedIn: false })).toBeUndefined()
+  expect(AtlaraEngineLink.startsItself({ ...input, before: true })).toBeUndefined()
+  expect(AtlaraEngineLink.startsItself({ ...input, model: "b" })).toBeUndefined()
+  expect(AtlaraEngineLink.startsItself({ ...input, downloads: [{}] })).toBeUndefined()
+  expect(AtlaraEngineLink.startsItself({ ...input, offer: undefined })).toBeUndefined()
+})

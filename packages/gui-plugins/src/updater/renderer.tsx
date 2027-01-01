@@ -83,7 +83,8 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
     return {
       id: "update",
-      label: ctx.t("status.label"),
+      // ATLARA: the label is always visible, so it says which version, or that it is being installed.
+      label: installing ? ctx.t("action.installing") : `${ctx.t("status.label")} v${current.version}`,
       title: ctx.t(updaterAction(current, windowState()).label),
       busy: installing,
       run: () => act("install"),

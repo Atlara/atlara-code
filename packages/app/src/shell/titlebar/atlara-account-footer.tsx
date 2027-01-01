@@ -4,14 +4,12 @@ import { IconButton } from "@opencode/ui/icon-button"
 import { Keybind } from "@opencode/ui/keybind"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { For, createMemo, Show } from "solid-js"
-import { ATLARA_CLOUD_URL } from "@/new-session/atlara-tip"
 import { useLanguage } from "@/runtime/i18n/language"
-import { usePlatform } from "@/runtime/platform/platform"
 import { ServerConnection } from "@/runtime/server/registry"
 import { ServerProvider } from "@/runtime/server/current"
 import { useGlobal } from "@/runtime/server/runtime"
 import { useSettingsCommand } from "@/settings/command"
-import { useAtlaraAccount } from "@/settings/providers/atlara-account"
+import { AtlaraAccountMenu, useAtlaraAccount } from "@/settings/providers/atlara-account"
 import { useCommand } from "@/shell/commands/command"
 
 export function AtlaraAccountFooter(props: { server: ServerConnection.Key | undefined; settingsOpen: boolean }) {
@@ -66,29 +64,39 @@ export function AtlaraAccountFooter(props: { server: ServerConnection.Key | unde
 }
 
 function Account(props: { onOpenSettings: () => void }) {
-  const platform = usePlatform()
-  const atlara = useAtlaraAccount(() => platform.openExternal(ATLARA_CLOUD_URL))
+  const atlara = useAtlaraAccount()
+  const content = () => (
+    <>
+      <span data-slot="atlara-account-avatar" aria-hidden="true">
+        <Show when={atlara.account()?.text} fallback={<Icon name="cloud-upload" />}>
+          {(text) => [...text().trim()][0]?.toLocaleUpperCase()}
+        </Show>
+      </span>
+      <span data-slot="atlara-account-lines">
+        {/* "Ann Lee · Saara": the person, and the workspace under them. */}
+        <For each={atlara.text().split(" · ")}>{(line) => <bdi>{line}</bdi>}</For>
+      </span>
+    </>
+  )
 
   return (
     <Show when={atlara.account()}>
-      {(account) => (
-        <button
-          type="button"
-          data-slot="atlara-account-name"
-          title={atlara.text()}
-          onClick={account().text ? props.onOpenSettings : atlara.signUp}
+      <Show
+        when={atlara.account()?.text}
+        fallback={
+          <button type="button" data-slot="atlara-account-name" title={atlara.text()} onClick={atlara.signUp}>
+            {content()}
+          </button>
+        }
+      >
+        <AtlaraAccountMenu
+          trigger={{ as: "button", type: "button", "data-slot": "atlara-account-name", title: atlara.text() }}
+          onOpenSettings={props.onOpenSettings}
+          onSignOut={atlara.signOut}
         >
-          <span data-slot="atlara-account-avatar" aria-hidden="true">
-            <Show when={account().text} fallback={<Icon name="cloud-upload" />}>
-              {(text) => [...text().trim()][0]?.toLocaleUpperCase()}
-            </Show>
-          </span>
-          <span data-slot="atlara-account-lines">
-            {/* "Ann Lee · Saara": the person, and the workspace under them. */}
-            <For each={atlara.text().split(" · ")}>{(line) => <bdi>{line}</bdi>}</For>
-          </span>
-        </button>
-      )}
+          {content()}
+        </AtlaraAccountMenu>
+      </Show>
     </Show>
   )
 }

@@ -49,7 +49,7 @@ export const Plugin = define({
     const account = activeKey(ctx).pipe(
       Effect.map((active) => active?.key),
       Effect.catchCause(() => Effect.succeed(undefined)),
-      Effect.map((key) => link.useAccount(key ?? DeviceCredential.key())),
+      Effect.map((key) => link.useAccount(key ?? DeviceCredential.key(), key !== undefined)),
     )
     yield* ctx.event.subscribe({ types: ["integration.updated", "credential.updated", "credential.switched"] }).pipe(
       Stream.runForEach(() => account),

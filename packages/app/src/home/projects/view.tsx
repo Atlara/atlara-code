@@ -1,5 +1,5 @@
 import { ServerProvider } from "@/runtime/server/current"
-import { useAtlaraAccount } from "@/settings/providers/atlara-account"
+import { AtlaraAccountMenu, useAtlaraAccount } from "@/settings/providers/atlara-account"
 import { createMemo, For, type JSX, onCleanup, Show, splitProps } from "solid-js"
 import { createStore } from "solid-js/store"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
@@ -81,7 +81,6 @@ export type HomeProjectsViewProps = {
   onClearNotifications: (server: ServerConnection.Any, project: LocalProject) => void
   onHideProject: (server: ServerConnection.Any, project: LocalProject) => void
   accountServer?: ServerConnection.Any
-  onSignUp?: () => void
   onOpenSettings: () => void
   onOpenHelp: () => void
   /** With `dropdown`, opens the panel from a compact picker at the end of Home's search field. */
@@ -124,9 +123,7 @@ export function HomeProjectsView(props: HomeProjectsViewProps) {
                 </bdi>
                 <Show when={props.servers.length > 1 && server()}>
                   {(server) => (
-                    <bdi class="truncate text-v2-text-text-muted opacity-70">
-                      {props.serverLabel(server())}
-                    </bdi>
+                    <bdi class="truncate text-v2-text-text-muted opacity-70">{props.serverLabel(server())}</bdi>
                   )}
                 </Show>
               </span>
@@ -356,7 +353,6 @@ function HomeProjectsPanel(props: HomeProjectsViewProps) {
         class="mb-8 mt-4 hidden shrink-0 lg:flex"
         classList={{ "!hidden": !!props.dropdown }}
         accountServer={props.accountServer}
-        onSignUp={props.onSignUp}
         onOpenSettings={props.onOpenSettings}
         onOpenHelp={props.onOpenHelp}
         language={props.language}
@@ -369,7 +365,6 @@ export function HomeUtilityNav(props: {
   class?: string
   classList?: Record<string, boolean>
   accountServer?: ServerConnection.Any
-  onSignUp?: () => void
   onOpenSettings: () => void
   onOpenHelp: () => void
   language: ReturnType<typeof useLanguage>
@@ -382,7 +377,7 @@ export function HomeUtilityNav(props: {
       <Show when={props.accountServer}>
         {(server) => (
           <ServerProvider conn={server()}>
-            <HomeAccountRow onOpenSettings={props.onOpenSettings} onSignUp={props.onSignUp} />
+            <HomeAccountRow onOpenSettings={props.onOpenSettings} />
           </ServerProvider>
         )}
       </Show>
@@ -499,7 +494,9 @@ function HomeServerRow(props: {
             class="flex min-w-0 flex-1 items-center gap-1"
             classList={{ "opacity-60": !healthy() && !incompatible() }}
           >
-            <span class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{props.serverLabel(props.server)}</span>
+            <span class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+              {props.serverLabel(props.server)}
+            </span>
             <Show when={props.server.label}>
               {(label) => (
                 <span
@@ -752,22 +749,34 @@ function HomeProjectAvatar(props: { project: LocalProject; outline?: boolean }) 
 }
 
 // ATLARA: who Atlara Code is connected to, like the account at the bottom of other assistants.
-function HomeAccountRow(props: { onOpenSettings: () => void; onSignUp?: () => void }) {
-  const atlara = useAtlaraAccount(() => props.onSignUp?.())
+function HomeAccountRow(props: { onOpenSettings: () => void }) {
+  const atlara = useAtlaraAccount()
+  const look = "text-v2-text-text-faint [&>[data-slot=icon-svg]]:text-v2-icon-icon-muted"
+  const content = () => (
+    <>
+      <Icon name={atlara.account()?.text ? "circle-check" : "cloud-upload"} />
+      <span class={`${HOME_PROJECT_NAV_LABEL} truncate`}>{atlara.text()}</span>
+    </>
+  )
 
   return (
     <Show when={atlara.account()}>
-      {(account) => (
-        <HomeProjectNavButton
-          type="button"
-          class="text-v2-text-text-faint [&>[data-slot=icon-svg]]:text-v2-icon-icon-muted"
-          title={atlara.text()}
-          onClick={account().text ? props.onOpenSettings : atlara.signUp}
+      <Show
+        when={atlara.account()?.text}
+        fallback={
+          <HomeProjectNavButton type="button" class={look} title={atlara.text()} onClick={atlara.signUp}>
+            {content()}
+          </HomeProjectNavButton>
+        }
+      >
+        <AtlaraAccountMenu
+          trigger={{ as: HomeProjectNavButton, type: "button", class: look, title: atlara.text() }}
+          onOpenSettings={props.onOpenSettings}
+          onSignOut={atlara.signOut}
         >
-          <Icon name={account().text ? "circle-check" : "cloud-upload"} />
-          <span class={`${HOME_PROJECT_NAV_LABEL} truncate`}>{atlara.text()}</span>
-        </HomeProjectNavButton>
-      )}
+          {content()}
+        </AtlaraAccountMenu>
+      </Show>
     </Show>
   )
 }
