@@ -51,10 +51,11 @@
 }
 
 /* Content scrolls under these headers. They repeat the page's gradient, placed as it is behind the whole window, so they
-   hide what passes under them and still show no edge. */
+   hide what passes under them and still show no edge. Written apart, as `fixed` in the shorthand is for the last layer only. */
 [data-atlara-layout] [data-session-title] > :first-child,
 [data-atlara-layout] .settings-tab-header {
-  background: var(--atlara-page) fixed;
+  background: var(--atlara-page);
+  background-attachment: fixed;
 }
 
 [data-atlara-layout] .session-header-fade,
