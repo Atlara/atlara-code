@@ -139,7 +139,7 @@ export function choose(
   withImages: Advice,
   coding: Advice,
   models: ReadonlyArray<EngineModel>,
-  /** What the developer chose instead of the recommended model. */
+  /** What the developer chose, which counts over what the engine recommends. */
   chosen?: { readonly model: string; readonly sizeGB: number },
 ) {
   const usable = (name: string | undefined) => (name && models.some((model) => model.name === name) ? name : undefined)
@@ -433,7 +433,7 @@ export class Link {
     const choice = this.snapshot.choices?.find((item) => plain(item.model) === plain(model))
     if (!choice) throw new Error("That model is not offered for this computer.")
     if (this.wanted && plain(this.wanted) !== plain(model)) await this.cancel(this.wanted)
-    this.chosen = choice.kind === "recommended" ? undefined : { model: choice.model, sizeGB: choice.sizeGB }
+    this.chosen = { model: choice.model, sizeGB: choice.sizeGB }
     // Sizes as they were: a model that is here now may be removed later.
     this.kept = this.snapshot.choices?.map((item) => ({
       ...item,
