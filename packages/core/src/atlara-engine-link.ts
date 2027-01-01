@@ -294,11 +294,13 @@ export function carryOn(
 export function startsItself(input: {
   readonly signedIn: boolean
   readonly before: boolean
+  /** A model the developer chose that is not here yet. */
+  readonly wanted?: string
   readonly model?: string
   readonly offer?: { readonly model: string }
   readonly downloads: ReadonlyArray<unknown>
 }): string | undefined {
-  if (!input.signedIn || input.before || input.model || input.downloads.length > 0) return undefined
+  if (!input.signedIn || input.before || input.wanted || input.model || input.downloads.length > 0) return undefined
   return input.offer?.model
 }
 
@@ -503,8 +505,13 @@ export class Link {
       ...(withImages && coding ? { model: undefined, offer: undefined, ...choose(withImages, coding, models) } : {}),
       downloads: toDownloads(machine.downloads ?? []),
     })
-    if (this.snapshot.model) await this.hadModel()
-    const first = startsItself({ ...this.snapshot, signedIn: this.signedIn, before: this.before })
+    if (this.snapshot.model || this.wanted) await this.hadModel()
+    const first = startsItself({
+      ...this.snapshot,
+      signedIn: this.signedIn,
+      before: this.before,
+      wanted: this.wanted,
+    })
     if (first && (await this.hadModel())) await this.want(first)
     await this.resume(machine.downloads ?? []).catch(() => {}) // asked again at the next refresh
   }

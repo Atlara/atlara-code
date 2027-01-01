@@ -232,6 +232,7 @@ test("the model for this computer starts by itself once, and only for a develope
   expect(AtlaraEngineLink.startsItself({ ...input, signedIn: false })).toBeUndefined()
   expect(AtlaraEngineLink.startsItself({ ...input, before: true })).toBeUndefined()
   expect(AtlaraEngineLink.startsItself({ ...input, model: "b" })).toBeUndefined()
+  expect(AtlaraEngineLink.startsItself({ ...input, wanted: "b" })).toBeUndefined()
   expect(AtlaraEngineLink.startsItself({ ...input, downloads: [{}] })).toBeUndefined()
   expect(AtlaraEngineLink.startsItself({ ...input, offer: undefined })).toBeUndefined()
 })
