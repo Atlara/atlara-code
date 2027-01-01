@@ -21,6 +21,8 @@ export const Choice = Schema.Struct({
   model: Schema.String,
   sizeGB: Schema.Number,
   kind: Schema.Literals(["recommended", "capable", "faster"]),
+  /** How well it codes, 0 to 5; absent when it is not rated. */
+  coding: Schema.optional(Schema.Number),
 })
 export type Choice = typeof Choice.Type
 

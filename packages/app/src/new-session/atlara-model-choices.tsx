@@ -6,6 +6,7 @@ import { IconButton } from "@opencode/ui/icon-button"
 import { Menu } from "@opencode/ui/menu"
 import type { AtlaraEngine } from "@opencode/schema/atlara-engine"
 import { For, Show } from "solid-js"
+import { CodingBars } from "@/providers/models/atlara-coding-bars"
 import { engineChoices } from "./atlara-engine-text"
 
 export function AtlaraModelChoices(props: {
@@ -37,9 +38,12 @@ export function AtlaraModelChoices(props: {
                 <For each={choices()}>
                   {(item) => (
                     <Menu.RadioItem value={item.model} closeOnSelect style={{ height: "auto" }}>
-                      <span class="flex flex-col py-1">
-                        <span>{item.name}</span>
-                        <span class="text-[12px] text-v2-text-text-muted">{item.note}</span>
+                      <span class="flex min-w-60 items-center gap-6 py-1">
+                        <span class="flex flex-1 flex-col">
+                          <span>{item.name}</span>
+                          <span class="text-[12px] text-v2-text-text-muted">{item.note}</span>
+                        </span>
+                        <CodingBars level={item.coding} />
                       </span>
                     </Menu.RadioItem>
                   )}

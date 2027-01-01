@@ -36,7 +36,7 @@ import { Duration, Effect, FiberMap, Option, Stream } from "effect"
 import { AtlaraEngineLink } from "../atlara-engine-link.js"
 import { Form } from "../form.js"
 import { Provider } from "../provider.js"
-import { currentCostLevels, PROVIDER_ID } from "./atlara-cloud.js"
+import { currentCodingLevels, currentCostLevels, PROVIDER_ID } from "./atlara-cloud.js"
 import { SOURCE as SWITCH_SOURCE } from "./atlara-plan-limit.js"
 import { remember } from "./atlara-titles.js"
 
@@ -330,7 +330,9 @@ export const Plugin = define({
       )
 
     yield* ctx.rpc
-      .register(AtlaraCredits.Definition, { get: () => Effect.sync(() => ({ out, levels: currentCostLevels() })) })
+      .register(AtlaraCredits.Definition, {
+        get: () => Effect.sync(() => ({ out, levels: currentCostLevels(), coding: currentCodingLevels() })),
+      })
       .pipe(Effect.orDie)
 
     // The session goes on (a new message, another model), or another account is connected.

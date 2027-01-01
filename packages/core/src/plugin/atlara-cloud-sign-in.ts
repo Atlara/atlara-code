@@ -73,7 +73,7 @@ export const authorize = (endpoints = ENDPOINTS) =>
         const reason =
           url.searchParams.get("error") === "access_denied"
             ? "You did not allow the connection."
-            : "Atlara Cloud sent no sign-in code."
+            : "Atlara sent no sign-in code."
         // The page first: failing the attempt closes the port and its connections.
         return void show(response, 400, "Not connected", "Go back to Atlara Code to try again.").then(() =>
           Effect.runSync(Deferred.fail(answer, new Error(reason))),
@@ -138,17 +138,15 @@ function exchange(url: string, body: Record<string, string>) {
           redirect: "error",
           signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
         }),
-      catch: () => new Error("Couldn't reach Atlara Cloud to finish the sign-in."),
+      catch: () => new Error("Couldn't reach Atlara to finish the sign-in."),
     })
     const payload: unknown = yield* Effect.promise(() => response.json().catch(() => undefined))
     if (!response.ok) {
       const refusal = Option.getOrUndefined(Schema.decodeUnknownOption(Refusal)(payload))
-      return yield* Effect.fail(
-        new Error(refusal?.error.message ?? `Atlara Cloud sign-in failed (${response.status}).`),
-      )
+      return yield* Effect.fail(new Error(refusal?.error.message ?? `Atlara sign-in failed (${response.status}).`))
     }
     const token = Option.getOrUndefined(Schema.decodeUnknownOption(Token)(payload))
-    if (!token) return yield* Effect.fail(new Error("Atlara Cloud sent an unexpected reply to the sign-in."))
+    if (!token) return yield* Effect.fail(new Error("Atlara sent an unexpected reply to the sign-in."))
     // expires 0: the key has no end. It works until it is revoked, up to its monthly limit.
     const credential = Credential.OAuth.make({
       type: "oauth",

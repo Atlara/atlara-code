@@ -33,7 +33,7 @@ describe("keyProblem", () => {
 describe("messages", () => {
   test("a dead key's reply says how to fix it and links the API Keys page", () => {
     const text = replyMessage({ code: "api_key_revoked" })
-    expect(text.startsWith("Atlara Cloud: this API key was revoked")).toBe(true)
+    expect(text.startsWith("Atlara: this API key was revoked")).toBe(true)
     expect(text).toContain("Needs sign-in")
     expect(text).toContain(KEYS_URL)
   })
@@ -45,7 +45,7 @@ describe("messages", () => {
 
   test("the status says what happened", () => {
     expect(statusMessage({ code: "invalid_api_key" })).toBe(
-      "This Atlara Cloud key is not recognised. Sign in again to get a new one.",
+      "This Atlara key is not recognised. Sign in again to get a new one.",
     )
   })
 })

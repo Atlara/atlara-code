@@ -29,7 +29,7 @@ export function useAtlaraAccount() {
       if (!active) return
       void actions.remove({
         integrationID: ATLARA,
-        provider: "Atlara Cloud",
+        provider: "Atlara",
         account: active,
         final: accounts.length === 1,
       })

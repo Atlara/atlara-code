@@ -49,7 +49,7 @@ export function engineNote(engine: AtlaraEngine.State | undefined): EngineNote |
     return { title: "Checking what this computer can run…", text: "This takes a moment the first time." }
   return {
     title: "No coding model fits this computer",
-    text: "It needs more free memory or disk space. Models in Atlara Cloud work on any computer.",
+    text: "It needs more free memory or disk space. Atlara's cloud models work on any computer.",
   }
 }
 
@@ -140,6 +140,7 @@ export function engineChoices(engine: AtlaraEngine.State | undefined) {
     model: item.model,
     name: modelName(item.model),
     note: `${KIND[item.kind]}${item.sizeGB > 0 ? ` ·${size(item.sizeGB).replace(/[()]/g, "")}` : " · on this computer"}`,
+    coding: item.coding,
     current: item.model === current,
   }))
 }

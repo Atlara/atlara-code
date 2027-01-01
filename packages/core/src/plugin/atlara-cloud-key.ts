@@ -39,19 +39,19 @@ export function keyProblem(status: number, body: string): Problem | undefined {
 /** The short reason shown on the "Needs sign-in" button. */
 export function statusMessage(problem: Problem) {
   if (problem.code === "device_unlinked") return "This computer is no longer linked to your Atlara account."
-  return `This Atlara Cloud key ${DEAD[problem.code]}. Sign in again to get a new one.`
+  return `This Atlara key ${DEAD[problem.code]}. Sign in again to get a new one.`
 }
 
 /** The error a reply shows: what happened, then how to fix it. */
 export function replyMessage(problem: Problem) {
   if (problem.code === "device_unlinked")
     return (
-      "Atlara Cloud: this computer is no longer linked to your Atlara account. Link it again in the Atlara app, " +
-      "or connect Atlara Cloud in Settings > Providers."
+      "Atlara: this computer is no longer linked to your Atlara account. Link it again in the Atlara app, " +
+      "or connect Atlara in Settings > Providers."
     )
   return (
-    `Atlara Cloud: this API key ${DEAD[problem.code]}, so Atlara Code needs a new one. In Settings > Providers, ` +
-    `click Needs sign-in next to Atlara Cloud to sign in again, or make a key at ${KEYS_URL} and paste it there.`
+    `Atlara: this API key ${DEAD[problem.code]}, so Atlara Code needs a new one. In Settings > Providers, ` +
+    `click Needs sign-in next to Atlara to sign in again, or make a key at ${KEYS_URL} and paste it there.`
   )
 }
 

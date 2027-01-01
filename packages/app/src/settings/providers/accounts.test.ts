@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { IntegrationInfo } from "@opencode/client/promise"
-import { accountLine, activeProviderAccount, providerAccounts } from "./accounts"
+import { accountLine, oneAtlara, activeProviderAccount, providerAccounts } from "./accounts"
 
 const integration = (connections: IntegrationInfo["connections"]): IntegrationInfo => ({
   id: "openai",
@@ -44,4 +44,10 @@ test("Home's account line offers sign-up only once Atlara Cloud is listed withou
   })
   // Really signed out.
   expect(accountLine([cloud([])], { text: "Ada" })).toEqual({ text: undefined })
+})
+
+test("one Atlara covers this computer and the cloud once there is an account", () => {
+  const ids = (...list: string[]) => oneAtlara(list.map((id) => ({ id }))).map((item) => item.id)
+  expect(ids("atlara", "openai", "atlara-cloud")).toEqual(["openai", "atlara-cloud"])
+  expect(ids("atlara", "openai")).toEqual(["atlara", "openai"])
 })

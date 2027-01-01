@@ -13,6 +13,7 @@ import { Effect, Stream } from "effect"
 import { AtlaraEngineLink } from "../atlara-engine-link.js"
 import { Model } from "../model.js"
 import { Provider } from "../provider.js"
+import { codingLevel } from "./atlara-cloud.js"
 import { activeKey } from "./atlara-cloud-key.js"
 import { outputLimit } from "./atlara-context-guard.js"
 import { PROVIDER_ID } from "./atlara-local-explore.js"
@@ -23,7 +24,17 @@ export const Plugin = define({
   id: "atlara.engine",
   effect: Effect.fn(function* (ctx) {
     const link = AtlaraEngineLink.enabled() ? AtlaraEngineLink.shared() : undefined
-    const state = () => link?.state() ?? OFF
+    const state = (): AtlaraEngine.State => {
+      const now = link?.state() ?? OFF
+      if (!now.choices) return now
+      return {
+        ...now,
+        choices: now.choices.map((item) => {
+          const coding = codingLevel(item.model)
+          return coding === undefined ? item : { ...item, coding }
+        }),
+      }
+    }
     const act = (work: (link: AtlaraEngineLink.Link) => Promise<void>) =>
       Effect.gen(function* () {
         if (!link) return OFF

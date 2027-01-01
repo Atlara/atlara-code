@@ -3,6 +3,7 @@
 // core); until then the other models only say that they use credits.
 
 import { createResource, Show, type Accessor } from "solid-js"
+import { plainCopy } from "@opencode/util/atlara-model-name"
 import { AtlaraCredits } from "@opencode/schema/atlara-credits"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useServerSDK } from "@/runtime/server/client"
@@ -15,8 +16,11 @@ const UNKNOWN: AtlaraCredits.State = { out: false }
 
 type Credits = { need: CreditsNeed; level?: string }
 
+/** A model on this computer has a coding level but takes no credits. */
+type Notes = { credits?: Credits; coding?: number }
+
 /** Reads the credits state and cost levels once, when the picker opens. No answer reads as not known. */
-export function createCreditsNeed(models: Accessor<ReadonlyArray<Item>>) {
+export function createModelNotes(models: Accessor<ReadonlyArray<Item>>) {
   const sdk = useServerSDK()
   const location = useWorkspaceLocation()
   const rpc = sdk.api.rpc(AtlaraCredits.Definition)
@@ -30,9 +34,13 @@ export function createCreditsNeed(models: Accessor<ReadonlyArray<Item>>) {
     // With a first value, `latest` never makes the picker wait for the answer.
     { initialValue: UNKNOWN },
   )
-  return (item: Item): Credits | undefined => {
+  return (item: Item): Notes => {
     const need = creditsNeed(item, out.latest.out)
-    return need && { need, level: costLevel(out.latest.levels?.[item.id]) }
+    const local = item.provider.id === "atlara"
+    return {
+      credits: need && { need, level: costLevel(out.latest.levels?.[item.id]) },
+      coding: local || need ? out.latest.coding?.[local ? plainCopy(item.id) : item.id] : undefined,
+    }
   }
 }
 
@@ -48,7 +56,7 @@ export function CreditsTag(props: { credits: Credits | undefined }) {
           fallback={
             <span
               data-slot="atlara-credits-tag"
-              class={`ms-auto shrink-0 text-[12px] ${credits().need === "auto" || credits().need === "free" ? "text-v2-text-text-base" : "text-v2-text-text-faint"}`}
+              class={`shrink-0 text-[12px] ${credits().need === "auto" || credits().need === "free" ? "text-v2-text-text-base" : "text-v2-text-text-faint"}`}
             >
               {language.t(`model.credits.${credits().need}`)}
             </span>
@@ -60,7 +68,7 @@ export function CreditsTag(props: { credits: Credits | undefined }) {
               role="img"
               aria-label={label(level())}
               title={label(level())}
-              class="ms-auto shrink-0 text-[12px] font-[530] tracking-[0.5px] text-v2-text-text-accent"
+              class="min-w-10 shrink-0 text-end text-[12px] font-[530] tracking-[0.5px] text-v2-text-text-accent"
             >
               {level()}
             </span>

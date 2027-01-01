@@ -24,7 +24,7 @@ export const ATLARA_ACCOUNT_TIP = "Sign up free or sign in to code offline and w
 
 export const ATLARA_TIP_TEXT: Readonly<Record<AtlaraTip, string>> = {
   app: "Code offline with free local models: download the Atlara app",
-  cloud: "Larger models when you need them: add an Atlara Cloud key",
+  cloud: "Larger models when you need them: sign in to Atlara",
 }
 
 export const atlaraTipUrl = (tip: AtlaraTip, userAgent: string, desktop: boolean) =>

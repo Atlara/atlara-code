@@ -109,8 +109,8 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
     if (!needsCloud()) return void setStep(2)
     run(async () => {
       const result = await props.connectCloud(key().trim())
-      if (result === "rejected") return void setError("Atlara Cloud didn't accept this key. Check it and try again.")
-      if (result === "unreachable") return void setError("Couldn't reach Atlara Cloud. Check your connection.")
+      if (result === "rejected") return void setError("Atlara didn't accept this key. Check it and try again.")
+      if (result === "unreachable") return void setError("Couldn't reach Atlara. Check your connection.")
       setKey("")
       setConnected(true)
       props.wantModel?.(true)
@@ -234,7 +234,7 @@ export function AtlaraSetupDialog(props: AtlaraSetupProps) {
               </Show>
 
               <Show when={cloud() && connected()}>
-                <span class="text-v2-text-text-muted">Atlara Cloud is connected.</span>
+                <span class="text-v2-text-text-muted">You're signed in to Atlara.</span>
               </Show>
 
               <Show when={needsCloud() && pasting()}>
@@ -427,7 +427,7 @@ function EngineNote(props: AtlaraSetupProps) {
       </span>
       <Show when={props.lowEnd && note()?.action}>
         <span class="text-v2-text-text-muted">
-          This computer has limited memory, so a local model will be slow. Use Atlara Cloud while online.
+          This computer has limited memory, so a local model will be slow. Use Atlara's cloud models while online.
         </span>
       </Show>
       <Show when={note()?.action}>

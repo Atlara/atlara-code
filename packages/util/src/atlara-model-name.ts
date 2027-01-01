@@ -47,3 +47,10 @@ export function readableModelNames(ids: ReadonlyArray<string>) {
     ids.map((id, index) => [id, names.filter((name) => name === names[index]).length > 1 ? id : names[index]!]),
   )
 }
+
+/** "gemma4:12b" for "gemma4:12b-it-qat": the copies of one model differ in size, not in how well they work. */
+export const plainCopy = (name: string) =>
+  name
+    .trim()
+    .toLowerCase()
+    .replace(/^([^:]+:[^-]+)-.*$/u, "$1")

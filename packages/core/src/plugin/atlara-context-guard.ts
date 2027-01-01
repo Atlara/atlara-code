@@ -38,7 +38,7 @@ const MAX_OUTPUT = 8192
 export const KEEP = "Keep going"
 export const COMPRESS = "Compress now"
 export const SWITCH_PREFIX = "Switch to "
-export const CLOUD = "Use Atlara Cloud (auto)"
+export const CLOUD = "Use Atlara in the cloud (auto)"
 
 /** `num_ctx` from Ollama's /api/show `parameters` text, or undefined. */
 export function parseNumCtx(parameters: string | undefined): number | undefined {
@@ -206,7 +206,13 @@ export const Plugin = define({
             ]
           : []),
         ...((yield* cloudConnected)
-          ? [{ value: CLOUD, label: CLOUD, description: "Continue on Atlara Cloud with your key (billed per use)" }]
+          ? [
+              {
+                value: CLOUD,
+                label: CLOUD,
+                description: "Continue in the cloud with your Atlara account (uses credits)",
+              },
+            ]
           : []),
       ]
       const state = yield* forms.ask({
