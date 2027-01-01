@@ -1067,7 +1067,7 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
             <CodingLevel level={notes(item()).coding} />
             <CreditsTag credits={notes(item()).credits} />
             <Show when={item().provider.id === "atlara" && engine.state()?.model}>
-              <span class="min-w-10 text-end text-[12px] text-v2-text-text-muted">
+              <span class="min-w-11 text-end text-[12px] text-v2-text-text-muted">
                 {language.t("model.local.ready")}
               </span>
             </Show>
@@ -1186,7 +1186,7 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
                 </Show>
                 {/* Ends where the levels below it end, left of the cost signs. */}
                 <Show when={row.group.items.some((item) => notes(item).coding !== undefined)}>
-                  <span class="ms-auto shrink-0 pe-12">{language.t("model.coding.title")}</span>
+                  <span class="ms-auto shrink-0 pe-13">{language.t("model.coding.title")}</span>
                 </Show>
               </span>
             )}

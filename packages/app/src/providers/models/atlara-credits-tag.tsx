@@ -68,7 +68,7 @@ export function CreditsTag(props: { credits: Credits | undefined }) {
               role="img"
               aria-label={label(level())}
               title={label(level())}
-              class="min-w-10 shrink-0 text-end text-[12px] font-[530] tracking-[0.5px] text-v2-text-text-accent"
+              class="min-w-11 shrink-0 text-end text-[12px] font-[530] tracking-[0.5px] text-v2-text-text-accent"
             >
               {level()}
             </span>
