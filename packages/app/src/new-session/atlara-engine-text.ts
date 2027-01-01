@@ -126,3 +126,20 @@ export function engineRow(engine: AtlaraEngine.State | undefined): EngineRow | u
   if (engine.phase === "failed") return { name: "Models on this computer aren't ready", status: engine.error ?? "" }
   return undefined
 }
+
+const KIND: Readonly<Record<AtlaraEngine.Choice["kind"], string>> = {
+  recommended: "Recommended",
+  capable: "More capable, slower",
+  faster: "Smaller and faster",
+}
+
+/** The models the developer can choose between for this computer, and which of them is here or on its way. */
+export function engineChoices(engine: AtlaraEngine.State | undefined) {
+  const current = engine && (running(engine)?.model ?? engine.offer?.model ?? engine.model)
+  return (engine?.choices ?? []).map((item) => ({
+    model: item.model,
+    name: modelName(item.model),
+    note: `${KIND[item.kind]}${item.sizeGB > 0 ? ` ·${size(item.sizeGB).replace(/[()]/g, "")}` : " · on this computer"}`,
+    current: item.model === current,
+  }))
+}

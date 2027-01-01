@@ -91,16 +91,17 @@ export function watchEngine(
     })
   })
 
-  const download = async (model: string) => {
+  const request = async (method: "download" | "choose", model: string) => {
     refused = undefined
     const next = await rpc()
-      ?.download({ model })
+      ?.[method]({ model })
       .catch(() => undefined)
     refused = next?.error
     if (next) show(next)
     look()
     tellOthers(ask)
   }
+  const download = (model: string) => request("download", model)
 
   createEffect(() => {
     const engine = state()
@@ -113,6 +114,8 @@ export function watchEngine(
     state,
     known,
     download,
+    /** Has another of the offered models answer, downloading it when it is not here. */
+    choose: (model: string) => request("choose", model),
     /** Downloads the model that suits this computer once it is known, unless there is one already. */
     want: (value: boolean) => {
       setWanted(value)

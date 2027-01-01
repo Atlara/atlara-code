@@ -61,6 +61,7 @@ import { atlaraGroupOrder, isAtlaraAuto } from "./atlara-credits-need" // ATLARA
 import { createCreditsNeed, CreditsTag } from "./atlara-credits-tag" // ATLARA
 import { AtlaraEngineRow } from "./atlara-engine-row" // ATLARA
 import { watchEngine } from "@/new-session/atlara-engine" // ATLARA
+import { AtlaraModelChoices } from "@/new-session/atlara-model-choices" // ATLARA
 import { engineRow } from "@/new-session/atlara-engine-text" // ATLARA
 import { useServerSDK } from "@/runtime/server/client" // ATLARA
 import { SettingsList } from "@/settings/list"
@@ -660,6 +661,7 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
   const engine = watchEngine(() => server, false)
   const enginePending = () =>
     query.search.trim() || (props.provider && props.provider !== "atlara") ? undefined : engineRow(engine.state())
+  const choices = () => <AtlaraModelChoices engine={engine.state()} onChoose={(model) => void engine.choose(model)} />
   const groupNote = (category: string) => {
     if (category === "atlara") return language.t("model.group.local.note")
     if (category === "atlara-cloud") return language.t("model.group.cloud.note")
@@ -1148,7 +1150,12 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
             lead={
               <Show when={enginePending()}>
                 {(row) => (
-                  <AtlaraEngineRow row={row()} onDownload={(model) => void engine.download(model)} onSignIn={signIn} />
+                  <AtlaraEngineRow
+                    row={row()}
+                    choices={choices()}
+                    onDownload={(model) => void engine.download(model)}
+                    onSignIn={signIn}
+                  />
                 )}
               </Show>
             }
@@ -1164,6 +1171,7 @@ export function DialogSelectModel(props: { provider?: string; model?: ModelState
                       : labels.name(row.item.provider))}
                   <Show when={groupNote(row.group.category)}>{(note) => <> · {note()}</>}</Show>
                 </span>
+                <Show when={row.group.category === "atlara" && !enginePending()}>{choices()}</Show>
                 <Show when={!row.group.title && labels.workspace(row.item.provider)}>
                   {(workspace) => <Badge class="shrink-0">{workspace()}</Badge>}
                 </Show>

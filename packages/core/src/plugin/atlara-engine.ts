@@ -40,6 +40,7 @@ export const Plugin = define({
       .register(AtlaraEngine.Definition, {
         get: () => Effect.sync(state),
         download: (input) => act((link) => link.download(input.model)),
+        choose: (input) => act((link) => link.choose(input.model)),
         cancel: (input) => act((link) => link.cancel(input.model)),
       })
       .pipe(Effect.orDie)

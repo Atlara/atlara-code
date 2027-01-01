@@ -236,3 +236,43 @@ test("the model for this computer starts by itself once, and only for a develope
   expect(AtlaraEngineLink.startsItself({ ...input, downloads: [{}] })).toBeUndefined()
   expect(AtlaraEngineLink.startsItself({ ...input, offer: undefined })).toBeUndefined()
 })
+
+describe("choosing another model", () => {
+  const big = { model: "big", size_gb: 7 }
+  const mid = { model: "mid", size_gb: 6 }
+  const small = { model: "small", size_gb: 3 }
+  const engineModel = (name: string) => ({ name, tools: true, images: true })
+
+  test("lists the recommended model first, and each model once", () => {
+    const list = AtlaraEngineLink.choicesFor({ download: mid, better: big, faster: small }, {}, [])
+    expect(list).toEqual([
+      { model: "mid", sizeGB: 6, kind: "recommended" },
+      { model: "big", sizeGB: 7, kind: "capable" },
+      { model: "small", sizeGB: 3, kind: "faster" },
+    ])
+    expect(AtlaraEngineLink.choicesFor({ download: small, better: small }, {}, [])).toHaveLength(1)
+    expect(AtlaraEngineLink.choicesFor({}, {}, [])).toEqual([])
+  })
+
+  test("keeps the way back once the engine stops naming the others", () => {
+    const kept = AtlaraEngineLink.choicesFor({ download: big, faster: mid }, {}, [])
+    expect(AtlaraEngineLink.choicesFor({ model: "mid" }, {}, [engineModel("mid")], kept)).toEqual([
+      { model: "big", sizeGB: 7, kind: "recommended" },
+      { model: "mid", sizeGB: 0, kind: "faster" },
+    ])
+    // With none of them here, the engine's answer counts again.
+    expect(AtlaraEngineLink.choicesFor({ download: small }, {}, [], kept)).toEqual([
+      { model: "small", sizeGB: 3, kind: "recommended" },
+    ])
+  })
+
+  test("the chosen model is offered until it is here, and then answers without offers of another", () => {
+    const chosen = { model: "small", sizeGB: 3 }
+    const advice = { model: "big", download: big }
+    expect(AtlaraEngineLink.choose({ download: big }, {}, [], chosen)).toEqual({ offer: chosen })
+    expect(AtlaraEngineLink.choose(advice, {}, [engineModel("big")], chosen)).toEqual({ model: "big", offer: chosen })
+    expect(AtlaraEngineLink.choose(advice, {}, [engineModel("big"), engineModel("small:latest")], chosen)).toEqual({
+      model: "small:latest",
+    })
+  })
+})

@@ -13,6 +13,7 @@ import { ATLARA_CLOUD_URL, atlaraInstallerUrl } from "./atlara-tip"
 import { FREE_CREDITS_TEXT } from "./atlara-free-credits"
 import type { AtlaraEngine } from "@opencode/schema/atlara-engine"
 import { engineNote } from "./atlara-engine-text"
+import { AtlaraModelChoices } from "./atlara-model-choices"
 import { hasLittleRoom, modelName, syncedBy } from "./atlara-setup-rules"
 import "./atlara-setup.css"
 
@@ -30,6 +31,7 @@ export type AtlaraSetupProps = {
   /** Set when Atlara Code runs local models itself; the Atlara app is then neither needed nor mentioned. */
   readonly engine?: AtlaraEngine.State
   readonly downloadModel?: (model: string) => void
+  readonly chooseModel?: (model: string) => void
   /** Whether to download the model that suits this computer as soon as it is known, also after setup has closed. */
   readonly wantModel?: (wanted: boolean) => void
   readonly appInstalled: boolean
@@ -416,7 +418,10 @@ function EngineNote(props: AtlaraSetupProps) {
   const note = () => engineNote(props.engine)
   return (
     <>
-      <span class="atlara-setup-note-title">{note()?.title}</span>
+      <span class="atlara-setup-note-title flex items-center gap-1">
+        {note()?.title}
+        <AtlaraModelChoices engine={props.engine} onChoose={(model) => props.chooseModel?.(model)} />
+      </span>
       <span class="text-v2-text-text-muted" role="status">
         {note()?.text}
       </span>
