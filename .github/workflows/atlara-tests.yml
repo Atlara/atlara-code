@@ -31,7 +31,7 @@ jobs:
         working-directory: packages/cli
         run: bun run typecheck
       - name: Upstream fixes brought in (Dec 2026)
-        run: (cd packages/core && bun run test test/config/skill.test.ts test/session-move.test.ts test/vcs.test.ts test/plugin/supervisor-reload.test.ts) && (cd packages/cli && bun test --timeout 30000 test/service-config.test.ts test/atlara-replace-file.test.ts)
+        run: (cd packages/core && bun run test test/config/skill.test.ts test/session-move.test.ts test/vcs.test.ts test/plugin/supervisor-reload.test.ts) && (cd packages/cli && bun test --timeout 30000 test/service-config.test.ts test/atlara-replace-file.test.ts test/standalone.test.ts)
       - name: Device credential reaches the CLI's server
         working-directory: packages/cli
         run: bun test --timeout 30000 test/atlara-device-credential.test.ts
